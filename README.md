@@ -1,11 +1,23 @@
 # 별무리 성경 읽기 · 개발 안내
 
-BMR APPS 에서 준비해 드린 **빈 개발 환경**입니다. 화면, 데이터 구조, 로그인 규칙은 모두 개발자가 직접 정해서 만드시면 됩니다.
-지금 앱 주소에는 **'준비 중인 페이지입니다'** 라는 간단한 안내만 보입니다. `index.html` 을 내 앱 화면으로 바꿔 올리면 바로 바뀝니다.
-파비콘은 허브 카드 꾸미기에서 정한 아이콘이 자동으로 쓰입니다. 직접 바꾸고 싶으면 `index.html` 의 `link rel="icon"` 태그를 바꾸면 됩니다.
+별무리학교 BMR APPS의 성경 읽기 앱입니다. 개역한글(1961, 퍼블릭 도메인)과 영어 BSB를 앱에 내장해
+인터넷이 느리거나 끊겨도 읽을 수 있고, 통독표·묵상 노트·AI 말씀 도우미·공동체 읽기 방을 함께 씁니다.
 
-> 개발 정보(접속 정보·이름·예제 코드)는 이 README 와 **BMR APPS 허브 → 대시보드 → 내 서비스 → 개발 정보**(담당자·관리자만 보임)에서 볼 수 있습니다.
-> 처음이라면 [시작 가이드](https://apps.bmrschool.net/guide)부터 읽어 보세요.
+| 기능 | 어디에 |
+|---|---|
+| 성경 읽기(형광펜·북마크·묵상 메모·글자 크기·한/영) | `#/read/<책>/<장>` · `src/views/read.js` |
+| 통독표(1년 일독·맥체인·신약 90일·내 플랜, 66권 격자) | `#/plan` · `src/plans.js` |
+| AI 말씀 도우미(배경·요약·묵상 질문) | `bible-fn` `/ai` → 허브 `hub-ai` |
+| 공동체 읽기 방(초대 코드·공유 계획·구성원 진도·나눔) | `#/rooms` · `supabase/migrations/*` |
+| 말씀 검색 | `#/search` |
+
+**본문 자료**(`public/bible/`, 스크립트 `scripts/gen-bible-data.mjs`로 재생성)
+- 개역한글(KRV, 1961) — https://github.com/yuhwan/Bible-krv
+- Berean Standard Bible(BSB, 퍼블릭 도메인) — https://github.com/scrollmapper/bible_databases
+- 맥체인 일독표(1842) — Ben Edgington의 M'Cheyne Calendar, https://edginet.org/mcheyne
+- 검증: 66권 · 1,189장 · 31,102절, 영어 1:1 정렬, 맥체인 365일 절 단위 커버(시편·신약 2회)
+
+아래는 BMR APPS가 준비한 개발 안내입니다(접속 정보·DB·로그인·배포 규칙).
 
 ## 한눈에 보기
 

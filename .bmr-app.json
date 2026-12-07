@@ -1,0 +1,12 @@
+{
+  "slug": "bible",
+  "name": "별무리 성경 읽기",
+  "schema": "bible",
+  "db_role": "bible_dev",
+  "bucket": "bible",
+  "function": "bible-fn",
+  "secret_prefix": "BIBLE_",
+  "supabase_ref": "psupfmarnyxontorftio",
+  "url": "https://apps.bmrschool.net/bible/",
+  "template": "bmr-app-templates v2"
+}

@@ -469,6 +469,9 @@ input:focus, textarea:focus, select:focus { outline: 3px solid var(--purple); ou
 .tabbar .ti { font-size: 17px; line-height: 1; }
 
 /* ---------- 넓은 화면 ---------- */
+@media (max-width: 560px) {
+  .plan-desc { display: none; }
+}
 @media (min-width: 760px) {
   :root { --top-h: 66px; }
   .nav { display: flex; }

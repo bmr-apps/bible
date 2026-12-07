@@ -20,7 +20,7 @@ export async function renderPlan(root, ctx, query) {
       h('div', null,
         h('div', { class: 'tiny', text: '지금 읽는 중' }),
         h('h2', { class: 'h2', text: PLAN_LABEL[state.plan.kind] }),
-        h('p', { class: 'tiny', text: PLAN_DESC[state.plan.kind] }),
+        h('p', { class: 'tiny plan-desc', text: PLAN_DESC[state.plan.kind] }),
       ),
       h('div', { class: 'center' },
         h('div', { class: 'h1', text: sum.pct + '%' }),
@@ -35,7 +35,7 @@ export async function renderPlan(root, ctx, query) {
         sum.day ? ` · 오늘 ${sum.day.n}일째` : (daysBetween(state.plan.start, todayISO()) < 0 ? ' · 시작 전' : ' · 기간 지남'),
       ),
       h('div', { class: 'row' },
-        h('label', { class: 'tiny', for: 'plan-start' }, '시작일'),
+        h('label', { class: 'tiny nowrap', for: 'plan-start' }, '시작일'),
         h('input', {
           id: 'plan-start', type: 'date', value: state.plan.start, 'aria-label': '계획 시작일',
           on: { change: (e) => { if (e.target.value) { setPlanStart(e.target.value); ctx.rerender(); } } },

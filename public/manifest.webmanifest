@@ -1,0 +1,20 @@
+{
+  "id": "/bible/",
+  "name": "별무리 성경 읽기",
+  "short_name": "성경 읽기",
+  "description": "개역한글·영어 성경 읽기, 1년 통독표·맥체인, 묵상 노트, AI 말씀 도우미, 공동체 읽기 방 — 별무리학교",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/bible/",
+  "scope": "/bible/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f5f2e9",
+  "theme_color": "#0abbee",
+  "categories": ["books", "education", "lifestyle"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

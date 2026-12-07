@@ -3,31 +3,61 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>별무리 성경 읽기 · 준비 중 · BMR APPS</title>
-<meta name="description" content="별무리 성경 읽기 — 준비 중인 페이지입니다 (BMR APPS)">
+<title>별무리 성경 읽기 · BMR APPS</title>
+<meta name="description" content="개역한글·영어 성경 읽기, 1년 통독표·맥체인, 묵상 노트, AI 말씀 도우미, 공동체 읽기 방 — 별무리학교">
 <meta name="theme-color" content="#0abbee">
-<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="성경 읽기">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" href="https://psupfmarnyxontorftio.supabase.co/functions/v1/hub-favicon?slug=bible">
 </head>
 <body>
-<!-- 준비 중 안내 페이지입니다. 앱을 만들면 이 파일(index.html)을 내 앱 화면으로 바꾸세요.
-     개발에 필요한 정보는 BMR APPS 허브의 '내 서비스 정보 → 개발 정보'와 저장소 README.md 에 있습니다. -->
-<header class="top">
-  <a class="mark" href="https://apps.bmrschool.net/" aria-label="BMR APPS 메인 화면"><span>BMR</span><span>APPS</span></a>
-</header>
-<main class="wrap">
-  <section class="hero">
-    <div class="copy">
-      <span class="eyebrow">준비 중</span>
-      <h1 data-app-name>별무리 성경 읽기</h1>
-      <p class="desc" data-app-desc hidden></p>
-      <p class="notice"><b>준비 중인 페이지입니다.</b> 곧 이 주소에서 서비스를 열 예정이에요.</p>
-      <a class="btn" href="https://apps.bmrschool.net/">BMR APPS 서비스 둘러보기</a>
+<a class="skip" href="#main">본문으로</a>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="./" aria-label="별무리 성경 읽기 첫 화면">
+      <svg class="logo" viewBox="0 0 40 40" role="img" aria-label="별무리 성경 읽기 로고">
+        <rect x="2" y="4" width="36" height="32" fill="#ffdc1a" stroke="#111" stroke-width="2"></rect>
+        <path d="M20 4v32" stroke="#111" stroke-width="2"></path>
+        <path d="M8 12h7M8 17h7M8 22h7M25 12h7M25 17h7M25 22h7" stroke="#111" stroke-width="2"></path>
+        <path d="M20 27v6M17 30h6" stroke="#111" stroke-width="2.4"></path>
+      </svg>
+      <span class="brand-txt"><b>별무리</b><span>성경 읽기</span></span>
+    </a>
+    <nav class="nav" aria-label="주 메뉴">
+      <a href="./#/" data-nav="home">오늘</a>
+      <a href="./#/plan" data-nav="plan">통독표</a>
+      <a href="./#/search" data-nav="search">검색</a>
+      <a href="./#/rooms" data-nav="rooms">공동체</a>
+      <a href="./#/notes" data-nav="notes">묵상 노트</a>
+    </nav>
+    <div class="top-right">
+      <button class="btn small ghost" type="button" id="account-btn" aria-haspopup="dialog">로그인</button>
     </div>
-    <div class="art" aria-hidden="true"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i><i class="e"></i><i class="f"></i></div>
-  </section>
+  </div>
+</header>
+
+<main id="main" class="app" tabindex="-1">
+  <div class="loading">
+    <div class="skeleton"></div>
+    <p>성경 읽기를 준비하고 있어요…</p>
+  </div>
 </main>
-<footer class="foot">별무리 개발자들이 함께 만들고 나누는 공간 · <a href="https://apps.bmrschool.net/">BMR APPS</a></footer>
+
+<nav class="tabbar" aria-label="빠른 메뉴">
+  <a href="./#/" data-nav="home"><span class="ti">📖</span><span>오늘</span></a>
+  <a href="./#/plan" data-nav="plan"><span class="ti">✅</span><span>통독표</span></a>
+  <a href="./#/search" data-nav="search"><span class="ti">🔎</span><span>검색</span></a>
+  <a href="./#/rooms" data-nav="rooms"><span class="ti">👥</span><span>공동체</span></a>
+  <a href="./#/notes" data-nav="notes"><span class="ti">✍️</span><span>노트</span></a>
+</nav>
+
+<div id="sheet" class="sheet" hidden aria-live="polite"></div>
+<div id="modal" class="modal" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

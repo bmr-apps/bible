@@ -1,30 +1,18 @@
-// bible-fn — 별무리 성경 읽기 의 서버 함수 (시작 예시)
-// 이 파일을 고쳐 main 에 올리면(push), 이 앱의 '서버 함수 자동 배포'가 켜져 있을 때 검사 뒤 자동으로 배포됩니다.
-// 꺼져 있으면 허브 → 내 서비스 → 앱 정보 → 개발자 셀프서비스에서 켜 달라고 요청하세요 (관리자가 1클릭 승인).
-// 비밀값(BIBLE_…)은 같은 셀프서비스에서 직접 넣고, 로그도 그곳에서 봅니다.
-//
-// 이 예시가 보여 주는 것
-//  1) 부른 사람 확인: 로그인한 사용자의 토큰이 있으면 Supabase Auth 로 확인 (없으면 손님)
-//  2) 앱 전용 비밀값: BIBLE_* 이름의 함수 비밀값만 씁니다 (예: BIBLE_EXAMPLE_KEY)
-//  3) 이 앱 스키마(bible) 조회: 함수 전용 DB 역할(bible_fn, 개발자 역할 bible_dev 의 권한을 물려받음)로 접속
-//     → 다른 앱 스키마·허브 표에는 권한이 없고, 개발자가 자기 비밀번호를 바꿔도 함수는 그대로 동작합니다
-//
-// 주소: https://psupfmarnyxontorftio.supabase.co/functions/v1/bible-fn/<경로>
-//   GET  /health            DB 연결 확인
-//   GET  /hello             부른 사람(user)과 비밀값 설정 여부
-//   GET  /documents?collection=notice   documents 표에서 최근 20개
-//   POST /documents         (로그인 필요) { "collection": "notice", "data": { … } } 저장
+// bible-fn — 별무리 성경 읽기 서버 함수
+//   GET  /health   DB 연결·토큰 상태 (허브 운영 현황이 읽는 표준 모양)
+//   GET  /hello    부른 사람 확인
+//   POST /ai       AI 말씀 도우미 — 로그인한 사람만, hub-ai(gemini)로 배경·요약·묵상 질문 생성
 import postgres from 'npm:postgres@3.4.5';
-import { checkHubAuth, healthJson, type HubUser } from './lib/hub.ts';
+import { askHubAi, checkHubAuth, healthJson, type HubUser } from './lib/hub.ts';
 
 const FN = 'bible-fn';
 const SCHEMA = 'bible';
-const PREFIX = 'BIBLE_'; // 이 앱이 쓸 수 있는 비밀값 이름 앞부분
+const PREFIX = 'BIBLE_';
 const ORIGINS = ['https://apps.bmrschool.net', 'http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173', 'http://127.0.0.1:4173'];
+const AI_MODELS = ['gemini:gemini-3.8-flash', 'gemini:gemini-3.5-flash'];
 
 const secret = (name: string) => Deno.env.get(PREFIX + name) ?? '';
 const DB_URL = secret('DB_URL');
-// 서버리스라 연결을 적게: 최대 2개, 20초 쉬면 닫음. 트랜잭션 풀러(6543)라 prepare 끔
 const db = DB_URL ? postgres(DB_URL, { prepare: false, max: 2, idle_timeout: 20, connect_timeout: 10, onnotice: () => {} }) : null;
 
 function cors(req: Request): Record<string, string> {
@@ -40,12 +28,51 @@ const json = (req: Request, status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors(req), 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 
 type User = HubUser | null;
-/** Authorization: Bearer <허브 로그인 토큰> 이면 확인한다 (lib/hub.ts 의 checkHubAuth). 없거나 잘못된 토큰이면 손님(null). */
 const getUser = (req: Request): Promise<User> => checkHubAuth(req);
 const route = (req: Request) => {
   const p = new URL(req.url).pathname; const i = p.indexOf('/' + FN);
   return (i < 0 ? '/' : p.slice(i + FN.length + 1)).replace(/\/+$/, '') || '/';
 };
+
+const BOOKS = 66;
+const MAX_CHAPTER = 150;
+const int = (v: unknown, min: number, max: number): number | null => {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= min && n <= max ? n : null;
+};
+
+function buildPrompt(body: Record<string, unknown>) {
+  const b = int(body.b, 1, BOOKS);
+  const c = int(body.c, 1, MAX_CHAPTER);
+  if (!b || !c) throw new Error('본문 위치(책·장)가 올바르지 않습니다.');
+  const v1 = body.v1 == null ? null : int(body.v1, 1, 200);
+  const v2 = body.v2 == null ? null : int(body.v2, 1, 200);
+  if (body.v1 != null && !v1) throw new Error('절 번호가 올바르지 않습니다.');
+  const text = typeof body.text === 'string' ? body.text.trim() : '';
+  if (text.length < 10) throw new Error('본문이 비어 있습니다.');
+  const scope = v1 ? 'verse' : 'chapter';
+  const ref = `${b}번 책 ${c}장${v1 ? ` ${v1}${v2 && v2 !== v1 ? '-' + v2 : ''}절` : ''}`;
+  const system = [
+    '너는 별무리학교(기독교 대안학교)의 성경 읽기를 돕는 조용하고 정확한 해설 도우미다.',
+    '학생과 교사가 개역한글 본문(필요하면 영어 BSB)을 읽으며 스스로 묵상하도록 돕는다.',
+    '반드시 한국어로, 존중하는 말투로 답한다.',
+    '본문에 근거해 설명하고, 본문에 없는 내용이나 확실하지 않은 배경은 지어내지 말고 "전해지는 해석"이라고 밝힌다.',
+    '설교하지 말고, 정답을 강요하지 말고, 질문은 스스로 생각할 수 있게 연다.',
+    '번호를 붙인 세 부분으로만 답한다: 1) 배경 2) 핵심 요약 3) 묵상 질문.',
+    '배경은 3~4문장, 요약은 3줄, 묵상 질문은 3개(각 한 문장)로 짧게.',
+  ].join(' ');
+  const ask = typeof body.question === 'string' ? body.question.trim().slice(0, 300) : '';
+  const user = [
+    `성경 본문(${ref}, ${scope === 'verse' ? '한 절' : '한 장'}):`,
+    '"""',
+    text.slice(0, 6000),
+    '"""',
+    '',
+    '위 본문을 읽는 사람을 위해 1) 배경 2) 핵심 요약 3) 묵상 질문을 정리해 주세요.',
+    ask ? `\n읽는 사람이 따로 물었습니다: ${ask}\n이 질문에도 3) 안에서 한 줄로 짧게 답해 주세요.` : '',
+  ].join('\n');
+  return { system, user, ref };
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
@@ -54,35 +81,42 @@ Deno.serve(async (req) => {
   const path = route(req);
   try {
     if (path === '/health') {
-      // 표준 모양(lib/hub.ts 의 healthJson): 허브 운영 현황이 이 응답을 읽어 앱 상태를 보여 줍니다
       if (!db) return json(req, 503, healthJson(false));
       try { await db`select 1`; } catch { return json(req, 503, healthJson(false)); }
       return json(req, 200, healthJson(true));
     }
     const user = await getUser(req);
     if (path === '/hello') {
-      return json(req, 200, { app: SCHEMA, user, example_secret_set: Boolean(secret('EXAMPLE_KEY')), time: new Date().toISOString() });
+      return json(req, 200, { app: SCHEMA, user, ai_token_set: Boolean(secret('AI_TOKEN')), time: new Date().toISOString() });
     }
-    if (!db) return json(req, 503, { error: '서버 설정이 아직 끝나지 않았습니다 (DB 연결 정보 없음).' });
-    if (path === '/documents' && req.method === 'GET') {
-      const c = new URL(req.url).searchParams.get('collection') ?? '';
-      if (!c || c.length > 100) return json(req, 400, { error: 'collection 을 적어 주세요.' });
-      // 함수는 표 주인 역할로 접속하므로 RLS 를 거치지 않는다 → 보여 줄 범위는 여기 코드에서 직접 정한다
-      const rows = await db`select id, collection, data, owner, created_at from ${db(SCHEMA)}.documents
-        where collection = ${c} order by created_at desc limit 20`;
-      return json(req, 200, { documents: rows });
-    }
-    if (path === '/documents' && req.method === 'POST') {
-      if (!user) return json(req, 401, { error: '로그인이 필요합니다.' });
-      const t = await req.text();
-      if (t.length > 16384) return json(req, 413, { error: '요청이 너무 큽니다.' });
-      let b: { collection?: unknown; data?: unknown };
-      try { b = JSON.parse(t); } catch { return json(req, 400, { error: 'JSON 형식이 아닙니다.' }); }
-      if (typeof b.collection !== 'string' || !b.collection || b.collection.length > 100) return json(req, 400, { error: 'collection 형식이 올바르지 않습니다.' });
-      if (typeof b.data !== 'object' || b.data === null || Array.isArray(b.data)) return json(req, 400, { error: 'data 는 JSON 객체여야 합니다.' });
-      const [row] = await db`insert into ${db(SCHEMA)}.documents (collection, data, owner)
-        values (${b.collection}, ${db.json(b.data as Record<string, never>)}, ${user.id}) returning id, collection, data, owner, created_at`;
-      return json(req, 201, row);
+    if (path === '/ai' && req.method === 'POST') {
+      if (!user) return json(req, 401, { error: '로그인하면 AI 말씀 도우미를 쓸 수 있어요.' });
+      const raw = await req.text();
+      if (raw.length > 12000) return json(req, 413, { error: '요청이 너무 큽니다.' });
+      let body: Record<string, unknown>;
+      try { body = JSON.parse(raw); } catch { return json(req, 400, { error: 'JSON 형식이 아닙니다.' }); }
+      let prompt: { system: string; user: string; ref: string };
+      try { prompt = buildPrompt(body); } catch (e) { return json(req, 400, { error: (e as Error).message }); }
+
+      let lastErr = '';
+      for (const model of AI_MODELS) {
+        try {
+          const r = await askHubAi({
+            system: prompt.system,
+            prompt: prompt.user,
+            model,
+            max_tokens: 1200,
+            temperature: 0.6,
+          });
+          const text = String(r.text || '').trim();
+          if (!text) { lastErr = '빈 응답'; continue; }
+          return json(req, 200, { ok: true, ref: prompt.ref, text, model: r.model || model, tokens: r.tokens });
+        } catch (e) {
+          lastErr = (e as Error).message || String(e);
+          console.warn(FN, 'ai 실패', model, lastErr);
+        }
+      }
+      return json(req, 502, { error: 'AI 도우미가 잠시 응답하지 않아요. 조금 뒤 다시 시도해 주세요.', detail: lastErr.slice(0, 200) });
     }
     return json(req, 404, { error: '없는 경로입니다.' });
   } catch (e) {

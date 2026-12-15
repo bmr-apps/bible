@@ -3268,24 +3268,40 @@ html[data-theme="pastel"] .gratitude-verse {
   background: linear-gradient(180deg, var(--paper) 0%, rgba(253, 234, 169, 0.28) 100%);
 }
 
-/* ── 파스텔 스카이 테마 클립아트 — 구름·아기 양·책·비둘기 ─────────────── */
-/* 모두 반투명 워터마크 PNG 라 글자·버튼 위에 놓여도 읽기를 방해하지 않는다. */
+/* ── 파스텔 스카이 테마 클립아트 — 하얀 구름·아기 양·책·비둘기·별 ────────── */
+/* 모두 반투명 워터마크 PNG 라 글자·버튼 위에 놓여도 읽기를 방해하지 않는다.
+   본문 카드가 닿지 않는 여백(위 오른쪽·아래쪽)에 여러 개를 흩어 놓아 풍성하게 꾸민다. */
 html[data-theme="sky"] .content {
-  background-image: url("../assets/sky/cloud-soft.png"), url("../assets/sky/book-soft.png"),
-    url("../assets/sky/lamb-soft.png"), url("../assets/sky/dove-soft.png");
+  background-image: url("../assets/sky/cloud-white.png"), url("../assets/sky/book-soft.png"),
+    url("../assets/sky/lamb-soft.png"), url("../assets/sky/dove-soft.png"),
+    url("../assets/sky/cloud-white.png"), url("../assets/sky/star.png"),
+    url("../assets/sky/star.png");
   background-repeat: no-repeat;
   background-position: right 4px top 2px, right 168px top 52px, right 14px top 18px,
-    left 16px bottom 14px;
+    left 16px bottom 16px, left 6px bottom 96px, left 40px bottom 40px, right 44% bottom 28px;
   background-size: min(400px, 72vw) auto, min(92px, 20vw) auto, min(146px, 32vw) auto,
-    min(78px, 17vw) auto;
+    min(78px, 17vw) auto, min(170px, 26vw) auto, 20px auto, 13px auto;
+}
+
+/* 넓은 화면에서는 카드 바깥 좌우 여백에도 작은 그림을 흩어 놓는다(글자와 겹치지 않는 곳). */
+@media (min-width: 1400px) {
+  html[data-theme="sky"] .main {
+    background-image: url("../assets/sky/cloud-white.png"), url("../assets/sky/star.png"),
+      url("../assets/sky/cloud-white.png"), url("../assets/sky/star.png");
+    background-repeat: no-repeat;
+    background-position: left 26px top 190px, left 96px top 300px, right 22px top 46%,
+      right 60px bottom 24%;
+    background-size: 150px auto, 20px auto, 120px auto, 15px auto;
+  }
 }
 
 @media (max-width: 760px) {
   html[data-theme="sky"] .content {
-    background-position: right 6px top 2px, right 96px bottom 118px, right 8px bottom 96px,
-      left 10px bottom 206px;
+    background-position: right 6px top 2px, left 32% bottom 118px, right 8px bottom 96px,
+      left 10px bottom 210px, right 4px bottom 300px, left 14px bottom 250px,
+      right 30% bottom 40px;
     background-size: min(230px, 64vw) auto, min(56px, 15vw) auto, min(96px, 25vw) auto,
-      min(52px, 13vw) auto;
+      min(52px, 13vw) auto, min(120px, 34vw) auto, 14px auto, 10px auto;
   }
 }
 

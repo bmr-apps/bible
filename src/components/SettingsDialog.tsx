@@ -224,12 +224,6 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                 })}
               </div>
             </div>
-            <Toggle
-              checked={settings.reader.verseNumbers}
-              onChange={(next) => setReader({ verseNumbers: next })}
-              label="절 번호 보이기"
-              desc="본문 앞에 장·절 번호를 함께 보여 줘요"
-            />
             <div className="settings-field">
               <div className="settings-slider-head">
                 <span className="settings-field-label">본문 줄간격</span>

@@ -86,8 +86,6 @@ export type ReaderPrefs = {
   size: ReaderSize;
   /** 성경 본문 글씨체 */
   font: ReaderFont;
-  /** 절 번호를 본문 앞에 보여 줄지 */
-  verseNumbers: boolean;
   /** 본문 줄간격 배율(1.5 ~ 2.5) */
   lineHeight: number;
 };
@@ -105,7 +103,7 @@ const OLD_FONT_KEY = "reader.fontSize";
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: "default",
-  reader: { size: "md", font: "myeongjo", verseNumbers: true, lineHeight: READER_LINE.def },
+  reader: { size: "md", font: "myeongjo", lineHeight: READER_LINE.def },
   notify: {
     meditation: true,
     following: true,
@@ -142,7 +140,6 @@ export function loadSettings(): AppSettings {
     reader: {
       size: READER_SIZES.some((item) => item.id === size) ? size : "md",
       font,
-      verseNumbers: saved.reader?.verseNumbers ?? true,
       // 예전 boolean('줄간격 넉넉하게') 설정도 숫자로 안전하게 옮긴다.
       lineHeight:
         typeof saved.reader?.lineHeight === "number"

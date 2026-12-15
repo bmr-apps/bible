@@ -326,11 +326,10 @@ export function ReadPage() {
               <div className="verses" style={{ fontSize: `${fontSize}px` }}>
                 {content.content.verses.map((verse) => (
                   <p key={verse.verse} className="verse">
-                    {settings.reader.verseNumbers && (
-                      <span className="verse-num" aria-hidden="true">
-                        {verse.label ?? verse.verse}
-                      </span>
-                    )}
+                    {/* 절 번호는 언제나 보여 준다(설정에서 끄지 않는다). */}
+                    <span className="verse-num" aria-hidden="true">
+                      {verse.label ?? verse.verse}
+                    </span>
                     {verse.text}
                   </p>
                 ))}

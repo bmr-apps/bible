@@ -68,16 +68,19 @@ export function SettingsDialog({
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const [permission, setPermission] = useState<Permission>(currentPermission);
   const [exporting, setExporting] = useState(false);
+  // 부모가 매번 새 함수를 넘겨도 창이 다시 그려질 때마다 초점이 튀지 않게 ref 로 본다.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
     closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onCloseRef.current();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

@@ -19,18 +19,23 @@ export function AvatarDialog({ open, onClose }: { open: boolean; onClose: () => 
   const [error, setError] = useState<string | null>(null);
 
   const saved = me?.user.avatar_url ?? null;
+  // 부모가 매번 새 함수를 넘겨도 고른 사진이 되돌아가지 않도록, 닫기 함수는 ref 로만 본다.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
+  // 창을 열 때만 저장된 사진으로 맞춘다(고르는 도중에는 건드리지 않는다).
   useEffect(() => {
     if (!open) return;
-    setValue(saved);
+    setValue(me?.user.avatar_url ?? null);
     setError(null);
     closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onCloseRef.current();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, saved, onClose]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   if (!open || !me) return null;
 

@@ -215,7 +215,7 @@ export function ImportPage() {
           { email: row.email, payload: row.payload, claimed_at: null, imported_at: new Date().toISOString() },
           { onConflict: 'email' },
         );
-        if (error) throw error;
+        if (error) throw new Error(`${row.email} 자료를 저장하지 못했습니다: ${error.message}`);
       }
       setMessage(`${rows.length}명 분의 이전 자료를 올렸습니다.`);
       await loadStaged();

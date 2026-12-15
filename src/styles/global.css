@@ -3479,7 +3479,7 @@ html[data-theme="pink"] .reader-card::before {
   top: 6px;
   left: 50%;
   width: 32px;
-  height: 29px;
+  height: 21px;
   transform: translateX(-50%) rotate(-4deg);
   background: url("../assets/pink/hearts.svg") no-repeat center / contain;
   pointer-events: none;

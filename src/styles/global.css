@@ -299,9 +299,9 @@ button:disabled {
   flex: 0 0 auto;
   border-radius: 15px;
   /* 어느 테마에서나 같은 로고 그림(아기 양과 펼친 책)을 쓰고, 뒤 배경 톤만 테마에 맞춘다.
-     그림이 배지 안에 꽉 차 보이도록 배지 폭보다 살짝 크게 채운다(넘치는 가장자리는 배지가 잘라 낸다).
-     원본보다 큰 화질(480px)을 써서 확대해도 또렷하다. */
-  background: var(--paper) url("../assets/pastel/art-soft.png") no-repeat center / 108% auto;
+     원본 고해상도 그림(1472×1068)에서 바깥 크림색만 지운 풀컬러 PNG(512px 정사각)를 쓴다.
+     배지가 50px 이라 Retina 2x·3x 에서도 원본 화질 그대로 그려지고, 가장자리 크림색 번짐도 없다. */
+  background: var(--paper) url("../assets/pastel/brand-logo.png") no-repeat center / contain;
   border: 1px solid var(--line);
   color: transparent;
   font-size: 0;
@@ -1704,14 +1704,89 @@ html[data-theme="dark"] .brand-mark {
 }
 
 /* ── 반응형 ──────────────────────────────────────────── */
-@media (max-width: 1020px) {
+
+/* 태블릿(아이패드) — 721~1024px.
+   예전에는 960px 부터 스마트폰 배치(사이드바 숨김 + 하단 탭)로 떨어져 아이패드 세로까지
+   휴대폰처럼 한 줄로 쌓였다. 이제 스마트폰 배치는 720px 이하에만 쓰고,
+   태블릿에서는 사이드바를 좀 더 슬림하게(210px) 두고 2열 카드·넓은 본문을 그대로 쓴다. */
+@media (min-width: 721px) and (max-width: 1024px) {
+  .sidebar {
+    width: 210px;
+    flex: 0 0 210px;
+    gap: 10px;
+    padding: 18px 12px 14px;
+  }
+
+  .brand {
+    gap: 10px;
+  }
+
+  .brand-name {
+    font-size: 14px;
+  }
+
+  /* 사이드바가 좁아 이름 밑 설명글은 감춘다. */
+  .brand-sub {
+    display: none;
+  }
+
+  .nav-label {
+    margin-top: 2px;
+  }
+
+  .nav-btn {
+    padding: 9px 10px;
+  }
+
+  .goal-mini {
+    padding: 10px;
+  }
+
+  .content {
+    padding: 20px 22px 60px;
+  }
+
+  .page-head h1 {
+    font-size: 23px;
+  }
+
+  /* 세 칸 통계 카드는 그대로 두되 안쪽 여백을 줄여 좁은 폭에서도 글자가 넘치지 않게 한다. */
+  .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .stat-card {
+    padding: 13px;
+    gap: 8px;
+  }
+
+  .stat-value {
+    font-size: 19px;
+  }
+}
+
+/* 아이패드 세로폭(721~899) — 상단 진행 칩까지 넣으면 윗줄이 비좁아 칩만 감춘다. */
+@media (min-width: 721px) and (max-width: 899px) {
+  .progress-chip {
+    display: none;
+  }
+
+  /* 카드가 좁아 '312 / 1,189장' 이 어중간하게 끊기지 않게 숫자와 장 수를 두 줄로 나눈다. */
+  .stat-value span {
+    display: block;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 720px) {
   .home-grid,
   .goal-layout {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 960px) {
+@media (max-width: 720px) {
   .sidebar {
     display: none;
   }
@@ -3727,6 +3802,54 @@ html[data-theme="pink"] :is(.settings-modal, .gratitude-modal, .profile-menu, .l
   padding-top: 12px;
 }
 
+/* 웰컴 · 설정의 닉네임 입력칸 */
+.welcome-nick-copy {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.welcome-nick-input,
+.settings-nick-input {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.welcome-nick-input::placeholder,
+.settings-nick-input::placeholder {
+  color: var(--muted);
+}
+
+.welcome-nick-input:focus,
+.settings-nick-input:focus {
+  outline: none;
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px var(--green-tint);
+}
+
+.settings-nick-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-nick-row .settings-nick-input {
+  flex: 1 1 auto;
+}
+
+.settings-nickname {
+  margin-top: 4px;
+}
+
 .welcome-section h3 {
   font-size: 12px;
   font-weight: 700;
@@ -4717,7 +4840,7 @@ button.nav-btn {
   user-select: none;
 }
 
-@media (max-width: 980px) {
+@media (max-width: 720px) {
   .topbar-brand {
     display: none;
   }

@@ -3469,26 +3469,17 @@ html[data-theme="pink"] :is(.content, .page)::after {
 /* 큰 하트 · 카드 오른쪽 위 모서리에 살짝 걸침 */
 html[data-theme="pink"] .content::before {
   top: 118px;
-  right: -62px;
+  right: -112px;
   width: 172px;
   height: 162px;
   background-image: url("../assets/pink/heart-crayon.png");
   transform: rotate(-5deg);
 }
 
-/* 작은 하트 · 큰 하트 오른쪽 위(편지지 오른쪽 위 귀퉁이) */
-html[data-theme="pink"] .content::after {
-  top: 58px;
-  right: -70px;
-  width: 56px;
-  height: 53px;
-  background-image: url("../assets/pink/heart-crayon-tilt.png");
-}
-
 /* 왼쪽 작은 하트 · 카드 왼쪽 가장자리에 걸침 */
 html[data-theme="pink"] .page::before {
   top: 286px;
-  left: -34px;
+  left: -58px;
   width: 54px;
   height: 51px;
   background-image: url("../assets/pink/heart-crayon-tilt-r.png");
@@ -3505,17 +3496,14 @@ html[data-theme="pink"] .page::after {
 
 /* 중간 화면 — 카드가 폭을 다 쓰므로 하트를 조금 줄이고 안쪽으로 물린다. */
 @media (max-width: 1399px) {
+  /* 좁은 화면에서는 카드 폭이 화면을 꽉 채워 오른쪽 여백이 없으니,
+     큰 하트는 마지막 카드 아래 오른쪽 빈 자리에 앉힌다. */
   html[data-theme="pink"] .content::before {
-    top: 96px;
-    right: -28px;
-    width: 140px;
-    height: 132px;
-  }
-  html[data-theme="pink"] .content::after {
-    top: 82px;
-    right: -16px;
-    width: 48px;
-    height: 45px;
+    top: auto;
+    bottom: 22px;
+    right: 2px;
+    width: 132px;
+    height: 124px;
   }
   html[data-theme="pink"] .page::before {
     top: 250px;
@@ -3533,16 +3521,11 @@ html[data-theme="pink"] .page::after {
 /* 휴대폰 — 화면 밖으로 나가지 않게 더 줄이고, 아래 고정 메뉴 위로 올린다. */
 @media (max-width: 760px) {
   html[data-theme="pink"] .content::before {
-    top: 78px;
-    right: -18px;
-    width: 104px;
-    height: 98px;
-  }
-  html[data-theme="pink"] .content::after {
-    top: 62px;
-    right: -10px;
-    width: 38px;
-    height: 36px;
+    top: auto;
+    bottom: 104px;
+    right: 0px;
+    width: 92px;
+    height: 86px;
   }
   html[data-theme="pink"] .page::before {
     top: 200px;

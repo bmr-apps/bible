@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { SettingsDialog } from "./SettingsDialog";
 import { isLegacyDefaultGoal } from "../lib/goals";
 import { formatPercent } from "../lib/format";
 import { ROUTES } from "../lib/routes";
+import { useSettings } from "../settings/SettingsContext";
+import { local } from "../store.js";
 
 const NAV = [
   { to: ROUTES.home, label: "홈", icon: "⌂", end: true },
@@ -39,36 +42,145 @@ function currentTitle(pathname: string): string {
   return TITLES[pathname] ?? "별무리 성경읽기";
 }
 
+const SEEN_KEYS = {
+  meditation: "notify.seen.meditation",
+  gratitude: "notify.seen.gratitude",
+} as const;
+
+/** 처음 보는 사람도 쌓이지 않게, 저장된 시각이 없으면 최근 3일을 본 것으로 친다. */
+function seenAt(key: string): string {
+  const saved = local.get(key);
+  if (typeof saved === "string") return saved;
+  return new Date(Date.now() - 3 * 86_400_000).toISOString();
+}
+
 export function Layout() {
   const { me, logout } = useAuth();
+  const { settings } = useSettings();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [unread, setUnread] = useState(0);
+  const [badges, setBadges] = useState({ meditation: 0, gratitude: 0, goal: 0 });
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const previousBadges = useRef<{ meditation: number; gratitude: number; goal: number; message: number } | null>(null);
+  const notify = settings.notify;
 
   useEffect(() => {
     setMenuOpen(false);
   }, [location.pathname]);
 
+  // 알림 배지 — 켜 둔 카테고리만 센다.
+  const loadBadges = useCallback(async () => {
+    const next = { meditation: 0, gratitude: 0, goal: 0, message: 0 };
+    const jobs: Promise<void>[] = [];
+    if (notify.meditation) {
+      jobs.push(
+        api
+          .countMeditationSince(seenAt(SEEN_KEYS.meditation))
+          .then((count) => {
+            next.meditation = count;
+          })
+          .catch(() => {}),
+      );
+    }
+    if (notify.gratitude) {
+      jobs.push(
+        api
+          .countGratitudeSince(seenAt(SEEN_KEYS.gratitude))
+          .then((count) => {
+            next.gratitude = count;
+          })
+          .catch(() => {}),
+      );
+    }
+    if (notify.goal) {
+      jobs.push(
+        api
+          .countPendingInvitations()
+          .then((count) => {
+            next.goal = count;
+          })
+          .catch(() => {}),
+      );
+    }
+    if (notify.message) {
+      jobs.push(
+        api
+          .getConversations()
+          .then((data) => {
+            next.message = data.unread_total;
+          })
+          .catch(() => {}),
+      );
+    }
+    await Promise.all(jobs);
+
+    setBadges({ meditation: next.meditation, gratitude: next.gratitude, goal: next.goal });
+    setUnread(next.message);
+
+    // 새 소식이 늘었고 브라우저 알림이 허용돼 있으면 한 번 알린다.
+    const previous = previousBadges.current;
+    previousBadges.current = next;
+    if (!previous || typeof Notification === "undefined" || Notification.permission !== "granted") {
+      return;
+    }
+    const fresh: string[] = [];
+    if (next.meditation > previous.meditation) fresh.push(`묵상 나눔 새 소식 ${next.meditation}건`);
+    if (next.gratitude > previous.gratitude) fresh.push(`오늘의 한줄감사 새 글 ${next.gratitude}건`);
+    if (next.goal > previous.goal) fresh.push(`함께 읽기 초대 ${next.goal}건`);
+    if (next.message > previous.message) fresh.push(`읽지 않은 메시지 ${next.message}건`);
+    if (fresh.length > 0) {
+      try {
+        new Notification("별무리 성경읽기", { body: fresh.join(" · "), tag: "bible-new" });
+      } catch {
+        /* 알림을 못 띄워도 화면은 그대로 쓴다 */
+      }
+    }
+  }, [notify.meditation, notify.gratitude, notify.goal, notify.message]);
+
+  // 화면을 옮기면 그 화면의 새 소식은 확인한 것으로 친다.
   useEffect(() => {
-    let cancelled = false;
-    const load = () => {
-      api
-        .getConversations()
-        .then((data) => {
-          if (!cancelled) setUnread(data.unread_total);
-        })
-        .catch(() => {
-          /* 배지 갱신 실패는 조용히 넘긴다 */
-        });
-    };
-    load();
-    window.addEventListener("bmr:unread", load);
+    if (location.pathname.startsWith(ROUTES.meditation)) {
+      local.set(SEEN_KEYS.meditation, new Date().toISOString());
+    }
+    if (location.pathname.startsWith(ROUTES.gratitude)) {
+      local.set(SEEN_KEYS.gratitude, new Date().toISOString());
+    }
+    void loadBadges();
+    window.addEventListener("bmr:unread", loadBadges);
+    const timer = window.setInterval(() => void loadBadges(), 60_000);
     return () => {
-      cancelled = true;
-      window.removeEventListener("bmr:unread", load);
+      window.removeEventListener("bmr:unread", loadBadges);
+      window.clearInterval(timer);
     };
-  }, [location.pathname]);
+  }, [location.pathname, loadBadges]);
+
+  // 매일 성경읽기 리마인더 — 앱을 열어 둔 동안, 하루 한 번.
+  useEffect(() => {
+    if (!notify.reminder) return;
+    const check = () => {
+      if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+      const now = new Date();
+      const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      if (hhmm < settings.reminderTime) return;
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(now);
+      const key = `notify.reminder.${today}`;
+      if (local.get(key)) return;
+      local.set(key, new Date().toISOString());
+      try {
+        new Notification("오늘의 성경읽기", {
+          body: "한 장이라도 좋아요. 오늘의 말씀을 함께 읽어요.",
+          tag: "bible-reminder",
+        });
+      } catch {
+        /* 무시 */
+      }
+    };
+    check();
+    const timer = window.setInterval(check, 60_000);
+    return () => window.clearInterval(timer);
+  }, [notify.reminder, settings.reminderTime]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -103,6 +215,15 @@ export function Layout() {
       }
     : progress;
 
+  const badgeFor = (to: string): number => {
+    if (to === ROUTES.messages) return notify.message ? unread : 0;
+    if (to === ROUTES.meditation) return notify.meditation ? badges.meditation : 0;
+    if (to === ROUTES.gratitude) return notify.gratitude ? badges.gratitude : 0;
+    if (to === ROUTES.goal) return notify.goal ? badges.goal : 0;
+    return 0;
+  };
+  const badgeText = (count: number) => (count > 99 ? "99+" : String(count));
+
   return (
     <div className="app-shell">
       <aside className="sidebar" aria-label="주요 메뉴">
@@ -129,9 +250,9 @@ export function Layout() {
                 {item.icon}
               </span>
               {item.label}
-              {item.to === ROUTES.messages && unread > 0 && (
-                <span className="nav-badge" aria-label={`읽지 않은 메시지 ${unread}개`}>
-                  {unread}
+              {badgeFor(item.to) > 0 && (
+                <span className="nav-badge" aria-label={`새 알림 ${badgeFor(item.to)}개`}>
+                  {badgeText(badgeFor(item.to))}
                 </span>
               )}
             </NavLink>
@@ -149,6 +270,17 @@ export function Layout() {
             <i style={{ width: `${Math.min(100, mini.percent)}%` }} />
           </div>
         </div>
+
+        <button
+          type="button"
+          className="nav-btn settings-open"
+          onClick={() => setSettingsOpen(true)}
+        >
+          <span className="nav-icon" aria-hidden="true">
+            ⚙
+          </span>
+          설정
+        </button>
 
         <div className="side-user">
           <div className="avatar" aria-hidden="true">
@@ -172,9 +304,14 @@ export function Layout() {
             </div>
             <div className="brand-name">별무리 성경읽기</div>
           </div>
-          <div className="avatar" aria-hidden="true">
-            {initial}
-          </div>
+          <button
+            type="button"
+            className="avatar mobile-settings"
+            aria-label="설정"
+            onClick={() => setSettingsOpen(true)}
+          >
+            ⚙
+          </button>
         </div>
 
         <header className="topbar">
@@ -208,6 +345,16 @@ export function Layout() {
                     <small>{me.user.email}</small>
                   </div>
                   <div className="sep" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setSettingsOpen(true);
+                    }}
+                  >
+                    ⚙ 설정
+                  </button>
                   <button type="button" role="menuitem" onClick={() => void logout()}>
                     로그아웃
                   </button>
@@ -232,7 +379,9 @@ export function Layout() {
           >
             <i aria-hidden="true">
               {item.icon}
-              {item.to === ROUTES.messages && unread > 0 && <span className="mobile-badge">{unread}</span>}
+              {badgeFor(item.to) > 0 && (
+                <span className="mobile-badge">{badgeText(badgeFor(item.to))}</span>
+              )}
             </i>
             {item.label === "성경 읽기"
               ? "성경읽기"
@@ -242,6 +391,8 @@ export function Layout() {
           </NavLink>
         ))}
       </nav>
+
+      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );
 }

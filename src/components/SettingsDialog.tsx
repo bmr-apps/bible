@@ -1,0 +1,310 @@
+import { useEffect, useRef, useState } from "react";
+import { api, ApiError } from "../api/client";
+import { useAuth } from "../auth/AuthContext";
+import { useToast } from "../components/Toast";
+import {
+  APP_VERSION,
+  NOTIFY_ITEMS,
+  READER_SIZES,
+  THEMES,
+  type NotifyId,
+} from "../lib/settings";
+import { useSettings } from "../settings/SettingsContext";
+
+type Permission = "granted" | "denied" | "default" | "unsupported";
+
+function currentPermission(): Permission {
+  if (typeof Notification === "undefined") return "unsupported";
+  return Notification.permission as Permission;
+}
+
+function permissionText(permission: Permission): string {
+  if (permission === "granted") return "브라우저 알림이 켜져 있어요";
+  if (permission === "denied") return "브라우저에서 이 사이트 알림을 막고 있어요";
+  if (permission === "default") return "아직 브라우저 알림을 허용하지 않았어요";
+  return "이 브라우저는 알림을 지원하지 않아요";
+}
+
+type ToggleProps = {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  desc?: string;
+};
+
+function Toggle({ checked, onChange, label, desc }: ToggleProps) {
+  return (
+    <label className="settings-toggle">
+      <span className="settings-toggle-text">
+        <strong>{label}</strong>
+        {desc && <small>{desc}</small>}
+      </span>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <span className="switch" aria-hidden="true" />
+    </label>
+  );
+}
+
+export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { settings, setTheme, setReader, setNotify, setReminderTime, resetSettings } = useSettings();
+  const { me, logout } = useAuth();
+  const { showToast } = useToast();
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+  const [permission, setPermission] = useState<Permission>(currentPermission);
+  const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const askPermission = async () => {
+    if (typeof Notification === "undefined") {
+      showToast("이 브라우저는 알림을 지원하지 않아요.", { tone: "error" });
+      return;
+    }
+    try {
+      const result = (await Notification.requestPermission()) as Permission;
+      setPermission(result);
+      showToast(
+        result === "granted"
+          ? "브라우저 알림을 켰어요. 앱을 열어 둔 동안 새 소식을 알려 드려요."
+          : "브라우저 알림을 쓰지 않아요. 앱 안의 알림 표시는 그대로 쓸 수 있어요.",
+      );
+    } catch {
+      showToast("브라우저 알림을 켜지 못했어요.", { tone: "error" });
+    }
+  };
+
+  const exportData = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const data = await api.exportMyData();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `별무리성경읽기-백업-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast(
+        `읽은 장 ${data.completions.length.toLocaleString("ko-KR")}개 · 감사 ${data.gratitude.length.toLocaleString("ko-KR")}개를 내보냈어요.`,
+      );
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : "기록을 내보내지 못했어요.", {
+        tone: "error",
+      });
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div
+        className="card modal settings-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="앱 설정"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="modal-head">
+          <div>
+            <p className="eyebrow">앱 설정</p>
+            <h2>설정</h2>
+          </div>
+          <button ref={closeRef} type="button" className="icon-btn" onClick={onClose} aria-label="닫기">
+            ✕
+          </button>
+        </div>
+
+        <div className="settings-body">
+          <section className="settings-section" aria-labelledby="settings-theme">
+            <div className="settings-head">
+              <h3 id="settings-theme">테마</h3>
+              <span className="muted small">이 브라우저에 저장돼요</span>
+            </div>
+            <div className="theme-grid" role="radiogroup" aria-label="테마 선택">
+              {THEMES.map((theme) => {
+                const selected = settings.theme === theme.id;
+                return (
+                  <button
+                    key={theme.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className={`theme-card${selected ? " selected" : ""}`}
+                    onClick={() => setTheme(theme.id)}
+                  >
+                    <span className={`theme-preview ${theme.id}`} aria-hidden="true">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                    <span className="theme-text">
+                      <strong>{theme.name}</strong>
+                      <small>{theme.desc}</small>
+                    </span>
+                    {selected && (
+                      <span className="theme-check" aria-hidden="true">
+                        ✓
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <section className="settings-section" aria-labelledby="settings-reader">
+            <div className="settings-head">
+              <h3 id="settings-reader">성경 읽기 화면</h3>
+            </div>
+            <div className="settings-field">
+              <span className="settings-field-label">기본 글자 크기</span>
+              <div className="seg settings-seg" role="radiogroup" aria-label="기본 글자 크기">
+                {READER_SIZES.map((size) => (
+                  <button
+                    key={size.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={settings.reader.size === size.id}
+                    className={`seg-btn${settings.reader.size === size.id ? " active" : ""}`}
+                    onClick={() => setReader({ size: size.id })}
+                  >
+                    {size.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Toggle
+              checked={settings.reader.verseNumbers}
+              onChange={(next) => setReader({ verseNumbers: next })}
+              label="절 번호 보이기"
+              desc="본문 앞에 장·절 번호를 함께 보여 줘요"
+            />
+            <Toggle
+              checked={settings.reader.roomy}
+              onChange={(next) => setReader({ roomy: next })}
+              label="줄간격 넉넉하게"
+              desc="줄 사이를 조금 더 띄워 읽어요"
+            />
+          </section>
+
+          <section className="settings-section" aria-labelledby="settings-notify">
+            <div className="settings-head">
+              <h3 id="settings-notify">알림</h3>
+              <span className="muted small">카테고리별로 켜고 꺼요</span>
+            </div>
+            {NOTIFY_ITEMS.map((item) => (
+              <Toggle
+                key={item.id}
+                checked={settings.notify[item.id as NotifyId]}
+                onChange={(next) => setNotify(item.id as NotifyId, next)}
+                label={item.name}
+                desc={item.desc}
+              />
+            ))}
+
+            <div className="settings-row">
+              <div className="settings-toggle-text">
+                <strong>리마인더 시각</strong>
+                <small>이 시각이 지나면 하루 한 번 알려 드려요</small>
+              </div>
+              <input
+                type="time"
+                className="settings-time"
+                aria-label="리마인더 시각"
+                value={settings.reminderTime}
+                disabled={!settings.notify.reminder}
+                onChange={(event) => setReminderTime(event.target.value || "20:00")}
+              />
+            </div>
+
+            <div className="settings-row">
+              <div className="settings-toggle-text">
+                <strong>브라우저 알림</strong>
+                <small>{permissionText(permission)}</small>
+              </div>
+              {permission === "granted" ? (
+                <span className="chip">허용됨</span>
+              ) : (
+                <button type="button" className="secondary-btn" onClick={() => void askPermission()}>
+                  알림 허용
+                </button>
+              )}
+            </div>
+            <p className="settings-note">
+              이 앱은 켜 둔 동안에만 소식을 알려 드려요(백그라운드 푸시 서버가 없어요). 위에서 끈
+              카테고리는 앱 안의 알림 표시와 브라우저 알림 모두에서 함께 빠져요.
+            </p>
+          </section>
+
+          <section className="settings-section" aria-labelledby="settings-data">
+            <div className="settings-head">
+              <h3 id="settings-data">데이터 · 백업</h3>
+            </div>
+            <p className="muted small">
+              내 읽기 기록과 한줄감사 기록을 JSON 파일로 내려받아 둘 수 있어요. 서버 기록은 그대로
+              남아요.
+            </p>
+            <button
+              type="button"
+              className="secondary-btn settings-action"
+              onClick={() => void exportData()}
+              disabled={exporting}
+            >
+              {exporting ? "내보내는 중…" : "내 기록 내려받기 (JSON)"}
+            </button>
+          </section>
+
+          <section className="settings-section" aria-labelledby="settings-about">
+            <div className="settings-head">
+              <h3 id="settings-about">계정 · 앱 정보</h3>
+            </div>
+            <dl className="settings-about">
+              <div>
+                <dt>로그인 계정</dt>
+                <dd>{me?.user.email ?? "-"}</dd>
+              </div>
+              <div>
+                <dt>이름</dt>
+                <dd>{me?.user.display_name ?? "-"}</dd>
+              </div>
+              <div>
+                <dt>앱 버전</dt>
+                <dd>{APP_VERSION}</dd>
+              </div>
+            </dl>
+            <p className="settings-note">
+              성경 본문: 성경전서 개역개정 · 저작권 (재)대한성서공회. 별무리학교 안에서만 쓰는
+              앱이에요.
+            </p>
+            <div className="settings-row">
+              <button type="button" className="text-btn" onClick={resetSettings}>
+                설정 기본값으로
+              </button>
+              <button type="button" className="secondary-btn" onClick={() => void logout()}>
+                로그아웃
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

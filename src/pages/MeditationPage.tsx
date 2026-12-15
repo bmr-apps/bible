@@ -135,7 +135,7 @@ export function MeditationPage() {
         </button>
       </div>
 
-      {(composerOpen || posts.length === 0) && (
+      {(composerOpen || (!loading && posts.length === 0)) && (
         <MeditationComposer
           onDone={(created) => {
             setComposerOpen(false);

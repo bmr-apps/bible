@@ -13,7 +13,6 @@ import {
   formatPercent,
   formatRelativeTime,
   greeting,
-  roleLabel,
   todayIso,
 } from "../lib/format";
 import { ROUTES } from "../lib/routes";
@@ -56,7 +55,7 @@ export function HomePage() {
         <div>
           <p className="eyebrow">{formatKoDateWithDay(todayIso())}</p>
           <h1>
-            {user.display_name} {roleLabel(user.role)}님, {greeting()} 🌿
+            {user.display_name}님, {greeting()} 🌿
           </h1>
           <p className="page-copy">한 장씩 쌓이는 읽음이 3년 뒤 큰 숲이 돼요.</p>
         </div>

@@ -74,3 +74,180 @@
     --shadow-lg: 0 24px 70px rgba(0, 0, 0, 0.5);
   }
 }
+
+/* ── 테마 5종 — html[data-theme] 로 고른다. 위 :root·다크(OS) 값보다 우선한다. ── */
+
+/* ① 기본 — 아이보리 · 세이지그린 */
+html[data-theme="default"] {
+  --bg: #f5f5ef;
+  --paper: #fffefa;
+  --paper-2: #fafaf4;
+  --ink: #2e3a34;
+  --ink-2: #55645c;
+  --muted: #89958d;
+  --line: #e6e9e1;
+  --line-soft: #f0f2ec;
+  --green: #6b9987;
+  --green-deep: #48796a;
+  --green-tint: #e2efe8;
+  --blue: #dcebf5;
+  --blue-ink: #5b819b;
+  --pink: #f8e3dc;
+  --pink-ink: #a4705e;
+  --lilac: #ece7f4;
+  --lilac-ink: #75638f;
+  --gold: #f8f0d5;
+  --gold-ink: #96793a;
+  --accent: #5b8f79;
+  --accent-ink: #ffffff;
+  --danger: #ba6c58;
+  --danger-tint: #fbeae5;
+  --ch-bg: #fbfcf9;
+  --ch-line: #e8ebe3;
+  --ch-ink: #85918a;
+  --ch-done-bg: #dceee4;
+  --ch-done-line: #cfe4d7;
+  --ch-done-ink: #3f6d58;
+  --shadow: 0 10px 28px rgba(47, 64, 56, 0.055);
+  --shadow-lg: 0 24px 70px rgba(36, 50, 43, 0.16);
+}
+
+/* ② 파스텔 옐로우 — 아기 양·별 클립아트가 함께하는 포근한 노랑 */
+html[data-theme="pastel"] {
+  --bg: #fdf7e6;
+  --paper: #fffdf6;
+  --paper-2: #fef9ec;
+  --ink: #4f4231;
+  --ink-2: #7a6a52;
+  --muted: #a5977f;
+  --line: #f1e6c9;
+  --line-soft: #f8f0dc;
+  --green: #8fae83;
+  --green-deep: #5f7f52;
+  --green-tint: #f2f7e2;
+  --blue: #e3eef6;
+  --blue-ink: #6a8ca3;
+  --pink: #fbe3d8;
+  --pink-ink: #b07a60;
+  --lilac: #f0e9f8;
+  --lilac-ink: #8a76a8;
+  --gold: #fdeaa9;
+  --gold-ink: #96762a;
+  --accent: #6f7f34;
+  --accent-ink: #fffdf2;
+  --danger: #bb6b52;
+  --danger-tint: #fcecdf;
+  --ch-bg: #fffdf4;
+  --ch-line: #f4e9ce;
+  --ch-ink: #a4917a;
+  --ch-done-bg: #fdeeb8;
+  --ch-done-line: #f7e29a;
+  --ch-done-ink: #7a5f1b;
+  --shadow: 0 10px 26px rgba(140, 112, 48, 0.08);
+  --shadow-lg: 0 24px 70px rgba(120, 94, 36, 0.16);
+}
+
+/* ③ 선명한 기본 — 기본 테마의 색과 대비를 진하게 */
+html[data-theme="vivid"] {
+  --bg: #ecefe3;
+  --paper: #ffffff;
+  --paper-2: #f5f7ee;
+  --ink: #182720;
+  --ink-2: #33443a;
+  --muted: #5d6e63;
+  --line: #cfd8cc;
+  --line-soft: #e0e7db;
+  --green: #3f7a63;
+  --green-deep: #1f5a44;
+  --green-tint: #d3e9dd;
+  --blue: #cfe3f2;
+  --blue-ink: #35648a;
+  --pink: #f7d8cd;
+  --pink-ink: #8f4c36;
+  --lilac: #e3daf2;
+  --lilac-ink: #5d4a80;
+  --gold: #f7e6b5;
+  --gold-ink: #7d6118;
+  --accent: #24634c;
+  --accent-ink: #ffffff;
+  --danger: #a63f2a;
+  --danger-tint: #f8ded7;
+  --ch-bg: #ffffff;
+  --ch-line: #cfd8cc;
+  --ch-ink: #5f6f64;
+  --ch-done-bg: #bfe3cf;
+  --ch-done-line: #a8d5bb;
+  --ch-done-ink: #14452f;
+  --shadow: 0 10px 28px rgba(24, 39, 32, 0.1);
+  --shadow-lg: 0 24px 70px rgba(24, 39, 32, 0.2);
+}
+
+/* ④ 정석 — 흰 배경 · 진한 글자 · 차분한 네이비 */
+html[data-theme="classic"] {
+  --bg: #f6f8fb;
+  --paper: #ffffff;
+  --paper-2: #f1f4f9;
+  --ink: #101828;
+  --ink-2: #344054;
+  --muted: #667085;
+  --line: #e4e7ec;
+  --line-soft: #eef1f6;
+  --green: #34497d;
+  --green-deep: #1d355e;
+  --green-tint: #e8eefb;
+  --blue: #e0ebf8;
+  --blue-ink: #2f5d8f;
+  --pink: #fbe7e3;
+  --pink-ink: #9a5145;
+  --lilac: #ece9f5;
+  --lilac-ink: #55477a;
+  --gold: #fff3d1;
+  --gold-ink: #7a5c17;
+  --accent: #2b4c8c;
+  --accent-ink: #ffffff;
+  --danger: #b42318;
+  --danger-tint: #fdeceb;
+  --ch-bg: #ffffff;
+  --ch-line: #e4e7ec;
+  --ch-ink: #667085;
+  --ch-done-bg: #e3ecfb;
+  --ch-done-line: #cddcf7;
+  --ch-done-ink: #1d355e;
+  --shadow: 0 8px 24px rgba(16, 24, 40, 0.06);
+  --shadow-lg: 0 24px 64px rgba(16, 24, 40, 0.16);
+}
+
+/* ⑤ 다크 — 어두운 배경, 눈이 편한 고대비 */
+html[data-theme="dark"] {
+  --bg: #0f1417;
+  --paper: #171f24;
+  --paper-2: #1d262c;
+  --ink: #e9eff3;
+  --ink-2: #b4c1c9;
+  --muted: #8493a0;
+  --line: #2a353c;
+  --line-soft: #222c33;
+  --green: #86c5ab;
+  --green-deep: #b1e2cd;
+  --green-tint: #1f3329;
+  --blue: #1e2c36;
+  --blue-ink: #9dc2d9;
+  --pink: #35231e;
+  --pink-ink: #e8a893;
+  --lilac: #262233;
+  --lilac-ink: #bfb0dd;
+  --gold: #34301f;
+  --gold-ink: #e4c987;
+  --accent: #7fc0a6;
+  --accent-ink: #0c1512;
+  --danger: #e79b87;
+  --danger-tint: #33231e;
+  --ch-bg: #1b242a;
+  --ch-line: #2c373e;
+  --ch-ink: #93a1aa;
+  --ch-done-bg: #244234;
+  --ch-done-line: #2e5343;
+  --ch-done-ink: #c6e7d7;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 24px 70px rgba(0, 0, 0, 0.55);
+}

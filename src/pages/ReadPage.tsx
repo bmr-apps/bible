@@ -5,12 +5,9 @@ import type { Book, ChapterContent } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
 import { chapterHref, formatPercent } from "../lib/format";
-import { local } from "../store.js";
 import { ROUTES, readPath } from "../lib/routes";
-
-const FONT_KEY = "reader.fontSize"; // store.js 가 앞에 "bible:" 를 붙인다
-const FONT_MIN = 16;
-const FONT_MAX = 26;
+import { READER_SIZES, readerPx } from "../lib/settings";
+import { useSettings } from "../settings/SettingsContext";
 
 function neighbor(
   books: Book[],
@@ -36,6 +33,17 @@ export function ReadPage() {
   const navigate = useNavigate();
   const { me, refreshMe } = useAuth();
   const { showToast } = useToast();
+  // 글자 크기·절 번호는 설정 화면의 값을 그대로 쓴다(A-/A+ 는 그 값을 한 단계씩 바꾼다).
+  const { settings, setReader } = useSettings();
+  const sizeIndex = Math.max(
+    0,
+    READER_SIZES.findIndex((item) => item.id === settings.reader.size),
+  );
+  const fontSize = readerPx(settings.reader.size);
+  const changeSize = (step: number) => {
+    const next = READER_SIZES[Math.min(READER_SIZES.length - 1, Math.max(0, sizeIndex + step))];
+    if (next) setReader({ size: next.id });
+  };
 
   const [books, setBooks] = useState<Book[] | null>(null);
   const [booksError, setBooksError] = useState<string | null>(null);
@@ -44,10 +52,6 @@ export function ReadPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [fontSize, setFontSize] = useState<number>(() => {
-    const stored = Number(local.get(FONT_KEY) ?? 0);
-    return stored >= FONT_MIN && stored <= FONT_MAX ? stored : 18;
-  });
 
   const fallback = me?.progress.next_chapter;
   const bookId = params.bookId ?? fallback?.book_id ?? "gen";
@@ -99,10 +103,6 @@ export function ReadPage() {
   useEffect(() => {
     void loadChapter();
   }, [loadChapter]);
-
-  useEffect(() => {
-    local.set(FONT_KEY, fontSize);
-  }, [fontSize]);
 
   const currentBook = useMemo(
     () => books?.find((book) => book.id === bookId) ?? content?.book ?? null,
@@ -277,8 +277,8 @@ export function ReadPage() {
                 type="button"
                 className="icon-btn"
                 aria-label="글자 작게"
-                onClick={() => setFontSize((size) => Math.max(FONT_MIN, size - 2))}
-                disabled={fontSize <= FONT_MIN}
+                onClick={() => changeSize(-1)}
+                disabled={sizeIndex <= 0}
               >
                 A-
               </button>
@@ -286,8 +286,8 @@ export function ReadPage() {
                 type="button"
                 className="icon-btn"
                 aria-label="글자 크게"
-                onClick={() => setFontSize((size) => Math.min(FONT_MAX, size + 2))}
-                disabled={fontSize >= FONT_MAX}
+                onClick={() => changeSize(1)}
+                disabled={sizeIndex >= READER_SIZES.length - 1}
               >
                 A+
               </button>
@@ -326,9 +326,11 @@ export function ReadPage() {
               <div className="verses" style={{ fontSize: `${fontSize}px` }}>
                 {content.content.verses.map((verse) => (
                   <p key={verse.verse} className="verse">
-                    <span className="verse-num" aria-hidden="true">
-                      {verse.label ?? verse.verse}
-                    </span>
+                    {settings.reader.verseNumbers && (
+                      <span className="verse-num" aria-hidden="true">
+                        {verse.label ?? verse.verse}
+                      </span>
+                    )}
                     {verse.text}
                   </p>
                 ))}

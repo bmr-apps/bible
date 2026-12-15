@@ -3,6 +3,7 @@
 import { supabase } from '../supabase.js';
 import { BOOKS, TOTAL_CHAPTERS, TRANSLATION, type BookMeta } from './catalog';
 import { normalizeScopeInput, resolveScope, scopeMetrics, type ScopeSpec } from './scope';
+import { APP_VERSION } from '../lib/settings';
 import type {
   Book,
   BookBulk,
@@ -1434,6 +1435,82 @@ export const api = {
 
   async health(): Promise<{ status: string; bible: { books: number; chapters: number } | null }> {
     return { status: 'ok', bible: { books: BOOKS.length, chapters: TOTAL_CHAPTERS } };
+  },
+
+  // ── 알림 배지 ────────────────────────────────────────────────────────
+
+  /** 이 시각 뒤에 올라온 묵상 글·댓글 수 */
+  async countMeditationSince(since: string): Promise<number> {
+    const [posts, comments] = await Promise.all([
+      db.from('meditation_posts').select('id', { count: 'exact', head: true }).gt('created_at', since),
+      db.from('meditation_comments').select('id', { count: 'exact', head: true }).gt('created_at', since),
+    ]);
+    if (posts.error) fail(posts.error, '새 묵상 소식을 확인하지 못했어요.');
+    if (comments.error) fail(comments.error, '새 묵상 소식을 확인하지 못했어요.');
+    return (posts.count ?? 0) + (comments.count ?? 0);
+  },
+
+  /** 오늘 다른 사람이 남긴 감사 중 이 시각 뒤에 올라온 수 */
+  async countGratitudeSince(since: string): Promise<number> {
+    const user = await authUser();
+    const { start } = dayBounds();
+    const from = since > start ? since : start;
+    const { count, error } = await db
+      .from('gratitude_entries')
+      .select('id', { count: 'exact', head: true })
+      .neq('user_id', user.id)
+      .gte('created_at', from);
+    if (error) fail(error, '새 감사 소식을 확인하지 못했어요.');
+    return count ?? 0;
+  },
+
+  /** 나에게 온, 아직 답하지 않은 함께 읽기 초대 수 */
+  async countPendingInvitations(): Promise<number> {
+    const user = await authUser();
+    const { count, error } = await db
+      .from('goal_invitations')
+      .select('id', { count: 'exact', head: true })
+      .eq('invitee_id', user.id)
+      .eq('status', 'pending');
+    if (error) fail(error, '초대 소식을 확인하지 못했어요.');
+    return count ?? 0;
+  },
+
+  /** 내 읽기 기록·감사 기록을 JSON 으로 내보낸다(백업). */
+  async exportMyData(): Promise<{
+    app: string;
+    version: string;
+    exported_at: string;
+    user: { email: string; display_name: string };
+    completions: { book_id: string; book_name: string; chapter_number: number; completed_at: string }[];
+    gratitude: { body: string; created_at: string; updated_at: string }[];
+  }> {
+    const profile = await ensureProfile();
+    const rows = await myCompletions(profile.user_id);
+    const { data, error } = await db
+      .from('gratitude_entries')
+      .select('body, created_at, updated_at')
+      .eq('user_id', profile.user_id)
+      .order('created_at', { ascending: true })
+      .limit(5000);
+    if (error) fail(error, '감사 기록을 내보내지 못했어요.');
+    return {
+      app: '별무리 성경읽기',
+      version: APP_VERSION,
+      exported_at: new Date().toISOString(),
+      user: { email: profile.email, display_name: profile.display_name },
+      completions: rows
+        .map((row) => ({
+          book_id: row.book_id,
+          book_name: bookName(row.book_id),
+          chapter_number: row.chapter_number,
+          completed_at: row.completed_at,
+        }))
+        .sort((a, b) => (a.book_id + a.chapter_number < b.book_id + b.chapter_number ? -1 : 1)),
+      gratitude: ((data ?? []) as { body: string; created_at: string; updated_at: string }[]).map(
+        (row) => ({ body: row.body, created_at: row.created_at, updated_at: row.updated_at }),
+      ),
+    };
   },
 };
 

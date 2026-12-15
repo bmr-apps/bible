@@ -346,6 +346,10 @@ export function Layout() {
           <div className="crumb">
             나의 공간&nbsp; / &nbsp;<b>{currentTitle(location.pathname)}</b>
           </div>
+          {/* 상단 바 정중앙의 학교 이름 — 좁은 화면에서는 숨긴다. */}
+          <div className="topbar-brand" aria-hidden="true">
+            BMR SCHOOL
+          </div>
           <div className="top-actions">
             <span className="chip progress-chip">
               완독 {progress.completed.toLocaleString("ko-KR")}장 · {formatPercent(progress.percent)}

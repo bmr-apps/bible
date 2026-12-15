@@ -4079,3 +4079,25 @@ button.nav-btn {
   align-items: center;
   gap: 7px;
 }
+
+/* ── 상단 바 정중앙의 BMR SCHOOL ─────────────────────── */
+.topbar-brand {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  color: var(--muted);
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (max-width: 980px) {
+  .topbar-brand {
+    display: none;
+  }
+}

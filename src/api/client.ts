@@ -66,11 +66,9 @@ export class ApiError extends Error {
 function fail(error: { message?: string; code?: string; details?: string } | null, fallback: string): never {
   const message = error?.message || fallback;
   if (error?.code === '42501' || /permission denied|row-level security/i.test(message)) {
-    throw new ApiError(
-      403,
-      'not_allowed',
-      `이 작업을 할 수 없어요. @bmrschool.org 계정으로 로그인했는지 확인해 주세요. [${error?.code ?? '-'}] ${message}`,
-    );
+    // 화면에는 짧게 알리고, 원인은 콘솔에 남긴다.
+    console.error('[bible] 권한 오류', error?.code, message);
+    throw new ApiError(403, 'not_allowed', '이 작업을 할 수 없어요. @bmrschool.org 계정으로 로그인했는지 확인해 주세요.');
   }
   if (error?.code === '23505') {
     throw new ApiError(409, 'duplicate', '이미 있는 기록이에요.');
@@ -1098,26 +1096,20 @@ export const api = {
       byUser.get(item.user_id!)!.push(item);
     }
 
+    // 만든 사람은 participants 가 아니라 owner·goal 로 따로 보낸다(화면이 +1 해서 '함께 N명'을 센다).
     const ownerRow = map.get(row.user_id);
-    const participants = [
-      {
-        user: ownerRow ? publicUser(ownerRow) : { id: row.user_id, display_name: '나', avatar_url: null, role: 'student' },
-        status: 'owner' as const,
-        ...metricsFor(scope, byUser.get(row.user_id) ?? []),
-      },
-      ...inviteRows
-        .filter((item) => item.invitee_id !== row.user_id)
-        .map((item) => {
-          const profile = map.get(item.invitee_id);
-          return {
-            user: profile
-              ? publicUser(profile)
-              : { id: item.invitee_id, display_name: '친구', avatar_url: null, role: 'student' },
-            status: item.status as 'pending' | 'accepted' | 'declined' | 'cancelled',
-            ...metricsFor(scope, byUser.get(item.invitee_id) ?? []),
-          };
-        }),
-    ];
+    const participants = inviteRows
+      .filter((item) => item.invitee_id !== row.user_id)
+      .map((item) => {
+        const profile = map.get(item.invitee_id);
+        return {
+          user: profile
+            ? publicUser(profile)
+            : { id: item.invitee_id, display_name: '친구', avatar_url: null, role: 'student' },
+          status: item.status as 'pending' | 'accepted' | 'declined' | 'cancelled',
+          ...metricsFor(scope, byUser.get(item.invitee_id) ?? []),
+        };
+      });
 
     return {
       goal: goalOut(row, groupByBook(await myCompletions(user.id))),

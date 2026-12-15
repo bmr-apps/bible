@@ -47,7 +47,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // 예전 앱(Render·Supabase)에 쌓인 기록이 있으면 첫 로그인에 한 번 옮겨 온다.
       try {
         const claimed = await claimLegacyRecords();
-        if (claimed) setNotice(claimed);
+        if (claimed) {
+          setNotice(claimed);
+          // 이전 기록을 받은 직후 화면 숫자도 바로 맞춘다.
+          setMe(await api.getMe());
+        }
       } catch {
         /* 이전 기록 가져오기는 실패해도 로그인을 막지 않는다 */
       }

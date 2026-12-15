@@ -1463,6 +1463,29 @@ export type LegacyPayload = {
 
 type LegacyRow = { id: number; email: string; payload: LegacyPayload; claimed_at: string | null };
 
+/**
+ * 이전 앱에서 내가 팔로우하던 사람을 이메일로 이어 준다.
+ * 그 사람이 아직 이 앱에 들어오지 않았으면 이번에는 건너뛰고, 다음 로그인에 다시 시도한다.
+ */
+export async function resolveLegacyFollows(following?: string[]): Promise<void> {
+  const user = await authUser();
+  let emails = (following ?? []).map((email) => email.toLowerCase()).filter(Boolean);
+  if (!following) {
+    const { data } = await db.from('legacy_imports').select('payload').eq('email', (user.email ?? '').toLowerCase());
+    emails = ((data ?? []) as { payload: LegacyPayload }[]).flatMap((row) =>
+      (row.payload?.following ?? []).map((email) => email.toLowerCase()),
+    );
+  }
+  if (emails.length === 0) return;
+  const { data: profiles } = await db.from('profiles').select('user_id, email').in('email', [...new Set(emails)]);
+  const links = ((profiles ?? []) as { user_id: string; email: string }[])
+    .filter((row) => row.user_id !== user.id)
+    .map((row) => ({ follower_id: user.id, followed_id: row.user_id }));
+  if (links.length > 0) {
+    await db.from('follows').upsert(links, { onConflict: 'follower_id,followed_id', ignoreDuplicates: true });
+  }
+}
+
 let legacyChecked = false;
 
 /** 내 이메일로 남아 있는 이전 기록을 지금 계정으로 옮긴다. 옮길 게 없으면 null. */
@@ -1560,24 +1583,9 @@ export async function claimLegacyRecords(force = false): Promise<string | null> 
     if (gratitudeError) throw gratitudeError;
   }
 
-  // 4) 팔로우 — 이메일로 사람을 찾아 잇는다.
-  const emails = [...new Set([...(payload.following ?? []), ...(payload.followers ?? [])].map((e) => e.toLowerCase()))];
-  if (emails.length > 0) {
-    const { data: profiles } = await db.from('profiles').select('user_id, email').in('email', emails);
-    const byEmail = new Map(((profiles ?? []) as { user_id: string; email: string }[]).map((row) => [row.email.toLowerCase(), row.user_id]));
-    const links: { follower_id: string; followed_id: string }[] = [];
-    for (const target of payload.following ?? []) {
-      const id = byEmail.get(target.toLowerCase());
-      if (id && id !== user.id) links.push({ follower_id: user.id, followed_id: id });
-    }
-    for (const source of payload.followers ?? []) {
-      const id = byEmail.get(source.toLowerCase());
-      if (id && id !== user.id) links.push({ follower_id: id, followed_id: user.id });
-    }
-    if (links.length > 0) {
-      await db.from('follows').upsert(links, { onConflict: 'follower_id,followed_id', ignoreDuplicates: true });
-    }
-  }
+  // 4) 팔로우 — 이메일로 사람을 찾아 잇는다. 내가 팔로우하던 사람만 내가 만들 수 있으므로
+  //    (상대가 팔로우하던 쪽은 상대가 로그인할 때 그 사람 계정에서 만들어진다) 내 목록만 잇는다.
+  await resolveLegacyFollows(payload.following ?? []);
 
   // 5) 1:1 대화 — 상대가 이미 이 앱에 들어와 있으면 옮긴다.
   for (const talk of payload.conversations ?? []) {
@@ -1615,7 +1623,10 @@ export async function claimLegacyRecords(force = false): Promise<string | null> 
       const seen = new Set(
         ((have ?? []) as { body: string; created_at: string }[]).map((row) => `${row.body}|${row.created_at}`),
       );
-      const fresh = messages.filter((row) => row.body?.trim() && !seen.has(`${row.body.trim()}|${row.created_at}`));
+      // 상대가 보낸 메시지는 내 계정으로 대신 넣을 수 없다(RLS). 내가 쓴 것만 옮긴다.
+      const fresh = messages.filter(
+        (row) => row.sender === 'me' && row.body?.trim() && !seen.has(`${row.body.trim()}|${row.created_at}`),
+      );
       if (fresh.length > 0) {
         await db.from('messages').insert(
           fresh.map((row) => ({

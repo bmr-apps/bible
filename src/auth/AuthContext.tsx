@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { api, ApiError, claimLegacyRecords } from '../api/client';
+import { api, ApiError, claimLegacyRecords, resolveLegacyFollows } from '../api/client';
 import { supabase } from '../supabase.js';
 import type { Me } from '../api/types';
 
@@ -54,6 +54,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } catch {
         /* 이전 기록 가져오기는 실패해도 로그인을 막지 않는다 */
+      }
+      // 이전 앱에서 팔로우하던 사람이 나중에 들어오면 그때 이어 준다(이미 이어졌으면 그대로).
+      try {
+        await resolveLegacyFollows();
+      } catch {
+        /* 팔로우 잇기는 실패해도 화면을 막지 않는다 */
       }
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) {

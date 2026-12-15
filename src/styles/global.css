@@ -3455,7 +3455,11 @@ html[data-theme="dark"] .brand-mark {
       url("../assets/pastel/opt2-a.png"), url("../assets/pastel/opt2-b.png");
     background-repeat: no-repeat;
     background-position: right 46px top 92px, right 60px bottom 30px, left 8px bottom 6px, left 296px bottom 0;
-    background-size: 268px auto, 62px auto, 300px auto, 1080px auto;
+    /* 풀밭 띠는 오른쪽 끝까지 이어져야 오른쪽 작은 양 발밑이 빈 배경에 뜨지 않는다.
+       1080px 로 두면 1920px 모니터에서 띠가 1624px에서 끊긴다. 울타리(296px) 뒤부터 화면 끝까지
+       늘어나게 하되, 좁은 화면에서도 띠가 짧아지지 않게 1080px 을 하한으로 둔다.
+       높이는 auto 라 opt2-b.png 원본 비율(3300:216)대로 1440px에서 71px, 1920px에서 90px 가 된다. */
+    background-size: 268px auto, 62px auto, 300px auto, max(1080px, calc(100% - 296px)) auto;
   }
 }
 
@@ -3467,7 +3471,8 @@ html[data-theme="dark"] .brand-mark {
       url("../assets/pastel/opt2-a.png"), url("../assets/pastel/opt2-b.png");
     background-repeat: no-repeat;
     background-position: right 18px bottom 22px, right 300px bottom 26px, left 6px bottom 8px, left 258px bottom 0;
-    background-size: min(240px, 40vw) auto, 52px auto, 250px auto, 900px auto;
+    /* 900px 고정이면 폭이 넓어지는 구간에서 띠가 오른쪽 끝 전에 끊긴다. 넘칠 때만 늘리고 높이는 비율대로. */
+    background-size: min(240px, 40vw) auto, 52px auto, 250px auto, max(900px, calc(100% - 258px)) auto;
     padding-bottom: 210px;
   }
 }

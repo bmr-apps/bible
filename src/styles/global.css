@@ -3255,10 +3255,10 @@ html[data-theme="pastel"] .content {
   background-size: min(170px, 42vw) auto;
 }
 
-/* 그림이 머리말 오른쪽 버튼과 겹치지 않도록 그만큼 비워 둔다. */
+/* 그림이 놓일 만큼 페이지 머리를 내려, 그림이 카드에 가리지 않고 온전히 보이게 한다. */
 @media (min-width: 761px) {
-  html[data-theme="pastel"] .page-head {
-    padding-right: 186px;
+  html[data-theme="pastel"] .page {
+    padding-top: 118px;
   }
 }
 
@@ -3282,14 +3282,15 @@ html[data-theme="sky"] .content {
   background-image: url("../assets/sky/cloud-soft.png"), url("../assets/sky/book.png"),
     url("../assets/sky/lamb.png"), url("../assets/sky/dove.png");
   background-repeat: no-repeat;
-  background-position: right 4px top 2px, right 118px top 40px, right 16px top 14px,
+  background-position: right 4px top 2px, right 120px top 36px, right 14px top 12px,
     left 14px bottom 12px;
-  background-size: 300px auto, min(58px, 15vw) auto, min(92px, 23vw) auto, 68px auto;
+  background-size: 300px auto, min(62px, 15vw) auto, min(96px, 23vw) auto, 68px auto;
 }
 
+/* 스카이 테마도 그림 자리를 비워 둔다(구름은 옅게 카드 뒤로 이어져도 괜찮다). */
 @media (min-width: 761px) {
-  html[data-theme="sky"] .page-head {
-    padding-right: 230px;
+  html[data-theme="sky"] .page {
+    padding-top: 104px;
   }
 }
 

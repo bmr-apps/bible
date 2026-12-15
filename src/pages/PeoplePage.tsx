@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { FollowList, UserCard, UserSearchItem } from "../api/types";
 import { useToast } from "../components/Toast";
+import { useAuth } from "../auth/AuthContext";
 import { formatPercent, roleLabel } from "../lib/format";
 import { ROUTES, personPath } from "../lib/routes";
 
@@ -27,6 +28,7 @@ function Avatar({ name, url }: { name: string; url: string | null }) {
 
 export function PeoplePage() {
   const navigate = useNavigate();
+  const { me } = useAuth();
   const { showToast } = useToast();
   const [tab, setTab] = useState<Tab>("search");
   const [query, setQuery] = useState("");
@@ -114,6 +116,7 @@ export function PeoplePage() {
 
   const renderRow = (user: UserCard | UserSearchItem) => {
     const progress = "progress" in user ? user.progress : null;
+    const isMe = user.id === me?.user.id;
     return (
       <li key={user.id} className="user-row">
         <Avatar name={user.display_name} url={user.avatar_url} />
@@ -123,33 +126,39 @@ export function PeoplePage() {
             <span className="chip subtle">{roleLabel(user.role)}</span>
           </div>
           <p className="muted small">
-            {user.checklist_visibility === "school" ? "읽기표 공개" : "읽기표 비공개"}
+            {isMe ? "내 읽기표" : "읽기표 공개"}
             {progress
               ? ` · 완독 ${progress.completed.toLocaleString("ko-KR")}장 (${formatPercent(progress.percent)})`
               : ""}
           </p>
         </div>
         <div className="user-row-actions">
-          <button
-            type="button"
-            className={user.is_following ? "secondary-btn small-btn" : "primary-btn small-btn"}
-            onClick={() => void toggleFollow(user)}
-            disabled={busyId === user.id}
-            aria-pressed={user.is_following}
-          >
-            {user.is_following ? "팔로잉" : "팔로우"}
-          </button>
+          {isMe ? (
+            <span className="chip">(나)</span>
+          ) : (
+            <>
+              <button
+                type="button"
+                className={user.is_following ? "secondary-btn small-btn" : "primary-btn small-btn"}
+                onClick={() => void toggleFollow(user)}
+                disabled={busyId === user.id}
+                aria-pressed={user.is_following}
+              >
+                {user.is_following ? "팔로잉" : "팔로우"}
+              </button>
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => void openConversation(user)}
+                disabled={busyId === user.id}
+              >
+                메시지
+              </button>
+            </>
+          )}
           <Link className="text-link" to={personPath(user.id)}>
             읽기표
           </Link>
-          <button
-            type="button"
-            className="text-link"
-            onClick={() => void openConversation(user)}
-            disabled={busyId === user.id}
-          >
-            메시지
-          </button>
         </div>
       </li>
     );
@@ -164,7 +173,7 @@ export function PeoplePage() {
           <p className="eyebrow">함께 읽는 사람들</p>
           <h1>친구들</h1>
           <p className="page-copy">
-            학교 친구를 찾아 팔로우하고, 공개된 읽기표를 구경하며 한 줄 응원을 나눠 보세요.
+            학교 친구를 찾아 팔로우하고, 함께 읽은 읽기표를 구경하며 한 줄 응원을 나눠 보세요.
           </p>
         </div>
         <Link className="secondary-btn" to={ROUTES.messages}>

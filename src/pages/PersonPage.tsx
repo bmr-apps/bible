@@ -4,17 +4,18 @@ import { api, ApiError } from "../api/client";
 import type { Book, PublicChecklist, PublicProfile } from "../api/types";
 import { ProgressRing } from "../components/ProgressRing";
 import { useToast } from "../components/Toast";
+import { useAuth } from "../auth/AuthContext";
 import { formatPercent, roleLabel } from "../lib/format";
 import { ROUTES } from "../lib/routes";
 
 export function PersonPage() {
   const { userId = "" } = useParams();
   const navigate = useNavigate();
+  const { me } = useAuth();
   const { showToast } = useToast();
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [checklist, setChecklist] = useState<PublicChecklist | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [privateNotice, setPrivateNotice] = useState(false);
   const [loading, setLoading] = useState(true);
   const [openBooks, setOpenBooks] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -22,20 +23,12 @@ export function PersonPage() {
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
-    setPrivateNotice(false);
     try {
       const data = await api.getUserProfile(userId);
       setProfile(data);
       if (data.can_view_checklist) {
-        try {
-          setChecklist(await api.getUserChecklist(userId));
-        } catch (caught) {
-          if (caught instanceof ApiError && caught.code === "checklist_private") {
-            setPrivateNotice(true);
-          } else {
-            throw caught;
-          }
-        }
+        // 읽기표는 학교 구성원이면 누구나 볼 수 있다(비공개 설정 없음).
+        setChecklist(await api.getUserChecklist(userId));
       }
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "프로필을 불러오지 못했어요.");
@@ -194,23 +187,28 @@ export function PersonPage() {
           </p>
           <h1>{profile.user.display_name}</h1>
           <p className="page-copy">
-            팔로워 {profile.follower_count}명 · 팔로잉 {profile.following_count}명 ·{" "}
-            {profile.user.checklist_visibility === "school" ? "읽기표 공개" : "읽기표 비공개"}
+            팔로워 {profile.follower_count}명 · 팔로잉 {profile.following_count}명 · 읽기표 공개
           </p>
         </div>
         <div className="action-row">
-          <button
-            type="button"
-            className={profile.user.is_following ? "secondary-btn" : "primary-btn"}
-            onClick={() => void toggleFollow()}
-            disabled={busy}
-            aria-pressed={profile.user.is_following}
-          >
-            {profile.user.is_following ? "팔로잉" : "팔로우"}
-          </button>
-          <button type="button" className="secondary-btn" onClick={() => void openConversation()} disabled={busy}>
-            메시지 보내기
-          </button>
+          {me?.user.id === profile.user.id ? (
+            <span className="chip">(나) 내 읽기표</span>
+          ) : (
+            <>
+              <button
+                type="button"
+                className={profile.user.is_following ? "secondary-btn" : "primary-btn"}
+                onClick={() => void toggleFollow()}
+                disabled={busy}
+                aria-pressed={profile.user.is_following}
+              >
+                {profile.user.is_following ? "팔로잉" : "팔로우"}
+              </button>
+              <button type="button" className="secondary-btn" onClick={() => void openConversation()} disabled={busy}>
+                메시지 보내기
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -275,16 +273,8 @@ export function PersonPage() {
 
       {!progress && (
         <section className="card panel empty">
-          <h2>읽기표를 공개하지 않았어요</h2>
-          <p className="muted">
-            진행률과 읽기표는 본인이 공개로 설정했을 때만 볼 수 있어요. 응원 메시지는 보낼 수 있습니다.
-          </p>
-        </section>
-      )}
-
-      {progress && !checklist && privateNotice && (
-        <section className="card panel empty">
-          <p className="muted">이 사용자는 읽기표를 공개하지 않았습니다.</p>
+          <h2>아직 읽기 기록이 없어요</h2>
+          <p className="muted">이 사람이 성경을 읽기 시작하면 진행률과 읽기표가 여기에 보여요.</p>
         </section>
       )}
     </div>

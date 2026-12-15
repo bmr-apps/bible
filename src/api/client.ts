@@ -381,8 +381,8 @@ function cardOf(
     is_followed_by: follows.some((f) => f.follower_id === row.user_id && f.followed_id === meId),
   };
   if (counts) {
-    const visible = row.checklist_visibility === 'school' && row.is_active;
-    card.progress = visible ? bucket(counts.get(row.user_id) ?? 0, TOTAL_CHAPTERS) : null;
+    // 읽기표는 별무리학교 계정이면 모두 공개된다(비공개 설정 없음).
+    card.progress = row.is_active ? bucket(counts.get(row.user_id) ?? 0, TOTAL_CHAPTERS) : null;
   }
   return card;
 }
@@ -744,7 +744,8 @@ export const api = {
 
   async listMembers(query?: string): Promise<UserList> {
     const user = await authUser();
-    let request = db.from('profiles').select('*').eq('is_active', true).neq('user_id', user.id);
+    // 전체 회원 목록에는 나도 함께 보여 준다(내 줄은 화면에서 '(나)' 로 표시).
+    let request = db.from('profiles').select('*').eq('is_active', true);
     const needle = (query ?? '').trim();
     if (needle) request = request.ilike('display_name', `%${needle}%`);
     const { data, error } = await request.order('display_name', { ascending: true }).limit(300);
@@ -782,7 +783,8 @@ export const api = {
     const row = map.get(userId);
     if (!row || !row.is_active) throw new ApiError(404, 'user_not_found', '사용자를 찾을 수 없습니다.');
     const follows = await allFollows();
-    const canView = userId === user.id || row.checklist_visibility === 'school';
+    // 읽기표는 학교 구성원이면 항상 볼 수 있다.
+    const canView = true;
     let progress: Progress | null = null;
     if (canView) progress = buildProgress(await myCompletions(userId));
     return {
@@ -795,13 +797,10 @@ export const api = {
   },
 
   async getUserChecklist(userId: string): Promise<PublicChecklist> {
-    const user = await authUser();
+    await authUser();
     const map = await profilesByIds([userId]);
     const row = map.get(userId);
     if (!row || !row.is_active) throw new ApiError(404, 'user_not_found', '사용자를 찾을 수 없습니다.');
-    if (userId !== user.id && row.checklist_visibility !== 'school') {
-      throw new ApiError(403, 'checklist_private', '이 사용자는 읽기표를 공개하지 않았습니다.');
-    }
     const rows = await myCompletions(userId);
     const done = groupByBook(rows);
     return {

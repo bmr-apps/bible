@@ -1,0 +1,1654 @@
+// BMR APPS(Supabase 공용 프로젝트, bible 스키마)에서 직접 읽고 쓴다.
+// 화면 코드는 예전 REST API 때와 같은 api.* 모양을 그대로 쓴다 — 안쪽만 supabase-js 로 바뀌었다.
+import { supabase } from '../supabase.js';
+import { BOOKS, TOTAL_CHAPTERS, TRANSLATION, type BookMeta } from './catalog';
+import { normalizeScopeInput, resolveScope, scopeMetrics, type ScopeSpec } from './scope';
+import type {
+  Book,
+  BookBulk,
+  BookList,
+  ChapterContent,
+  ChapterList,
+  Completion,
+  CompletionDelete,
+  CompletionList,
+  CompletionWrite,
+  Conversation,
+  ConversationList,
+  FollowList,
+  FollowState,
+  Goal,
+  GoalChat,
+  GoalList,
+  GoalMessage,
+  GoalParticipants,
+  GoalScopeInput,
+  GratitudeChallenge,
+  GratitudeDay,
+  GratitudeEntry,
+  Invitation,
+  InvitationList,
+  JoinedGoalList,
+  Me,
+  Message,
+  MessageList,
+  Progress,
+  ProgressBucket,
+  PublicChecklist,
+  PublicProfile,
+  PublicUser,
+  User,
+  UserCard,
+  UserList,
+  UserSearch,
+  UserSearchItem,
+} from './types';
+
+const db = supabase;
+const SCHOOL_DOMAIN = '@bmrschool.org';
+const MAX_MESSAGE = 2000;
+const MAX_GRATITUDE = 50;
+const DEFAULT_GOAL_TITLE = '나의 읽기 목표';
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+/** Supabase 오류를 화면이 쓰는 ApiError 로 바꾼다. */
+function fail(error: { message?: string; code?: string; details?: string } | null, fallback: string): never {
+  const message = error?.message || fallback;
+  if (error?.code === '42501' || /permission denied|row-level security/i.test(message)) {
+    throw new ApiError(403, 'not_allowed', '이 작업을 할 수 없어요. @bmrschool.org 계정으로 로그인했는지 확인해 주세요.');
+  }
+  if (error?.code === '23505') {
+    throw new ApiError(409, 'duplicate', '이미 있는 기록이에요.');
+  }
+  throw new ApiError(400, error?.code ?? 'unknown_error', message);
+}
+
+// ── 기준 자료 ────────────────────────────────────────────────────────────
+
+export function booksMeta(): BookMeta[] {
+  return BOOKS;
+}
+
+function bookName(bookId: string): string {
+  return BOOKS.find((book) => book.id === bookId)?.name_ko ?? bookId;
+}
+
+function bucket(completed: number, total: number): ProgressBucket {
+  const percent = total ? Math.round((completed / total) * 1000) / 10 : 0;
+  return { completed, total, percent };
+}
+
+type CompletionRow = {
+  user_id?: string;
+  book_id: string;
+  chapter_number: number;
+  completed_at: string;
+};
+
+function groupByBook(rows: CompletionRow[]): Map<string, Set<number>> {
+  const map = new Map<string, Set<number>>();
+  for (const row of rows) {
+    if (!map.has(row.book_id)) map.set(row.book_id, new Set());
+    map.get(row.book_id)!.add(row.chapter_number);
+  }
+  return map;
+}
+
+function buildProgress(rows: CompletionRow[]): Progress {
+  const done = groupByBook(rows);
+  const byBook = BOOKS.map((book) => {
+    const count = done.get(book.id)?.size ?? 0;
+    return {
+      book_id: book.id,
+      name_ko: book.name_ko,
+      testament: book.testament,
+      canonical_order: book.canonical_order,
+      chapter_count: book.chapter_count,
+      completed_count: count,
+      percent: book.chapter_count ? Math.round((count / book.chapter_count) * 1000) / 10 : 0,
+    };
+  });
+  const oldTotal = BOOKS.filter((book) => book.testament === 'old').reduce((sum, book) => sum + book.chapter_count, 0);
+  const newTotal = TOTAL_CHAPTERS - oldTotal;
+  const oldCompleted = byBook.filter((book) => book.testament === 'old').reduce((sum, book) => sum + book.completed_count, 0);
+  const newCompleted = byBook.filter((book) => book.testament === 'new').reduce((sum, book) => sum + book.completed_count, 0);
+
+  const last = [...rows].sort((a, b) => (a.completed_at < b.completed_at ? -1 : a.completed_at > b.completed_at ? 1 : 0)).pop();
+  let nextChapter: Progress['next_chapter'] = null;
+  if (rows.length < TOTAL_CHAPTERS) {
+    const positions: { book: BookMeta; chapter: number }[] = [];
+    for (const book of BOOKS) {
+      for (let chapter = 1; chapter <= book.chapter_count; chapter += 1) positions.push({ book, chapter });
+    }
+    let startIndex = 0;
+    if (last) {
+      const found = positions.findIndex((p) => p.book.id === last.book_id && p.chapter === last.chapter_number);
+      if (found >= 0) startIndex = found + 1;
+    }
+    const ordered = [...positions.slice(startIndex), ...positions.slice(0, startIndex)];
+    const next = ordered.find((p) => !(done.get(p.book.id)?.has(p.chapter) ?? false));
+    if (next) nextChapter = { book_id: next.book.id, book_name: next.book.name_ko, chapter_number: next.chapter };
+  }
+
+  return {
+    total: bucket(rows.length, TOTAL_CHAPTERS),
+    old: bucket(oldCompleted, oldTotal),
+    new: bucket(newCompleted, newTotal),
+    by_book: byBook,
+    last_completed_at: last?.completed_at ?? null,
+    next_chapter: nextChapter,
+  };
+}
+
+// ── 로그인 사용자 · 프로필 ────────────────────────────────────────────────
+
+type ProfileRow = {
+  user_id: string;
+  email: string;
+  display_name: string;
+  avatar_url: string | null;
+  role: string;
+  checklist_visibility: string;
+  is_active: boolean;
+  created_at: string;
+  last_login_at: string | null;
+};
+
+async function authUser() {
+  const { data, error } = await db.auth.getUser();
+  if (error || !data.user) throw new ApiError(401, 'unauthenticated', '로그인이 필요합니다.');
+  return data.user;
+}
+
+function displayNameFrom(user: { email?: string | null; user_metadata?: Record<string, unknown> }): string {
+  const meta = user.user_metadata ?? {};
+  const named = [meta.name, meta.full_name, meta.display_name].find(
+    (value) => typeof value === 'string' && value.trim().length > 0,
+  );
+  if (named) return String(named).trim().slice(0, 40);
+  return (user.email ?? '별무리').split('@')[0].slice(0, 40);
+}
+
+/** 로그인한 사람의 프로필을 확인하고, 처음이면 만든다. @bmrschool.org 만 허용한다. */
+export async function ensureProfile(): Promise<ProfileRow> {
+  const user = await authUser();
+  const email = (user.email ?? '').toLowerCase();
+  if (!email.endsWith(SCHOOL_DOMAIN)) {
+    await db.auth.signOut({ scope: 'local' });
+    throw new ApiError(
+      403,
+      'email_domain_not_allowed',
+      '@bmrschool.org 학교 계정만 사용할 수 있습니다. 다른 계정으로 다시 로그인해 주세요.',
+    );
+  }
+
+  const existing = await db.from('profiles').select('*').eq('user_id', user.id).maybeSingle();
+  if (existing.error) fail(existing.error, '내 정보를 불러오지 못했습니다.');
+  if (existing.data) {
+    const row = existing.data as ProfileRow;
+    // 마지막 로그인 시각은 한 시간에 한 번만 남긴다(화면을 막지 않는다).
+    const stale = !row.last_login_at || Date.now() - Date.parse(row.last_login_at) > 3_600_000;
+    if (stale) void db.from('profiles').update({ last_login_at: new Date().toISOString() }).eq('user_id', user.id);
+    return row;
+  }
+
+  const meta = user.user_metadata ?? {};
+  const inserted = await db
+    .from('profiles')
+    .insert({
+      user_id: user.id,
+      email,
+      display_name: displayNameFrom(user),
+      avatar_url: typeof meta.avatar_url === 'string' ? meta.avatar_url : typeof meta.picture === 'string' ? meta.picture : null,
+      role: 'student',
+      checklist_visibility: 'school',
+      last_login_at: new Date().toISOString(),
+    })
+    .select('*')
+    .single();
+  if (inserted.error) {
+    // 다른 탭이 먼저 만든 경우 등 — 다시 읽어 본다.
+    const again = await db.from('profiles').select('*').eq('user_id', user.id).maybeSingle();
+    if (again.data) return again.data as ProfileRow;
+    fail(inserted.error, '내 정보를 만들지 못했습니다.');
+  }
+  return inserted.data as ProfileRow;
+}
+
+function userOut(row: ProfileRow): User {
+  return {
+    id: row.user_id,
+    email: row.email,
+    display_name: row.display_name,
+    avatar_url: row.avatar_url,
+    role: row.role,
+    checklist_visibility: row.checklist_visibility,
+    is_active: row.is_active,
+    created_at: row.created_at,
+    last_login_at: row.last_login_at,
+  };
+}
+
+function publicUser(row: { user_id: string; display_name: string; avatar_url: string | null; role: string }): PublicUser {
+  return { id: row.user_id, display_name: row.display_name, avatar_url: row.avatar_url, role: row.role };
+}
+
+let profileCache = new Map<string, ProfileRow>();
+
+async function profilesByIds(ids: string[]): Promise<Map<string, ProfileRow>> {
+  const need = [...new Set(ids)].filter((id) => !profileCache.has(id));
+  if (need.length > 0) {
+    const { data, error } = await db.from('profiles').select('*').in('user_id', need);
+    if (error) fail(error, '사용자 정보를 불러오지 못했습니다.');
+    for (const row of (data ?? []) as ProfileRow[]) profileCache.set(row.user_id, row);
+  }
+  const out = new Map<string, ProfileRow>();
+  for (const id of ids) {
+    const row = profileCache.get(id);
+    if (row) out.set(id, row);
+  }
+  return out;
+}
+
+async function myCompletions(userId?: string): Promise<CompletionRow[]> {
+  const id = userId ?? (await authUser()).id;
+  const { data, error } = await db
+    .from('reading_completions')
+    .select('user_id, book_id, chapter_number, completed_at')
+    .eq('user_id', id)
+    .order('completed_at', { ascending: true });
+  if (error) fail(error, '읽기 기록을 불러오지 못했습니다.');
+  return (data ?? []) as CompletionRow[];
+}
+
+// ── 목표 ──────────────────────────────────────────────────────────────────
+
+type GoalRow = {
+  id: string;
+  user_id: string;
+  title: string;
+  goal_type: string;
+  start_date: string;
+  end_date: string;
+  status: string;
+  scope_preset: string;
+  scope_spec: ScopeSpec;
+  created_at: string;
+  updated_at: string;
+};
+
+function daysBetween(endDate: string): number {
+  const end = Date.parse(`${endDate}T00:00:00+09:00`);
+  const now = Date.now();
+  return Math.round((end - Date.parse(new Date(now).toLocaleDateString('en-CA') + 'T00:00:00+09:00')) / 86_400_000);
+}
+
+function goalOut(row: GoalRow, done: Map<string, Set<number>>): Goal {
+  const scope = resolveScope(BOOKS, row.scope_preset, row.scope_spec);
+  const { completed, total } = scopeMetrics(scope, done);
+  const scopeOut = {
+    preset: scope.preset,
+    book_ids: scope.book_ids,
+    start: scope.start,
+    end: scope.end,
+    book_count: scope.book_count,
+    chapters_total: scope.chapters_total,
+    label: scope.label,
+  };
+  return {
+    id: row.id,
+    title: row.title,
+    goal_type: row.goal_type,
+    start_date: row.start_date,
+    end_date: row.end_date,
+    status: row.status as Goal['status'],
+    completed_chapters: completed,
+    chapters_total: total,
+    percent: total ? Math.round((completed / total) * 1000) / 10 : 0,
+    days_left: daysBetween(row.end_date),
+    scope: scopeOut,
+    scope_label: scope.label,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+async function goalRows(userId?: string, status?: string): Promise<GoalRow[]> {
+  const id = userId ?? (await authUser()).id;
+  let query = db.from('goals').select('*').eq('user_id', id);
+  if (status) query = query.eq('status', status);
+  const { data, error } = await query.order('created_at', { ascending: false });
+  if (error) fail(error, '목표를 불러오지 못했습니다.');
+  return (data ?? []) as GoalRow[];
+}
+
+// ── 팔로우 · 사용자 카드 ──────────────────────────────────────────────────
+
+type FollowRow = { follower_id: string; followed_id: string };
+
+async function allFollows(): Promise<FollowRow[]> {
+  const { data, error } = await db.from('follows').select('follower_id, followed_id');
+  if (error) fail(error, '팔로우 정보를 불러오지 못했습니다.');
+  return (data ?? []) as FollowRow[];
+}
+
+type CountRow = { user_id: string; completed: number };
+
+async function progressCounts(ids: string[]): Promise<Map<string, number>> {
+  const map = new Map<string, number>();
+  if (ids.length === 0) return map;
+  const { data, error } = await db.from('progress_counts').select('user_id, completed').in('user_id', ids);
+  if (error) fail(error, '진행률을 불러오지 못했습니다.');
+  for (const row of (data ?? []) as CountRow[]) map.set(row.user_id, Number(row.completed));
+  return map;
+}
+
+function cardOf(
+  row: ProfileRow,
+  meId: string,
+  follows: FollowRow[],
+  counts?: Map<string, number>,
+): UserCard & { progress?: ProgressBucket | null } {
+  const card: UserCard & { progress?: ProgressBucket | null } = {
+    ...publicUser(row),
+    checklist_visibility: row.checklist_visibility,
+    is_following: follows.some((f) => f.follower_id === meId && f.followed_id === row.user_id),
+    is_followed_by: follows.some((f) => f.follower_id === row.user_id && f.followed_id === meId),
+  };
+  if (counts) {
+    const visible = row.checklist_visibility === 'school' && row.is_active;
+    card.progress = visible ? bucket(counts.get(row.user_id) ?? 0, TOTAL_CHAPTERS) : null;
+  }
+  return card;
+}
+
+// ── 본문 ──────────────────────────────────────────────────────────────────
+
+const contentCache = new Map<string, { chapters: { verse: number; text: string; label?: string }[][] }>();
+
+async function loadBookContent(order: number) {
+  const key = String(order).padStart(2, '0');
+  const cached = contentCache.get(key);
+  if (cached) return cached;
+  const url = `${import.meta.env.BASE_URL}bible/${key}.json`;
+  const response = await fetch(url);
+  if (!response.ok) throw new ApiError(502, 'content_unavailable', '본문을 불러오지 못했어요.');
+  const data = (await response.json()) as { chapters: { verse: number; text: string; label?: string }[][] };
+  contentCache.set(key, data);
+  return data;
+}
+
+function bookOut(meta: BookMeta, done: Set<number>): Book {
+  const chapters = [...done].sort((a, b) => a - b);
+  return {
+    id: meta.id,
+    canonical_code: meta.canonical_code,
+    name_ko: meta.name_ko,
+    testament: meta.testament,
+    canonical_order: meta.canonical_order,
+    chapter_count: meta.chapter_count,
+    completed_count: chapters.length,
+    completed_chapters: chapters,
+  };
+}
+
+// ── 한줄감사 날짜 경계(한국 시간) ────────────────────────────────────────
+
+function kstDay(date?: string): string {
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
+  const now = new Date();
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(now);
+}
+
+function dayBounds(date?: string): { start: string; end: string; day: string } {
+  const day = kstDay(date);
+  const start = new Date(`${day}T00:00:00+09:00`);
+  const end = new Date(start.getTime() + 86_400_000);
+  return { start: start.toISOString(), end: end.toISOString(), day };
+}
+
+// ── api ──────────────────────────────────────────────────────────────────
+
+export const api = {
+  async getMe(): Promise<Me> {
+    const profile = await ensureProfile();
+    const [rows, goals] = await Promise.all([myCompletions(profile.user_id), goalRows(profile.user_id, 'active')]);
+    const done = groupByBook(rows);
+    return {
+      user: userOut(profile),
+      progress: buildProgress(rows),
+      active_goal: goals[0] ? goalOut(goals[0], done) : null,
+    };
+  },
+
+  async patchMe(body: { display_name?: string; checklist_visibility?: 'school' | 'private' }): Promise<User> {
+    const user = await authUser();
+    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (body.display_name !== undefined) patch.display_name = body.display_name.trim().slice(0, 40);
+    if (body.checklist_visibility !== undefined) patch.checklist_visibility = body.checklist_visibility;
+    const { data, error } = await db.from('profiles').update(patch).eq('user_id', user.id).select('*').single();
+    if (error) fail(error, '내 정보를 저장하지 못했습니다.');
+    profileCache.set(user.id, data as ProfileRow);
+    return userOut(data as ProfileRow);
+  },
+
+  async logout(): Promise<{ ok: boolean }> {
+    await db.auth.signOut({ scope: 'local' });
+    return { ok: true };
+  },
+
+  async getBooks(): Promise<BookList> {
+    const rows = await myCompletions();
+    const done = groupByBook(rows);
+    const items = BOOKS.map((meta) => bookOut(meta, done.get(meta.id) ?? new Set()));
+    return {
+      total: BOOKS.length,
+      chapters_total: TOTAL_CHAPTERS,
+      old_books: BOOKS.filter((book) => book.testament === 'old').length,
+      new_books: BOOKS.filter((book) => book.testament === 'new').length,
+      items,
+    };
+  },
+
+  async getChapters(bookId: string): Promise<ChapterList> {
+    const meta = BOOKS.find((book) => book.id === bookId);
+    if (!meta) throw new ApiError(404, 'book_not_found', '해당 성경을 찾을 수 없습니다.');
+    const rows = await myCompletions();
+    const done = groupByBook(rows).get(meta.id) ?? new Set<number>();
+    return {
+      book: bookOut(meta, done),
+      translation: TRANSLATION,
+      items: Array.from({ length: meta.chapter_count }, (_, index) => ({
+        chapter_number: index + 1,
+        completed: done.has(index + 1),
+        content_status: 'available' as const,
+      })),
+    };
+  },
+
+  async getChapter(bookId: string, chapterNumber: number): Promise<ChapterContent> {
+    const meta = BOOKS.find((book) => book.id === bookId);
+    if (!meta) throw new ApiError(404, 'book_not_found', '해당 성경을 찾을 수 없습니다.');
+    if (chapterNumber < 1 || chapterNumber > meta.chapter_count) {
+      throw new ApiError(404, 'chapter_not_found', `${meta.name_ko}은(는) ${meta.chapter_count}장까지 있습니다.`);
+    }
+    const rows = await myCompletions();
+    const done = groupByBook(rows).get(meta.id) ?? new Set<number>();
+    const book = bookOut(meta, done);
+    try {
+      const content = await loadBookContent(meta.canonical_order);
+      const verses = content.chapters[chapterNumber - 1] ?? [];
+      if (verses.length === 0) {
+        return {
+          book,
+          chapter_number: chapterNumber,
+          translation: TRANSLATION,
+          status: 'unavailable',
+          reason: 'empty_chapter',
+          message: '이 장의 본문이 아직 준비되지 않았어요.',
+          content: null,
+        };
+      }
+      return {
+        book,
+        chapter_number: chapterNumber,
+        translation: TRANSLATION,
+        status: 'available',
+        reason: null,
+        message: null,
+        content: { verses },
+      };
+    } catch {
+      return {
+        book,
+        chapter_number: chapterNumber,
+        translation: TRANSLATION,
+        status: 'unavailable',
+        reason: 'content_unavailable',
+        message: '본문을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
+        content: null,
+      };
+    }
+  },
+
+  async getProgress(): Promise<Progress> {
+    return buildProgress(await myCompletions());
+  },
+
+  async getCompletions(): Promise<CompletionList> {
+    const rows = await myCompletions();
+    const items: Completion[] = rows
+      .slice()
+      .sort((a, b) => (a.completed_at < b.completed_at ? -1 : a.completed_at > b.completed_at ? 1 : 0))
+      .map((row) => ({
+        book_id: row.book_id,
+        book_name: bookName(row.book_id),
+        chapter_number: row.chapter_number,
+        completed_at: row.completed_at,
+      }));
+    return { total: items.length, chapters_total: TOTAL_CHAPTERS, items };
+  },
+
+  async complete(bookId: string, chapterNumber: number): Promise<CompletionWrite> {
+    const user = await authUser();
+    const meta = BOOKS.find((book) => book.id === bookId);
+    if (!meta || chapterNumber < 1 || chapterNumber > meta.chapter_count) {
+      throw new ApiError(404, 'chapter_not_found', '해당 장을 찾을 수 없습니다.');
+    }
+    const now = new Date().toISOString();
+    const { data, error } = await db
+      .from('reading_completions')
+      .upsert(
+        { user_id: user.id, book_id: bookId, chapter_number: chapterNumber, completed_at: now },
+        { onConflict: 'user_id,book_id,chapter_number', ignoreDuplicates: true },
+      )
+      .select('completed_at')
+      .maybeSingle();
+    if (error) fail(error, '저장하지 못했어요. 다시 시도해 주세요.');
+    const rows = await myCompletions(user.id);
+    return {
+      created: Boolean(data),
+      completion: {
+        book_id: bookId,
+        book_name: meta.name_ko,
+        chapter_number: chapterNumber,
+        completed_at: (data as { completed_at?: string } | null)?.completed_at ?? now,
+      },
+      progress: buildProgress(rows).total,
+    };
+  },
+
+  async uncomplete(bookId: string, chapterNumber: number): Promise<CompletionDelete> {
+    const user = await authUser();
+    const { error } = await db
+      .from('reading_completions')
+      .delete()
+      .eq('user_id', user.id)
+      .eq('book_id', bookId)
+      .eq('chapter_number', chapterNumber);
+    if (error) fail(error, '완료를 취소하지 못했어요.');
+    const rows = await myCompletions(user.id);
+    return { deleted: true, progress: buildProgress(rows).total };
+  },
+
+  async completeBook(bookId: string): Promise<BookBulk> {
+    const user = await authUser();
+    const meta = BOOKS.find((book) => book.id === bookId);
+    if (!meta) throw new ApiError(404, 'book_not_found', '해당 성경을 찾을 수 없습니다.');
+    const rows = await myCompletions(user.id);
+    const done = groupByBook(rows).get(bookId) ?? new Set<number>();
+    const now = new Date().toISOString();
+    const missing = Array.from({ length: meta.chapter_count }, (_, index) => index + 1).filter((n) => !done.has(n));
+    if (missing.length > 0) {
+      const { error } = await db.from('reading_completions').upsert(
+        missing.map((chapter) => ({
+          user_id: user.id,
+          book_id: bookId,
+          chapter_number: chapter,
+          completed_at: now,
+        })),
+        { onConflict: 'user_id,book_id,chapter_number', ignoreDuplicates: true },
+      );
+      if (error) fail(error, '저장하지 못했어요. 다시 시도해 주세요.');
+    }
+    const fresh = await myCompletions(user.id);
+    const chapters = [...(groupByBook(fresh).get(bookId) ?? new Set<number>())].sort((a, b) => a - b);
+    return {
+      book_id: bookId,
+      book_name: meta.name_ko,
+      read: true,
+      changed: missing.length,
+      completed_chapters: chapters,
+      progress: buildProgress(fresh).total,
+    };
+  },
+
+  async uncompleteBook(bookId: string): Promise<BookBulk> {
+    const user = await authUser();
+    const meta = BOOKS.find((book) => book.id === bookId);
+    if (!meta) throw new ApiError(404, 'book_not_found', '해당 성경을 찾을 수 없습니다.');
+    const { error } = await db.from('reading_completions').delete().eq('user_id', user.id).eq('book_id', bookId);
+    if (error) fail(error, '읽음 표시를 지우지 못했어요.');
+    const fresh = await myCompletions(user.id);
+    return {
+      book_id: bookId,
+      book_name: meta.name_ko,
+      read: false,
+      changed: 0,
+      completed_chapters: [],
+      progress: buildProgress(fresh).total,
+    };
+  },
+
+  async getGoals(): Promise<GoalList> {
+    const user = await authUser();
+    const [rows, completions] = await Promise.all([goalRows(user.id), myCompletions(user.id)]);
+    const done = groupByBook(completions);
+    return { items: rows.map((row) => goalOut(row, done)) };
+  },
+
+  async createGoal(body: {
+    title?: string;
+    start_date: string;
+    end_date: string;
+    scope?: GoalScopeInput;
+  }): Promise<Goal> {
+    const user = await authUser();
+    const { preset, spec } = normalizeScopeInput(BOOKS, body.scope);
+    if (body.end_date < body.start_date) {
+      throw new ApiError(400, 'invalid_goal_dates', '종료일은 시작일보다 빠를 수 없어요.');
+    }
+    const { data, error } = await db
+      .from('goals')
+      .insert({
+        user_id: user.id,
+        title: (body.title ?? '').trim() || DEFAULT_GOAL_TITLE,
+        goal_type: 'whole_bible_once',
+        start_date: body.start_date,
+        end_date: body.end_date,
+        status: 'active',
+        scope_preset: preset,
+        scope_spec: spec,
+      })
+      .select('*')
+      .single();
+    if (error) fail(error, '목표를 저장하지 못했어요.');
+    return goalOut(data as GoalRow, groupByBook(await myCompletions(user.id)));
+  },
+
+  async updateGoal(
+    goalId: string,
+    body: { title?: string; start_date?: string; end_date?: string; status?: string; scope?: GoalScopeInput },
+  ): Promise<Goal> {
+    const user = await authUser();
+    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (body.title !== undefined) patch.title = body.title.trim() || DEFAULT_GOAL_TITLE;
+    if (body.start_date !== undefined) patch.start_date = body.start_date;
+    if (body.end_date !== undefined) patch.end_date = body.end_date;
+    if (body.status !== undefined) patch.status = body.status;
+    if (body.scope !== undefined) {
+      const { preset, spec } = normalizeScopeInput(BOOKS, body.scope);
+      patch.scope_preset = preset;
+      patch.scope_spec = spec;
+    }
+    if (body.start_date && body.end_date && body.end_date < body.start_date) {
+      throw new ApiError(400, 'invalid_goal_dates', '종료일은 시작일보다 빠를 수 없어요.');
+    }
+    const { data, error } = await db.from('goals').update(patch).eq('id', goalId).select('*').single();
+    if (error) fail(error, '목표를 저장하지 못했어요.');
+    return goalOut(data as GoalRow, groupByBook(await myCompletions(user.id)));
+  },
+
+  async deleteGoal(goalId: string): Promise<{ ok: boolean }> {
+    const { error } = await db.from('goals').delete().eq('id', goalId);
+    if (error) fail(error, '목표를 삭제하지 못했어요.');
+    return { ok: true };
+  },
+
+  async listMembers(query?: string): Promise<UserList> {
+    const user = await authUser();
+    let request = db.from('profiles').select('*').eq('is_active', true).neq('user_id', user.id);
+    const needle = (query ?? '').trim();
+    if (needle) request = request.ilike('display_name', `%${needle}%`);
+    const { data, error } = await request.order('display_name', { ascending: true }).limit(300);
+    if (error) fail(error, '친구 목록을 불러오지 못했습니다.');
+    const rows = (data ?? []) as ProfileRow[];
+    const [follows, counts] = await Promise.all([
+      allFollows(),
+      progressCounts(rows.map((row) => row.user_id)),
+    ]);
+    const items = rows.map((row) => cardOf(row, user.id, follows, counts) as UserSearchItem);
+    return { total: items.length, items };
+  },
+
+  async searchUsers(query: string): Promise<UserSearch> {
+    const needle = query.trim();
+    if (!needle) return { query: needle, items: [] };
+    const user = await authUser();
+    const { data, error } = await db
+      .from('profiles')
+      .select('*')
+      .eq('is_active', true)
+      .neq('user_id', user.id)
+      .ilike('display_name', `%${needle}%`)
+      .order('display_name', { ascending: true })
+      .limit(20);
+    if (error) fail(error, '사용자를 찾지 못했습니다.');
+    const rows = (data ?? []) as ProfileRow[];
+    const [follows, counts] = await Promise.all([allFollows(), progressCounts(rows.map((row) => row.user_id))]);
+    return { query: needle, items: rows.map((row) => cardOf(row, user.id, follows, counts) as UserSearchItem) };
+  },
+
+  async getUserProfile(userId: string): Promise<PublicProfile> {
+    const user = await authUser();
+    const map = await profilesByIds([userId]);
+    const row = map.get(userId);
+    if (!row || !row.is_active) throw new ApiError(404, 'user_not_found', '사용자를 찾을 수 없습니다.');
+    const follows = await allFollows();
+    const canView = userId === user.id || row.checklist_visibility === 'school';
+    let progress: Progress | null = null;
+    if (canView) progress = buildProgress(await myCompletions(userId));
+    return {
+      user: cardOf(row, user.id, follows),
+      follower_count: follows.filter((f) => f.followed_id === userId).length,
+      following_count: follows.filter((f) => f.follower_id === userId).length,
+      progress,
+      can_view_checklist: canView,
+    };
+  },
+
+  async getUserChecklist(userId: string): Promise<PublicChecklist> {
+    const user = await authUser();
+    const map = await profilesByIds([userId]);
+    const row = map.get(userId);
+    if (!row || !row.is_active) throw new ApiError(404, 'user_not_found', '사용자를 찾을 수 없습니다.');
+    if (userId !== user.id && row.checklist_visibility !== 'school') {
+      throw new ApiError(403, 'checklist_private', '이 사용자는 읽기표를 공개하지 않았습니다.');
+    }
+    const rows = await myCompletions(userId);
+    const done = groupByBook(rows);
+    return {
+      user: publicUser(row),
+      progress: buildProgress(rows),
+      items: BOOKS.map((meta) => bookOut(meta, done.get(meta.id) ?? new Set())),
+    };
+  },
+
+  async getFollows(): Promise<FollowList> {
+    const user = await authUser();
+    const follows = await allFollows();
+    const followingIds = follows.filter((f) => f.follower_id === user.id).map((f) => f.followed_id);
+    const followerIds = follows.filter((f) => f.followed_id === user.id).map((f) => f.follower_id);
+    const map = await profilesByIds([...followingIds, ...followerIds]);
+    const cards = (ids: string[]) =>
+      ids
+        .map((id) => map.get(id))
+        .filter((row): row is ProfileRow => Boolean(row) && row!.is_active)
+        .sort((a, b) => a.display_name.localeCompare(b.display_name, 'ko'))
+        .map((row) => cardOf(row, user.id, follows));
+    return { following: cards(followingIds), followers: cards(followerIds) };
+  },
+
+  async follow(userId: string): Promise<FollowState> {
+    const user = await authUser();
+    if (userId === user.id) throw new ApiError(400, 'cannot_follow_self', '자기 자신은 팔로우할 수 없습니다.');
+    const { error } = await db
+      .from('follows')
+      .upsert({ follower_id: user.id, followed_id: userId }, { onConflict: 'follower_id,followed_id', ignoreDuplicates: true });
+    if (error) fail(error, '팔로우하지 못했습니다.');
+    const follows = await allFollows();
+    return {
+      user_id: userId,
+      following: true,
+      follower_count: follows.filter((f) => f.followed_id === userId).length,
+    };
+  },
+
+  async unfollow(userId: string): Promise<FollowState> {
+    const user = await authUser();
+    const { error } = await db.from('follows').delete().eq('follower_id', user.id).eq('followed_id', userId);
+    if (error) fail(error, '팔로우를 취소하지 못했습니다.');
+    const follows = await allFollows();
+    return {
+      user_id: userId,
+      following: false,
+      follower_count: follows.filter((f) => f.followed_id === userId).length,
+    };
+  },
+
+  async getConversations(): Promise<ConversationList> {
+    const user = await authUser();
+    const { data, error } = await db
+      .from('conversation_members')
+      .select('conversation_id, last_read_at, joined_at')
+      .eq('user_id', user.id);
+    if (error) fail(error, '대화 목록을 불러오지 못했습니다.');
+    const mine = (data ?? []) as { conversation_id: string; last_read_at: string | null; joined_at: string }[];
+    if (mine.length === 0) return { items: [], unread_total: 0 };
+    const ids = mine.map((row) => row.conversation_id);
+
+    const [members, messages] = await Promise.all([
+      db.from('conversation_members').select('conversation_id, user_id').in('conversation_id', ids),
+      db
+        .from('messages')
+        .select('id, conversation_id, sender_id, body, created_on:created_at, deleted_at')
+        .in('conversation_id', ids)
+        .order('created_at', { ascending: true }),
+    ]);
+    if (members.error) fail(members.error, '대화 목록을 불러오지 못했습니다.');
+    if (messages.error) fail(messages.error, '대화 목록을 불러오지 못했습니다.');
+
+    const memberRows = (members.data ?? []) as { conversation_id: string; user_id: string }[];
+    const partnerOf = new Map<string, string>();
+    for (const row of memberRows) {
+      if (row.user_id !== user.id) partnerOf.set(row.conversation_id, row.user_id);
+    }
+    const map = await profilesByIds([...partnerOf.values()]);
+
+    const items: Conversation[] = [];
+    let unreadTotal = 0;
+    for (const member of mine) {
+      const partnerId = partnerOf.get(member.conversation_id);
+      const partnerRow = partnerId ? map.get(partnerId) : undefined;
+      if (!partnerRow) continue;
+      const rows = (messages.data ?? []).filter(
+        (row) =>
+          row.conversation_id === member.conversation_id &&
+          !(row as { deleted_at?: string | null }).deleted_at,
+      ) as { id: string; conversation_id: string; sender_id: string; body: string; created_on: string }[];
+      const last = rows[rows.length - 1] ?? null;
+      const unread = rows.filter(
+        (row) =>
+          row.sender_id !== user.id &&
+          (!member.last_read_at || row.created_on > member.last_read_at),
+      ).length;
+      unreadTotal += unread;
+      items.push({
+        id: member.conversation_id,
+        partner: publicUser(partnerRow),
+        last_message: last
+          ? {
+              id: last.id,
+              sender_id: last.sender_id,
+              mine: last.sender_id === user.id,
+              body: last.body,
+              created_at: last.created_on,
+            }
+          : null,
+        unread_count: unread,
+        created_at: member.joined_at,
+        updated_at: last?.created_on ?? member.joined_at,
+      });
+    }
+    items.sort((a, b) => {
+      const aTime = a.last_message?.created_at ?? a.created_at;
+      const bTime = b.last_message?.created_at ?? b.created_at;
+      return aTime < bTime ? 1 : aTime > bTime ? -1 : 0;
+    });
+    return { items, unread_total: unreadTotal };
+  },
+
+  async createConversation(userId: string): Promise<Conversation> {
+    const user = await authUser();
+    if (userId === user.id) throw new ApiError(400, 'cannot_message_self', '자기 자신과는 대화를 시작할 수 없습니다.');
+
+    const { data: mine, error: mineError } = await db
+      .from('conversation_members')
+      .select('conversation_id')
+      .eq('user_id', user.id);
+    if (mineError) fail(mineError, '대화를 시작하지 못했습니다.');
+    const ids = ((mine ?? []) as { conversation_id: string }[]).map((row) => row.conversation_id);
+    if (ids.length > 0) {
+      const { data: all } = await db
+        .from('conversation_members')
+        .select('conversation_id, user_id')
+        .in('conversation_id', ids);
+      const rows = (all ?? []) as { conversation_id: string; user_id: string }[];
+      const found = ids.find((id) => {
+        const members = rows.filter((row) => row.conversation_id === id).map((row) => row.user_id);
+        return members.length === 2 && members.includes(userId);
+      });
+      if (found) {
+        const conversation = (await api.getConversations()).items.find((item) => item.id === found);
+        if (conversation) return conversation;
+      }
+    }
+
+    const { data: created, error } = await db.from('conversations').insert({}).select('*').single();
+    if (error) fail(error, '대화를 시작하지 못했습니다.');
+    const conversationId = (created as { id: string; created_at: string; updated_at: string }).id;
+    const { error: memberError } = await db
+      .from('conversation_members')
+      .insert([{ conversation_id: conversationId, user_id: user.id }]);
+    if (memberError) fail(memberError, '대화를 시작하지 못했습니다.');
+    const { error: partnerError } = await db
+      .from('conversation_members')
+      .insert([{ conversation_id: conversationId, user_id: userId }]);
+    if (partnerError) fail(partnerError, '대화를 시작하지 못했습니다.');
+
+    const map = await profilesByIds([userId]);
+    const partnerRow = map.get(userId);
+    return {
+      id: conversationId,
+      partner: partnerRow ? publicUser(partnerRow) : { id: userId, display_name: '친구', avatar_url: null, role: 'student' },
+      last_message: null,
+      unread_count: 0,
+      created_at: (created as { created_at: string }).created_at,
+      updated_at: (created as { created_at: string }).created_at,
+    };
+  },
+
+  async getMessages(conversationId: string): Promise<MessageList> {
+    const user = await authUser();
+    const { data, error } = await db
+      .from('messages')
+      .select('id, conversation_id, sender_id, body, created_on:created_at, deleted_at')
+      .eq('conversation_id', conversationId)
+      .order('created_at', { ascending: true });
+    if (error) fail(error, '메시지를 불러오지 못했습니다.');
+    type RawMessage = {
+      id: string;
+      conversation_id: string;
+      sender_id: string;
+      body: string;
+      created_on: string;
+      deleted_at: string | null;
+    };
+    const partnerId = await (async () => {
+      const { data: members } = await db
+        .from('conversation_members')
+        .select('user_id')
+        .eq('conversation_id', conversationId)
+        .neq('user_id', user.id);
+      return ((members ?? []) as { user_id: string }[])[0]?.user_id ?? null;
+    })();
+    const map = partnerId ? await profilesByIds([partnerId]) : new Map<string, ProfileRow>();
+    const partnerRow = partnerId ? map.get(partnerId) : undefined;
+    const items: Message[] = ((data ?? []) as RawMessage[])
+      .filter((row) => !row.deleted_at)
+      .map((row) => ({
+        id: row.id,
+        conversation_id: row.conversation_id,
+        sender_id: row.sender_id,
+        mine: row.sender_id === user.id,
+        body: row.body,
+        created_at: row.created_on,
+      }));
+    return {
+      conversation_id: conversationId,
+      partner: partnerRow
+        ? publicUser(partnerRow)
+        : { id: partnerId ?? '', display_name: '친구', avatar_url: null, role: 'student' },
+      items,
+      has_more: false,
+    };
+  },
+
+  async sendMessage(conversationId: string, body: string): Promise<Message> {
+    const user = await authUser();
+    const text = body.trim();
+    if (!text) throw new ApiError(400, 'empty_message', '메시지 내용을 입력해 주세요.');
+    if (text.length > MAX_MESSAGE) throw new ApiError(400, 'message_too_long', `메시지는 ${MAX_MESSAGE}자까지 보낼 수 있습니다.`);
+    const now = new Date().toISOString();
+    const { data, error } = await db
+      .from('messages')
+      .insert({ conversation_id: conversationId, sender_id: user.id, body: text, created_at: now })
+      .select('*')
+      .single();
+    if (error) fail(error, '메시지를 보내지 못했습니다.');
+    await db.from('conversations').update({ updated_at: now }).eq('id', conversationId);
+    await db
+      .from('conversation_members')
+      .update({ last_read_at: now })
+      .eq('conversation_id', conversationId)
+      .eq('user_id', user.id);
+    return {
+      id: (data as { id: string }).id,
+      conversation_id: conversationId,
+      sender_id: user.id,
+      mine: true,
+      body: text,
+      created_at: now,
+    };
+  },
+
+  async markConversationRead(conversationId: string): Promise<{ conversation_id: string; unread_count: number; read_at: string }> {
+    const user = await authUser();
+    const now = new Date().toISOString();
+    const { error } = await db
+      .from('conversation_members')
+      .update({ last_read_at: now })
+      .eq('conversation_id', conversationId)
+      .eq('user_id', user.id);
+    if (error) fail(error, '읽음 표시를 저장하지 못했습니다.');
+    return { conversation_id: conversationId, unread_count: 0, read_at: now };
+  },
+
+  async getGoalInvitations(status?: string): Promise<InvitationList> {
+    const user = await authUser();
+    let query = db.from('goal_invitations').select('*').eq('invitee_id', user.id);
+    if (status) query = query.eq('status', status);
+    const { data, error } = await query.order('created_at', { ascending: false });
+    if (error) fail(error, '함께 읽기 제안을 불러오지 못했습니다.');
+    const rows = (data ?? []) as InvitationRow[];
+    return { items: await invitationsOut(rows) };
+  },
+
+  async inviteToGoal(goalId: string, inviteeIds: string[], message?: string): Promise<InvitationList> {
+    const user = await authUser();
+    const follows = await allFollows();
+    const rounds = await profilesByIds(inviteeIds);
+    for (const inviteeId of [...new Set(inviteeIds)]) {
+      if (inviteeId === user.id) throw new ApiError(400, 'cannot_invite_self', '자기 자신은 초대할 수 없습니다.');
+      if (!follows.some((f) => f.follower_id === inviteeId && f.followed_id === user.id)) {
+        const name = rounds.get(inviteeId)?.display_name ?? '이 사람';
+        throw new ApiError(400, 'invitee_not_follower', `${name}님은 나를 팔로우하지 않아 초대할 수 없습니다.`);
+      }
+    }
+    const { error } = await db.from('goal_invitations').upsert(
+      [...new Set(inviteeIds)].map((inviteeId) => ({
+        goal_id: goalId,
+        inviter_id: user.id,
+        invitee_id: inviteeId,
+        message: (message ?? '').trim().slice(0, 200) || null,
+        status: 'pending',
+      })),
+      { onConflict: 'goal_id,invitee_id', ignoreDuplicates: true },
+    );
+    if (error) fail(error, '제안을 보내지 못했습니다.');
+    const { data } = await db.from('goal_invitations').select('*').eq('goal_id', goalId).eq('inviter_id', user.id);
+    return { items: await invitationsOut((data ?? []) as InvitationRow[]) };
+  },
+
+  async respondInvitation(invitationId: string, action: 'accept' | 'decline'): Promise<InvitationList> {
+    const user = await authUser();
+    const { error } = await db
+      .from('goal_invitations')
+      .update({ status: action === 'accept' ? 'accepted' : 'declined', responded_at: new Date().toISOString() })
+      .eq('id', invitationId)
+      .eq('invitee_id', user.id);
+    if (error) fail(error, '응답하지 못했습니다.');
+    return api.getGoalInvitations();
+  },
+
+  async getGoalParticipants(goalId: string): Promise<GoalParticipants> {
+    const user = await authUser();
+    const { data: goalRow, error } = await db.from('goals').select('*').eq('id', goalId).maybeSingle();
+    if (error) fail(error, '목표를 불러오지 못했습니다.');
+    if (!goalRow) throw new ApiError(404, 'goal_not_found', '목표를 찾을 수 없습니다.');
+    const row = goalRow as GoalRow;
+
+    const { data: invites } = await db
+      .from('goal_invitations')
+      .select('invitee_id, status')
+      .eq('goal_id', goalId);
+    const inviteRows = (invites ?? []) as { invitee_id: string; status: string }[];
+
+    const participantIds = [row.user_id, ...inviteRows.map((item) => item.invitee_id)];
+    const map = await profilesByIds(participantIds);
+    const scope = resolveScope(BOOKS, row.scope_preset, row.scope_spec);
+
+    const completionRows = await (async () => {
+      const { data, error: compError } = await db
+        .from('reading_completions')
+        .select('user_id, book_id, chapter_number, completed_at')
+        .in('user_id', participantIds);
+      if (compError) return [] as CompletionRow[];
+      return (data ?? []) as CompletionRow[];
+    })();
+
+    const byUser = new Map<string, CompletionRow[]>();
+    for (const item of completionRows) {
+      if (!byUser.has(item.user_id!)) byUser.set(item.user_id!, []);
+      byUser.get(item.user_id!)!.push(item);
+    }
+
+    const ownerRow = map.get(row.user_id);
+    const participants = [
+      {
+        user: ownerRow ? publicUser(ownerRow) : { id: row.user_id, display_name: '나', avatar_url: null, role: 'student' },
+        status: 'owner' as const,
+        ...metricsFor(scope, byUser.get(row.user_id) ?? []),
+      },
+      ...inviteRows
+        .filter((item) => item.invitee_id !== row.user_id)
+        .map((item) => {
+          const profile = map.get(item.invitee_id);
+          return {
+            user: profile
+              ? publicUser(profile)
+              : { id: item.invitee_id, display_name: '친구', avatar_url: null, role: 'student' },
+            status: item.status as 'pending' | 'accepted' | 'declined' | 'cancelled',
+            ...metricsFor(scope, byUser.get(item.invitee_id) ?? []),
+          };
+        }),
+    ];
+
+    return {
+      goal: goalOut(row, groupByBook(await myCompletions(user.id))),
+      owner: ownerRow ? publicUser(ownerRow) : { id: row.user_id, display_name: '나', avatar_url: null, role: 'student' },
+      participants,
+    };
+  },
+
+  async getJoinedGoals(): Promise<JoinedGoalList> {
+    const user = await authUser();
+    const { data, error } = await db
+      .from('goal_invitations')
+      .select('goal_id, status')
+      .eq('invitee_id', user.id)
+      .eq('status', 'accepted');
+    if (error) fail(error, '함께 읽는 목표를 불러오지 못했습니다.');
+    const goalIds = ((data ?? []) as { goal_id: string }[]).map((row) => row.goal_id);
+    if (goalIds.length === 0) return { items: [] };
+    const { data: goals, error: goalError } = await db.from('goals').select('*').in('id', goalIds);
+    if (goalError) fail(goalError, '함께 읽는 목표를 불러오지 못했습니다.');
+    const rows = (goals ?? []) as GoalRow[];
+    const map = await profilesByIds(rows.map((row) => row.user_id));
+    const completions = await myCompletions(user.id);
+    const done = groupByBook(completions);
+    return {
+      items: rows.map((row) => {
+        const scope = resolveScope(BOOKS, row.scope_preset, row.scope_spec);
+        const { completed, total } = scopeMetrics(scope, done);
+        const ownerRow = map.get(row.user_id);
+        return {
+          goal: {
+            id: row.id,
+            title: row.title,
+            start_date: row.start_date,
+            end_date: row.end_date,
+            status: row.status,
+          },
+          owner: ownerRow ? publicUser(ownerRow) : { id: row.user_id, display_name: '친구', avatar_url: null, role: 'student' },
+          completed_chapters: completed,
+          chapters_total: total,
+          percent: total ? Math.round((completed / total) * 1000) / 10 : 0,
+          scope_label: scope.label,
+        };
+      }),
+    };
+  },
+
+  async getGoalChat(goalId: string): Promise<GoalChat> {
+    const user = await authUser();
+    const { data, error } = await db
+      .from('goal_messages')
+      .select('id, goal_id, sender_id, body, created_at, deleted_at')
+      .eq('goal_id', goalId)
+      .order('created_at', { ascending: true });
+    if (error) fail(error, '목표 대화를 불러오지 못했습니다.');
+    const rows = ((data ?? []) as { id: string; goal_id: string; sender_id: string; body: string; created_at: string; deleted_at: string | null }[]).filter(
+      (row) => !row.deleted_at,
+    );
+
+    const { data: goalRow } = await db.from('goals').select('user_id').eq('id', goalId).maybeSingle();
+    const { data: invites } = await db
+      .from('goal_invitations')
+      .select('invitee_id, status')
+      .eq('goal_id', goalId)
+      .eq('status', 'accepted');
+    const memberIds = [
+      (goalRow as { user_id?: string } | null)?.user_id,
+      ...((invites ?? []) as { invitee_id: string }[]).map((row) => row.invitee_id),
+    ].filter((id): id is string => Boolean(id));
+    const map = await profilesByIds(memberIds);
+
+    return {
+      goal_id: goalId,
+      items: rows.map((row) => ({
+        id: row.id,
+        goal_id: row.goal_id,
+        sender_id: row.sender_id,
+        sender_name: map.get(row.sender_id)?.display_name ?? '친구',
+        mine: row.sender_id === user.id,
+        body: row.body,
+        created_at: row.created_at,
+      })),
+      members: memberIds.map((id) => {
+        const row = map.get(id);
+        return row ? publicUser(row) : { id, display_name: '친구', avatar_url: null, role: 'student' };
+      }),
+      server_time: new Date().toISOString(),
+    };
+  },
+
+  async sendGoalMessage(goalId: string, body: string): Promise<GoalMessage> {
+    const user = await authUser();
+    const text = body.trim();
+    if (!text) throw new ApiError(400, 'empty_message', '메시지 내용을 입력해 주세요.');
+    if (text.length > MAX_MESSAGE) throw new ApiError(400, 'message_too_long', `메시지는 ${MAX_MESSAGE}자까지 보낼 수 있습니다.`);
+    const { data, error } = await db
+      .from('goal_messages')
+      .insert({ goal_id: goalId, sender_id: user.id, body: text })
+      .select('*')
+      .single();
+    if (error) fail(error, '메시지를 보내지 못했어요.');
+    const map = await profilesByIds([user.id]);
+    return {
+      id: (data as { id: string }).id,
+      goal_id: goalId,
+      sender_id: user.id,
+      sender_name: map.get(user.id)?.display_name ?? '나',
+      mine: true,
+      body: text,
+      created_at: (data as { created_at: string }).created_at,
+    };
+  },
+
+  // ── 한줄감사 ────────────────────────────────────────────────────────────
+
+  async getMyGratitude(date?: string): Promise<GratitudeDay> {
+    const user = await authUser();
+    return gratitudeDay(user.id, date);
+  },
+
+  async writeGratitude(body: string): Promise<GratitudeDay> {
+    const user = await authUser();
+    const text = body.trim();
+    if (!text) throw new ApiError(400, 'empty_gratitude', '한줄감사를 입력해 주세요.');
+    if (text.length > MAX_GRATITUDE) {
+      throw new ApiError(400, 'gratitude_too_long', `한줄감사는 ${MAX_GRATITUDE}자까지 쓸 수 있어요.`);
+    }
+    const { error } = await db.from('gratitude_entries').insert({ user_id: user.id, body: text });
+    if (error) fail(error, '한줄감사를 저장하지 못했어요.');
+    return gratitudeDay(user.id);
+  },
+
+  async updateGratitude(entryId: string, body: string): Promise<GratitudeDay> {
+    const user = await authUser();
+    const text = body.trim();
+    if (!text) throw new ApiError(400, 'empty_gratitude', '한줄감사를 입력해 주세요.');
+    if (text.length > MAX_GRATITUDE) {
+      throw new ApiError(400, 'gratitude_too_long', `한줄감사는 ${MAX_GRATITUDE}자까지 쓸 수 있어요.`);
+    }
+    const { data: current, error: readError } = await db
+      .from('gratitude_entries')
+      .select('edit_count')
+      .eq('id', entryId)
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (readError) fail(readError, '한줄감사를 고치지 못했어요.');
+    if (!current) throw new ApiError(404, 'gratitude_not_found', '감사 기록을 찾을 수 없습니다.');
+    const { error } = await db
+      .from('gratitude_entries')
+      .update({
+        body: text,
+        edit_count: Number((current as { edit_count: number }).edit_count ?? 0) + 1,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', entryId)
+      .eq('user_id', user.id);
+    if (error) fail(error, '한줄감사를 고치지 못했어요.');
+    return gratitudeDay(user.id);
+  },
+
+  async deleteGratitude(entryId: string): Promise<{ deleted: boolean; id: string }> {
+    const user = await authUser();
+    const { error } = await db.from('gratitude_entries').delete().eq('id', entryId).eq('user_id', user.id);
+    if (error) fail(error, '한줄감사를 지우지 못했어요.');
+    return { deleted: true, id: entryId };
+  },
+
+  async getGratitudeChallenge(date?: string): Promise<GratitudeChallenge> {
+    return gratitudeChallenge(date);
+  },
+
+  async getUserGratitude(userId: string, date?: string): Promise<GratitudeDay> {
+    return gratitudeDay(userId, date);
+  },
+
+  async health(): Promise<{ status: string; bible: { books: number; chapters: number } | null }> {
+    return { status: 'ok', bible: { books: BOOKS.length, chapters: TOTAL_CHAPTERS } };
+  },
+};
+
+// ── 목표 참여자 진행률 ────────────────────────────────────────────────────
+
+function metricsFor(scope: ReturnType<typeof resolveScope>, rows: CompletionRow[]) {
+  const { ranges } = scope;
+  let completed = 0;
+  for (const row of rows) {
+    const range = ranges[row.book_id];
+    if (range && row.chapter_number >= range[0] && row.chapter_number <= range[1]) completed += 1;
+  }
+  const total = scope.chapters_total;
+  return { completed_chapters: completed, chapters_total: total, percent: total ? Math.round((completed / total) * 1000) / 10 : 0 };
+}
+
+// ── 함께 읽기 제안 ────────────────────────────────────────────────────────
+
+type InvitationRow = {
+  id: string;
+  goal_id: string;
+  inviter_id: string;
+  invitee_id: string;
+  message: string | null;
+  status: string;
+  created_at: string;
+  responded_at: string | null;
+};
+
+async function invitationsOut(rows: InvitationRow[]): Promise<Invitation[]> {
+  if (rows.length === 0) return [];
+  const goalIds = [...new Set(rows.map((row) => row.goal_id))];
+  const { data: goals } = await db.from('goals').select('id, title, start_date, end_date, status').in('id', goalIds);
+  const goalMap = new Map(((goals ?? []) as { id: string; title: string; start_date: string; end_date: string; status: string }[]).map((row) => [row.id, row]));
+  const map = await profilesByIds([...rows.map((row) => row.inviter_id), ...rows.map((row) => row.invitee_id)]);
+  return rows.map((row) => {
+    const goal = goalMap.get(row.goal_id);
+    const inviter = map.get(row.inviter_id);
+    const invitee = map.get(row.invitee_id);
+    const fallback = { id: '', display_name: '친구', avatar_url: null, role: 'student' };
+    return {
+      id: row.id,
+      goal: goal
+        ? { id: goal.id, title: goal.title, start_date: goal.start_date, end_date: goal.end_date, status: goal.status }
+        : { id: row.goal_id, title: '함께 읽기', start_date: '', end_date: '', status: 'active' },
+      inviter: inviter ? publicUser(inviter) : fallback,
+      invitee: invitee ? publicUser(invitee) : fallback,
+      message: row.message,
+      status: row.status as Invitation['status'],
+      created_at: row.created_at,
+      responded_at: row.responded_at,
+    };
+  });
+}
+
+// ── 한줄감사 조회 ─────────────────────────────────────────────────────────
+
+type GratitudeRow = {
+  id: string;
+  user_id: string;
+  body: string;
+  edit_count: number;
+  created_at: string;
+  updated_at: string;
+};
+
+async function gratitudeDay(userId: string, date?: string): Promise<GratitudeDay> {
+  const { start, end, day } = dayBounds(date);
+  const { data, error } = await db
+    .from('gratitude_entries')
+    .select('*')
+    .eq('user_id', userId)
+    .gte('created_at', start)
+    .lt('created_at', end)
+    .order('created_at', { ascending: true });
+  if (error) fail(error, '한줄감사를 불러오지 못했어요.');
+  const rows = (data ?? []) as GratitudeRow[];
+  const map = await profilesByIds([userId]);
+  const owner = map.get(userId);
+  const me = (await authUser()).id;
+  const items: GratitudeEntry[] = rows.map((row, index) => ({
+    id: row.id,
+    user: owner ? publicUser(owner) : { id: userId, display_name: '친구', avatar_url: null, role: 'student' },
+    body: row.body,
+    index: index + 1,
+    mine: row.user_id === me,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    edited: Number(row.edit_count ?? 0) > 0,
+  }));
+  return {
+    date: day,
+    user: owner ? publicUser(owner) : null,
+    items,
+    total: items.length,
+  };
+}
+
+async function gratitudeChallenge(date?: string): Promise<GratitudeChallenge> {
+  const { start, end, day } = dayBounds(date);
+  const { data, error } = await db
+    .from('gratitude_entries')
+    .select('*')
+    .gte('created_at', start)
+    .lt('created_at', end)
+    .order('created_at', { ascending: true });
+  if (error) fail(error, '감사챌린지 순위를 불러오지 못했어요.');
+  const rows = (data ?? []) as GratitudeRow[];
+  const map = await profilesByIds(rows.map((row) => row.user_id));
+  const byUser = new Map<string, { count: number; last: string }>();
+  for (const row of rows) {
+    const current = byUser.get(row.user_id);
+    if (!current) byUser.set(row.user_id, { count: 1, last: row.created_at });
+    else {
+      current.count += 1;
+      if (row.created_at > current.last) current.last = row.created_at;
+    }
+  }
+  const ordered = [...byUser.entries()].sort((a, b) => {
+    if (b[1].count !== a[1].count) return b[1].count - a[1].count;
+    return a[1].last < b[1].last ? 1 : a[1].last > b[1].last ? -1 : 0;
+  });
+  const items = ordered.map(([userId, info], index) => {
+    const row = map.get(userId);
+    return {
+      rank: index + 1,
+      user: row ? publicUser(row) : { id: userId, display_name: '친구', avatar_url: null, role: 'student' },
+      count: info.count,
+      last_created_at: info.last,
+    };
+  });
+  return {
+    date: day,
+    server_time: new Date().toISOString(),
+    participant_count: items.length,
+    entry_count: rows.length,
+    items,
+  };
+}
+
+export function clearProfileCache() {
+  profileCache = new Map();
+}
+
+// ── 예전 앱(Render·Supabase)에서 옮겨 온 기록 ─────────────────────────────
+//
+// 이전 환경(별도 Supabase 프로젝트)의 데이터는 로그인 아이디(user_id UUID)가 달라서
+// 이메일로 맞춘다. 옮길 자료는 `bible.legacy_imports` 에 이메일별로 한 줄씩 두고,
+// 각자 처음 로그인할 때 자기 이메일 줄을 자기 계정으로 옮긴다(claim).
+
+export type LegacyPayload = {
+  display_name?: string;
+  role?: string;
+  checklist_visibility?: string;
+  completions?: { book_id: string; chapter_number: number; completed_at?: string }[];
+  goals?: {
+    title?: string;
+    start_date: string;
+    end_date: string;
+    status?: string;
+    scope_preset?: string;
+    scope_spec?: ScopeSpec;
+    created_at?: string;
+  }[];
+  gratitude?: { body: string; edit_count?: number; created_at?: string; updated_at?: string }[];
+  following?: string[];
+  followers?: string[];
+  conversations?: {
+    partner_email: string;
+    my_last_read_at?: string | null;
+    messages: { sender: 'me' | 'partner'; body: string; created_at?: string }[];
+  }[];
+};
+
+type LegacyRow = { id: number; email: string; payload: LegacyPayload; claimed_at: string | null };
+
+let legacyChecked = false;
+
+/** 내 이메일로 남아 있는 이전 기록을 지금 계정으로 옮긴다. 옮길 게 없으면 null. */
+export async function claimLegacyRecords(force = false): Promise<string | null> {
+  // 로그인 직후 한 번만 확인한다(새로고침하면 다시 확인).
+  if (legacyChecked && !force) return null;
+  const user = await authUser();
+  const email = (user.email ?? '').toLowerCase();
+  const { data, error } = await db
+    .from('legacy_imports')
+    .select('id, email, payload, claimed_at')
+    .eq('email', email)
+    .is('claimed_at', null);
+  if (error || !data || data.length === 0) {
+    legacyChecked = true;
+    return null;
+  }
+
+  const rows = data as LegacyRow[];
+  const payload: LegacyPayload = rows.reduce<LegacyPayload>((acc, row) => {
+    const item = row.payload ?? {};
+    return {
+      completions: [...(acc.completions ?? []), ...(item.completions ?? [])],
+      goals: [...(acc.goals ?? []), ...(item.goals ?? [])],
+      gratitude: [...(acc.gratitude ?? []), ...(item.gratitude ?? [])],
+      following: [...(acc.following ?? []), ...(item.following ?? [])],
+      followers: [...(acc.followers ?? []), ...(item.followers ?? [])],
+      conversations: [...(acc.conversations ?? []), ...(item.conversations ?? [])],
+    };
+  }, {});
+
+  let chapters = 0;
+  let importedAt = new Date().toISOString();
+
+  // 1) 읽기 기록 — 같은 장은 한 번만.
+  const completions = (payload.completions ?? []).filter(
+    (row) => row?.book_id && Number(row.chapter_number) > 0 && BOOKS.some((book) => book.id === row.book_id),
+  );
+  if (completions.length > 0) {
+    const { error: insertError } = await db.from('reading_completions').upsert(
+      completions.map((row) => ({
+        user_id: user.id,
+        book_id: row.book_id,
+        chapter_number: Number(row.chapter_number),
+        completed_at: row.completed_at ?? importedAt,
+      })),
+      { onConflict: 'user_id,book_id,chapter_number', ignoreDuplicates: true },
+    );
+    if (insertError) throw insertError;
+    chapters = completions.length;
+  }
+
+  // 2) 목표 — 같은 이름·기간의 목표가 이미 있으면 건너뛴다.
+  const goals = payload.goals ?? [];
+  if (goals.length > 0) {
+    const { data: existing } = await db.from('goals').select('title, start_date, end_date').eq('user_id', user.id);
+    const seen = new Set(
+      ((existing ?? []) as { title: string; start_date: string; end_date: string }[]).map(
+        (row) => `${row.title}|${row.start_date}|${row.end_date}`,
+      ),
+    );
+    const fresh = goals
+      .filter((goal) => goal?.start_date && goal?.end_date)
+      .filter((goal) => !seen.has(`${goal.title ?? DEFAULT_GOAL_TITLE}|${goal.start_date}|${goal.end_date}`));
+    if (fresh.length > 0) {
+      const { error: goalError } = await db.from('goals').insert(
+        fresh.map((goal) => ({
+          user_id: user.id,
+          title: (goal.title ?? '').trim() || DEFAULT_GOAL_TITLE,
+          goal_type: 'whole_bible_once',
+          start_date: goal.start_date,
+          end_date: goal.end_date,
+          status: goal.status ?? 'active',
+          scope_preset: goal.scope_preset ?? 'all',
+          scope_spec: goal.scope_spec ?? null,
+          created_at: goal.created_at ?? importedAt,
+        })),
+      );
+      if (goalError) throw goalError;
+    }
+  }
+
+  // 3) 한줄감사 — 작성 시각을 그대로 살린다.
+  const gratitude = (payload.gratitude ?? []).filter((row) => row?.body?.trim());
+  if (gratitude.length > 0) {
+    const { error: gratitudeError } = await db.from('gratitude_entries').insert(
+      gratitude.map((row) => ({
+        user_id: user.id,
+        body: row.body.trim(),
+        edit_count: Number(row.edit_count ?? 0),
+        created_at: row.created_at ?? importedAt,
+        updated_at: row.updated_at ?? row.created_at ?? importedAt,
+      })),
+    );
+    if (gratitudeError) throw gratitudeError;
+  }
+
+  // 4) 팔로우 — 이메일로 사람을 찾아 잇는다.
+  const emails = [...new Set([...(payload.following ?? []), ...(payload.followers ?? [])].map((e) => e.toLowerCase()))];
+  if (emails.length > 0) {
+    const { data: profiles } = await db.from('profiles').select('user_id, email').in('email', emails);
+    const byEmail = new Map(((profiles ?? []) as { user_id: string; email: string }[]).map((row) => [row.email.toLowerCase(), row.user_id]));
+    const links: { follower_id: string; followed_id: string }[] = [];
+    for (const target of payload.following ?? []) {
+      const id = byEmail.get(target.toLowerCase());
+      if (id && id !== user.id) links.push({ follower_id: user.id, followed_id: id });
+    }
+    for (const source of payload.followers ?? []) {
+      const id = byEmail.get(source.toLowerCase());
+      if (id && id !== user.id) links.push({ follower_id: id, followed_id: user.id });
+    }
+    if (links.length > 0) {
+      await db.from('follows').upsert(links, { onConflict: 'follower_id,followed_id', ignoreDuplicates: true });
+    }
+  }
+
+  // 5) 1:1 대화 — 상대가 이미 이 앱에 들어와 있으면 옮긴다.
+  for (const talk of payload.conversations ?? []) {
+    const partnerEmail = (talk.partner_email ?? '').toLowerCase();
+    if (!partnerEmail) continue;
+    const { data: partner } = await db.from('profiles').select('user_id').eq('email', partnerEmail).maybeSingle();
+    const partnerId = (partner as { user_id?: string } | null)?.user_id;
+    if (!partnerId) continue;
+    let conversationId: string | null = null;
+    const { data: mine } = await db.from('conversation_members').select('conversation_id').eq('user_id', user.id);
+    const ids = ((mine ?? []) as { conversation_id: string }[]).map((row) => row.conversation_id);
+    if (ids.length > 0) {
+      const { data: members } = await db
+        .from('conversation_members')
+        .select('conversation_id, user_id')
+        .in('conversation_id', ids);
+      const rowsIn = (members ?? []) as { conversation_id: string; user_id: string }[];
+      conversationId =
+        ids.find((id) => {
+          const list = rowsIn.filter((row) => row.conversation_id === id).map((row) => row.user_id);
+          return list.length === 2 && list.includes(partnerId);
+        }) ?? null;
+    }
+    if (!conversationId) {
+      const { data: created, error: conversationError } = await db.from('conversations').insert({}).select('id').single();
+      if (conversationError) continue;
+      conversationId = (created as { id: string }).id;
+      await db.from('conversation_members').insert([{ conversation_id: conversationId, user_id: user.id }]);
+      await db.from('conversation_members').insert([{ conversation_id: conversationId, user_id: partnerId }]);
+    }
+    if (!conversationId) continue;
+    const messages = talk.messages ?? [];
+    if (messages.length > 0) {
+      const { data: have } = await db.from('messages').select('body, created_at').eq('conversation_id', conversationId);
+      const seen = new Set(
+        ((have ?? []) as { body: string; created_at: string }[]).map((row) => `${row.body}|${row.created_at}`),
+      );
+      const fresh = messages.filter((row) => row.body?.trim() && !seen.has(`${row.body.trim()}|${row.created_at}`));
+      if (fresh.length > 0) {
+        await db.from('messages').insert(
+          fresh.map((row) => ({
+            conversation_id: conversationId,
+            sender_id: row.sender === 'me' ? user.id : partnerId,
+            body: row.body.trim().slice(0, MAX_MESSAGE),
+            created_at: row.created_at ?? importedAt,
+          })),
+        );
+      }
+    }
+  }
+
+  const { error: markError } = await db
+    .from('legacy_imports')
+    .update({ claimed_at: importedAt })
+    .in('id', rows.map((row) => row.id))
+    .eq('email', email);
+  if (markError) throw markError;
+  legacyChecked = true;
+
+  return chapters > 0
+    ? `이전 성경읽기표에서 읽은 기록 ${chapters.toLocaleString('ko-KR')}장을 이어받았어요.`
+    : '이전 성경읽기표 기록을 이어받았어요.';
+}
+
+/** 이 앱의 승인된 개발자인지(BMR APPS bmr.is_staff) — 이전 자료 등록 화면에서만 쓴다. */
+export async function isStaff(): Promise<boolean> {
+  const { data, error } = await db.rpc('is_staff');
+  if (error) return false;
+  return Boolean(data);
+}

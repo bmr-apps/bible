@@ -1,0 +1,391 @@
+/** 백엔드 `/api/v1` 응답 타입 (snake_case). */
+
+export interface User {
+  id: string;
+  email: string;
+  display_name: string;
+  avatar_url: string | null;
+  role: "student" | "teacher" | "admin" | string;
+  checklist_visibility: "school" | "private" | string;
+  is_active: boolean;
+  created_at: string;
+  last_login_at: string | null;
+}
+
+export interface ProgressBucket {
+  completed: number;
+  total: number;
+  percent: number;
+}
+
+export interface BookProgress {
+  book_id: string;
+  name_ko: string;
+  testament: "old" | "new";
+  canonical_order: number;
+  chapter_count: number;
+  completed_count: number;
+  percent: number;
+}
+
+export interface NextChapter {
+  book_id: string;
+  book_name: string;
+  chapter_number: number;
+}
+
+export interface Progress {
+  total: ProgressBucket;
+  old: ProgressBucket;
+  new: ProgressBucket;
+  by_book: BookProgress[];
+  last_completed_at: string | null;
+  next_chapter: NextChapter | null;
+}
+
+export interface Book {
+  id: string;
+  canonical_code: string;
+  name_ko: string;
+  testament: "old" | "new";
+  canonical_order: number;
+  chapter_count: number;
+  completed_count: number;
+  completed_chapters: number[];
+}
+
+export interface BookList {
+  total: number;
+  chapters_total: number;
+  old_books: number;
+  new_books: number;
+  items: Book[];
+}
+
+export interface Translation {
+  code: string;
+  name: string;
+  source: string | null;
+  rights_status: string;
+  /** 화면에 그대로 보여 줄 저작권 문구 (승인된 번역본만). */
+  copyright: string | null;
+}
+
+export interface ChapterItem {
+  chapter_number: number;
+  completed: boolean;
+  content_status: "available" | "unavailable";
+}
+
+export interface ChapterList {
+  book: Book;
+  translation: Translation;
+  items: ChapterItem[];
+}
+
+export interface Verse {
+  verse: number;
+  text: string;
+  /** 인쇄본에서 두 절을 합쳐 찍은 경우의 표기(예: "18-19"). 보통은 없음. */
+  label?: string | null;
+}
+
+export interface ChapterContent {
+  book: Book;
+  chapter_number: number;
+  translation: Translation;
+  status: "available" | "unavailable";
+  reason: string | null;
+  message: string | null;
+  content: { verses: Verse[] } | null;
+}
+
+export interface Completion {
+  book_id: string;
+  book_name: string;
+  chapter_number: number;
+  completed_at: string;
+}
+
+export interface CompletionList {
+  total: number;
+  chapters_total: number;
+  items: Completion[];
+}
+
+export interface CompletionWrite {
+  created: boolean;
+  completion: Completion;
+  progress: ProgressBucket;
+}
+
+export interface CompletionDelete {
+  deleted: boolean;
+  progress: ProgressBucket;
+}
+
+export interface GoalScopePoint {
+  book_id: string;
+  book_name: string;
+  chapter: number;
+}
+
+/** 목표 대상 성경 범위. preset: all(전체) / old(구약) / new(신약) / custom(직접). */
+export interface GoalScope {
+  preset: "all" | "old" | "new" | "custom" | string;
+  book_ids: string[];
+  start: GoalScopePoint | null;
+  end: GoalScopePoint | null;
+  book_count: number;
+  chapters_total: number;
+  label: string;
+}
+
+export interface GoalScopeInput {
+  preset: "all" | "old" | "new" | "custom";
+  book_ids?: string[];
+  start?: { book_id: string; chapter: number } | null;
+  end?: { book_id: string; chapter: number } | null;
+}
+
+export interface Goal {
+  id: string;
+  title: string;
+  goal_type: string;
+  start_date: string;
+  end_date: string;
+  status: "active" | "completed" | "archived";
+  completed_chapters: number;
+  chapters_total: number;
+  percent: number;
+  days_left: number;
+  scope: GoalScope;
+  scope_label: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GoalList {
+  items: Goal[];
+}
+
+export interface Me {
+  user: User;
+  progress: Progress;
+  active_goal: Goal | null;
+}
+
+/** 로그인 응답 — 사용자 정보와, 쿠키가 막히는 브라우저에서도 쓸 세션 토큰. */
+export interface SessionUser extends User {
+  session_token: string;
+}
+
+// ── 2단계 공동체 ────────────────────────────────────────────────────────
+
+export interface PublicUser {
+  id: string;
+  display_name: string;
+  avatar_url: string | null;
+  role: string;
+}
+
+export interface UserCard extends PublicUser {
+  checklist_visibility: "school" | "private" | string;
+  is_following: boolean;
+  is_followed_by: boolean;
+}
+
+export interface UserSearchItem extends UserCard {
+  progress: ProgressBucket | null;
+}
+
+export interface UserSearch {
+  query: string;
+  items: UserSearchItem[];
+}
+
+export interface FollowState {
+  user_id: string;
+  following: boolean;
+  follower_count: number;
+}
+
+export interface FollowList {
+  following: UserCard[];
+  followers: UserCard[];
+}
+
+export interface PublicProfile {
+  user: UserCard;
+  follower_count: number;
+  following_count: number;
+  progress: Progress | null;
+  can_view_checklist: boolean;
+}
+
+export interface PublicChecklist {
+  user: PublicUser;
+  progress: Progress;
+  items: Book[];
+}
+
+export interface Message {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  mine: boolean;
+  body: string;
+  created_at: string;
+}
+
+export interface LastMessage {
+  id: string;
+  sender_id: string;
+  mine: boolean;
+  body: string;
+  created_at: string;
+}
+
+export interface Conversation {
+  id: string;
+  partner: PublicUser;
+  last_message: LastMessage | null;
+  unread_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ConversationList {
+  items: Conversation[];
+  unread_total: number;
+}
+
+export interface MessageList {
+  conversation_id: string;
+  partner: PublicUser;
+  items: Message[];
+  has_more: boolean;
+}
+
+export interface GoalSummary {
+  id: string;
+  title: string;
+  start_date: string;
+  end_date: string;
+  status: string;
+}
+
+export interface Invitation {
+  id: string;
+  goal: GoalSummary;
+  inviter: PublicUser;
+  invitee: PublicUser;
+  message: string | null;
+  status: "pending" | "accepted" | "declined" | "cancelled";
+  created_at: string;
+  responded_at: string | null;
+}
+
+export interface InvitationList {
+  items: Invitation[];
+}
+
+export interface GoalParticipant {
+  user: PublicUser;
+  status: "owner" | "pending" | "accepted" | "declined" | "cancelled";
+  completed_chapters: number;
+  chapters_total: number;
+  percent: number;
+}
+
+export interface GoalParticipants {
+  goal: Goal;
+  owner: PublicUser;
+  participants: GoalParticipant[];
+}
+
+export interface GoalMessage {
+  id: string;
+  goal_id: string;
+  sender_id: string;
+  sender_name: string;
+  mine: boolean;
+  body: string;
+  created_at: string;
+}
+
+export interface GoalChat {
+  goal_id: string;
+  items: GoalMessage[];
+  members: PublicUser[];
+  server_time: string;
+}
+
+/** 내가 수락해 함께 읽고 있는 남의 목표. */
+export interface JoinedGoal {
+  goal: GoalSummary;
+  owner: PublicUser;
+  completed_chapters: number;
+  chapters_total: number;
+  percent: number;
+  scope_label: string;
+}
+
+export interface JoinedGoalList {
+  items: JoinedGoal[];
+}
+
+/** 친구들 탭 기본 명단. */
+export interface UserList {
+  total: number;
+  items: UserSearchItem[];
+}
+
+/** 한 권 전체 읽음/해제 결과. */
+export interface BookBulk {
+  book_id: string;
+  book_name: string;
+  read: boolean;
+  changed: number;
+  completed_chapters: number[];
+  progress: ProgressBucket;
+}
+
+// ── 한줄감사 · 감사챌린지 ───────────────────────────────────────────────
+
+export interface GratitudeEntry {
+  id: string;
+  user: PublicUser;
+  body: string;
+  /** 그날 그 사람이 남긴 순서 — 1번째 감사, 2번째 감사… */
+  index: number;
+  mine: boolean;
+  created_at: string;
+  updated_at: string;
+  /** 작성 뒤 고친 적이 있는지 */
+  edited: boolean;
+}
+
+/** 한 사람의 하루(한국 시간) 한줄감사 묶음. */
+export interface GratitudeDay {
+  date: string;
+  user: PublicUser | null;
+  items: GratitudeEntry[];
+  total: number;
+}
+
+export interface GratitudeRankItem {
+  rank: number;
+  user: PublicUser;
+  count: number;
+  last_created_at: string;
+}
+
+/** 오늘(KST) 감사챌린지 — 1개 이상 남긴 사람만. */
+export interface GratitudeChallenge {
+  date: string;
+  server_time: string;
+  participant_count: number;
+  entry_count: number;
+  items: GratitudeRankItem[];
+}

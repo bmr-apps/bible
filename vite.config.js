@@ -1,14 +1,17 @@
 import { defineConfig, loadEnv } from 'vite';
+import react from '@vitejs/plugin-react';
 import { copyFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 // 이 앱 주소: https://apps.bmrschool.net/bible/  (GitHub Pages)
 const BASE = '/bible/';
+// 구글 프로필 사진 — 로그인한 사람의 사진을 그대로 보여 준다.
+const GOOGLE_AVATARS = 'https://lh3.googleusercontent.com https://*.googleusercontent.com';
 
 // GitHub Pages 는 응답 헤더를 못 바꾸므로 보안 정책(CSP)을 meta 태그로 넣는다 (빌드할 때만).
 // 다른 외부 주소(이미지, API 등)를 쓰려면 아래 목록에 그 주소를 더하세요.
 const cspFor = (SB) => [
-  "default-src 'self'", "script-src 'self'", "style-src 'self'", `img-src 'self' data: blob: ${SB}`, "font-src 'self' data:",
+  "default-src 'self'", "script-src 'self'", "style-src 'self'", `img-src 'self' data: blob: ${SB} ${GOOGLE_AVATARS}`, "font-src 'self' data:",
   `connect-src 'self' ${SB} ${SB.replace('https://', 'wss://')}`, "base-uri 'self'", "form-action 'self'", "object-src 'none'", "frame-src 'none'",
 ].join('; ');
 const csp = (CSP) => ({
@@ -24,7 +27,7 @@ export default defineConfig(({ mode, command }) => {
   if (command === 'build' && !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(SB)) throw new Error('VITE_SUPABASE_URL 형식이 다릅니다');
   return {
     base: BASE,
-    plugins: [csp(cspFor(SB)), spa404()],
+    plugins: [react(), csp(cspFor(SB)), spa404()],
     build: { target: 'es2022', sourcemap: false },
     server: { port: 5173 }, preview: { port: 4173 },
   };

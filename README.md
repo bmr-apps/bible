@@ -1,7 +1,6 @@
 # 별무리 성경읽기 · 개발 안내
 
-BMR APPS 에서 준비해 드린 **빈 개발 환경**입니다. 화면, 데이터 구조, 로그인 규칙은 모두 개발자가 직접 정해서 만드시면 됩니다.
-지금 앱 주소에는 **'준비 중인 페이지입니다'** 라는 간단한 안내만 보입니다. `index.html` 을 내 앱 화면으로 바꿔 올리면 바로 바뀝니다.
+별무리학교 성경읽기표 웹앱입니다. 66권 1,189장 읽기표, 개역개정 본문, 목표(범위·기간), 함께 읽기, 친구·1:1 메시지, 한줄감사까지 예전 앱(Render + 별도 Supabase)의 화면과 기능을 BMR APPS 환경으로 그대로 옮겼습니다.
 파비콘은 허브 카드 꾸미기에서 정한 아이콘이 자동으로 쓰입니다. 직접 바꾸고 싶으면 `index.html` 의 `link rel="icon"` 태그를 바꾸면 됩니다.
 
 > 개발 정보(접속 정보·이름·예제 코드)는 이 README 와 **BMR APPS 허브 → 대시보드 → 내 서비스 → 개발 정보**(담당자·관리자만 보임)에서 볼 수 있습니다.
@@ -430,12 +429,25 @@ push 할 때마다 GitHub Actions 의 **'공용 주소 점검'** (`.github/workf
 - 결과는 GitHub 가 서명한 1회용 토큰(OIDC)으로만 허브에 보내므로 저장소에 비밀값이 없습니다.
 - `.bmr-check.json` 의 `"block_dangerous": true` 로 바꾸면 `clear()`·범위 없는 서비스 워커 두 규칙은 실패로 막습니다(지금은 꺼 둠).
 
+## 이 앱의 구조
+
+- 화면: React + TypeScript + react-router. `src/pages/*` 가 홈·읽기표·본문·목표·한줄감사·친구들·메시지 화면이고, `src/components/Layout.tsx` 가 좌측 메뉴·상단바·하단 메뉴입니다. 디자인 토큰은 `src/styles/tokens.css`, 나머지 스타일은 `src/styles/global.css`.
+- 데이터: `src/api/client.ts` 하나가 `bible` 스키마를 supabase-js 로 읽고 씁니다(화면은 예전 REST API 때와 같은 `api.*` 모양을 그대로 씀). `src/api/catalog.ts` 는 66권 카탈로그, `src/api/scope.ts` 는 목표 범위 계산입니다.
+- 본문: `public/bible/01.json` ~ `66.json` — 권별 정적 JSON(개역개정 66권 1,189장 31,088절, 합절 11곳은 `label: "18-19"` 표기). 화면은 `import.meta.env.BASE_URL + 'bible/NN.json'` 으로 빠르게 읽습니다. 저작권 표기(성경전서 개역개정 · 저작권 (재)대한성서공회)는 본문 화면 아래에 그대로 나옵니다.
+- 로그인: BMR APPS 공용 Google 로그인(`src/auth.js` 의 같은 이름 도우미 대신 `supabase.auth`). `@bmrschool.org` 계정만 쓸 수 있고, 그 판단은 RLS(`bmr.email() ilike '%@bmrschool.org'`)가 최종적으로 합니다.
+- 목표: `goals.scope_preset`(all/old/new/custom) + `scope_spec`(JSON) 로 저장하고, 화면에서 범위를 펼쳐 진행률을 계산합니다.
+- 이전 자료: `bible.legacy_imports` 에 이메일별로 한 줄씩 두고, 각자 처음 로그인할 때 자기 이메일 줄을 자기 계정으로 옮깁니다(`claimLegacyRecords`). 올리는 화면은 `/bible/admin/import` 이고 승인 개발자만 쓸 수 있습니다.
+
 ## 폴더
 
 ```
-index.html                  ← 지금은 '준비 중' 안내 페이지. 내 앱 화면으로 바꾸세요
+index.html                  ← 앱 첫 화면(메타·OG 태그 포함)
+public/bible/NN.json        ← 개역개정 본문(권별)
+public/og-v2.png            ← 공유 미리보기 이미지
+src/main.tsx, src/App.tsx    ← 라우터(basename '/bible')·로그인 게이트
+src/api/*                   ← Supabase 읽기·쓰기, 카탈로그, 목표 범위
+auth/AuthContext.tsx        ← 로그인 상태·내 정보
 src/supabase.js             ← Supabase 연결 (스키마 bible)
-src/main.js, src/style.css  ← 준비 중 페이지용 (지워도 됨)
 src/app-info.js             ← 허브에 적힌 앱 이름·설명 읽기
 src/auth.js                 ← 로그인 도우미 (구글 로그인·로그아웃·지금 사용자)
 src/store.js                ← 브라우저 저장소 도우미 (이름 앞에 'bible:' 자동)

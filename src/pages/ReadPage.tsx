@@ -1,0 +1,404 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { api, ApiError } from "../api/client";
+import type { Book, ChapterContent } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
+import { useToast } from "../components/Toast";
+import { chapterHref, formatPercent } from "../lib/format";
+import { local } from "../store.js";
+import { ROUTES } from "../lib/routes";
+import { readPath } from "../lib/routes";
+
+const FONT_KEY = "reader.fontSize"; // store.js 가 앞에 "bible:" 를 붙인다
+const FONT_MIN = 16;
+const FONT_MAX = 26;
+
+function neighbor(
+  books: Book[],
+  bookId: string,
+  chapter: number,
+  direction: 1 | -1,
+): { bookId: string; chapter: number } | null {
+  const index = books.findIndex((book) => book.id === bookId);
+  if (index < 0) return null;
+  const book = books[index];
+  if (direction === 1) {
+    if (chapter < book.chapter_count) return { bookId, chapter: chapter + 1 };
+    const next = books[index + 1];
+    return next ? { bookId: next.id, chapter: 1 } : null;
+  }
+  if (chapter > 1) return { bookId, chapter: chapter - 1 };
+  const previous = books[index - 1];
+  return previous ? { bookId: previous.id, chapter: previous.chapter_count } : null;
+}
+
+export function ReadPage() {
+  const params = useParams();
+  const navigate = useNavigate();
+  const { me, refreshMe } = useAuth();
+  const { showToast } = useToast();
+
+  const [books, setBooks] = useState<Book[] | null>(null);
+  const [booksError, setBooksError] = useState<string | null>(null);
+  const [content, setContent] = useState<ChapterContent | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [fontSize, setFontSize] = useState<number>(() => {
+    const stored = Number(local.get(FONT_KEY) ?? 0);
+    return stored >= FONT_MIN && stored <= FONT_MAX ? stored : 18;
+  });
+
+  const fallback = me?.progress.next_chapter;
+  const bookId = params.bookId ?? fallback?.book_id ?? "gen";
+  const chapterParam = Number(params.chapterNumber ?? fallback?.chapter_number ?? 1);
+  const chapterNumber = Number.isFinite(chapterParam) && chapterParam > 0 ? chapterParam : 1;
+  const hasRoute = Boolean(params.bookId && params.chapterNumber);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getBooks()
+      .then((data) => {
+        if (!cancelled) {
+          setBooks(data.items);
+          setBooksError(null);
+        }
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setBooksError(caught instanceof ApiError ? caught.message : "성경 목록을 불러오지 못했어요.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const loadChapter = useCallback(async () => {
+    if (!hasRoute) return;
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const data = await api.getChapter(bookId, chapterNumber);
+      setContent(data);
+    } catch (caught) {
+      setContent(null);
+      setLoadError(
+        caught instanceof ApiError
+          ? caught.code === "network_error"
+            ? "네트워크에 연결하지 못했어요. 연결을 확인하고 다시 시도해 주세요."
+            : caught.message
+          : "본문을 불러오지 못했어요.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [bookId, chapterNumber, hasRoute]);
+
+  useEffect(() => {
+    void loadChapter();
+  }, [loadChapter]);
+
+  useEffect(() => {
+    local.set(FONT_KEY, fontSize);
+  }, [fontSize]);
+
+  const currentBook = useMemo(
+    () => books?.find((book) => book.id === bookId) ?? content?.book ?? null,
+    [books, bookId, content],
+  );
+
+  if (!hasRoute) {
+    return <Navigate to={readPath(bookId, chapterNumber)} replace />;
+  }
+
+  const previous = books ? neighbor(books, bookId, chapterNumber, -1) : null;
+  const next = books ? neighbor(books, bookId, chapterNumber, 1) : null;
+  const isCompleted = content?.book.completed_chapters.includes(chapterNumber) ?? false;
+  const isLastChapter = !next;
+
+  const handleCheck = async () => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      if (!isCompleted) {
+        await api.complete(bookId, chapterNumber);
+        showToast(`${content?.book.name_ko ?? "이 장"} ${chapterNumber}장을 읽음으로 표시했어요.`);
+      }
+      await refreshMe();
+      if (next) {
+        navigate(chapterHref(next.bookId, next.chapter), { replace: true });
+      } else {
+        navigate("/checklist");
+      }
+    } catch (caught) {
+      setSaveError(
+        caught instanceof ApiError
+          ? caught.message
+          : "체크를 저장하지 못했어요. 본문은 그대로 있으니 다시 시도해 주세요.",
+      );
+      // 낙관적 표시를 하지 않는다: 저장 실패 시 완료로 보이지 않게 한다.
+      await refreshMe();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleUncheck = async () => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await api.uncomplete(bookId, chapterNumber);
+      await refreshMe();
+      showToast(`${content?.book.name_ko ?? "이 장"} ${chapterNumber}장 완료를 취소했어요.`);
+    } catch (caught) {
+      setSaveError(caught instanceof ApiError ? caught.message : "완료를 취소하지 못했어요.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const selectChapter = (nextBookId: string, nextChapter: number) => {
+    navigate(chapterHref(nextBookId, nextChapter));
+  };
+
+  return (
+    <div className="page">
+      <div className="page-head compact">
+        <div>
+          <p className="eyebrow">말씀 한 장</p>
+          <h1>성경 읽기</h1>
+          <p className="page-copy">성경과 장을 고르고, 읽은 뒤 한 번에 체크해요.</p>
+        </div>
+        <Link className="secondary-btn" to={ROUTES.checklist}>
+          읽기표 보기
+        </Link>
+      </div>
+
+      <section className="card picker" aria-label="성경과 장 선택">
+        <label className="field">
+          <span>성경</span>
+          <select
+            value={bookId}
+            onChange={(event) => selectChapter(event.target.value, 1)}
+            aria-label="성경 선택"
+          >
+            {books ? (
+              <>
+                <optgroup label="구약">
+                  {books
+                    .filter((book) => book.testament === "old")
+                    .map((book) => (
+                      <option key={book.id} value={book.id}>
+                        {book.name_ko}
+                      </option>
+                    ))}
+                </optgroup>
+                <optgroup label="신약">
+                  {books
+                    .filter((book) => book.testament === "new")
+                    .map((book) => (
+                      <option key={book.id} value={book.id}>
+                        {book.name_ko}
+                      </option>
+                    ))}
+                </optgroup>
+              </>
+            ) : (
+              <option value={bookId}>{currentBook?.name_ko ?? "불러오는 중"}</option>
+            )}
+          </select>
+        </label>
+        <label className="field">
+          <span>장</span>
+          <select
+            value={chapterNumber}
+            onChange={(event) => selectChapter(bookId, Number(event.target.value))}
+            aria-label="장 선택"
+          >
+            {Array.from({ length: currentBook?.chapter_count ?? 1 }, (_, index) => index + 1).map(
+              (number) => (
+                <option key={number} value={number}>
+                  {number}장
+                </option>
+              ),
+            )}
+          </select>
+        </label>
+        {currentBook && (
+          <p className="picker-meta">
+            {currentBook.name_ko} · {currentBook.chapter_count}장 · 완료{" "}
+            {currentBook.completed_chapters.length}장 (
+            {formatPercent(
+              currentBook.chapter_count
+                ? Math.round((currentBook.completed_chapters.length / currentBook.chapter_count) * 1000) / 10
+                : 0,
+            )}
+            )
+          </p>
+        )}
+        {booksError && <p className="muted small">{booksError}</p>}
+      </section>
+
+      <article className="reader-card card" aria-labelledby="reader-title">
+        <div className="reader-top">
+          <div>
+            <p className="reader-label">
+              {content?.translation.name ?? "성경전서 개역개정"} ·{" "}
+              {currentBook?.testament === "new" ? "신약" : "구약"}
+              {isCompleted && <span className="badge-done">✓ 읽음</span>}
+            </p>
+            <h2 id="reader-title">
+              {content?.book.name_ko ?? currentBook?.name_ko ?? "성경"} {chapterNumber}장
+            </h2>
+          </div>
+          <div className="reader-nav">
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="이전 장"
+              disabled={!previous}
+              onClick={() => previous && selectChapter(previous.bookId, previous.chapter)}
+            >
+              ←
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="다음 장"
+              disabled={!next}
+              onClick={() => next && selectChapter(next.bookId, next.chapter)}
+            >
+              →
+            </button>
+            <span className="font-controls" role="group" aria-label="본문 글자 크기">
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="글자 작게"
+                onClick={() => setFontSize((size) => Math.max(FONT_MIN, size - 2))}
+                disabled={fontSize <= FONT_MIN}
+              >
+                A-
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="글자 크게"
+                onClick={() => setFontSize((size) => Math.min(FONT_MAX, size + 2))}
+                disabled={fontSize >= FONT_MAX}
+              >
+                A+
+              </button>
+            </span>
+          </div>
+        </div>
+
+        <div className="reader-body">
+          {loading && <div className="skeleton lines" aria-live="polite">본문을 불러오는 중…</div>}
+
+          {!loading && loadError && (
+            <div className="alert alert-error" role="alert">
+              <p>{loadError}</p>
+              <button type="button" className="secondary-btn" onClick={() => void loadChapter()}>
+                다시 시도
+              </button>
+            </div>
+          )}
+
+          {!loading && !loadError && content && content.status === "unavailable" && (
+            <div className="content-missing">
+              <div className="content-missing-mark" aria-hidden="true">
+                📖
+              </div>
+              <h3>본문은 아직 준비 중이에요</h3>
+              <p>{content.message}</p>
+              <p className="muted small">
+                화면 구성과 읽기 기록은 그대로 쓸 수 있어요. 본문 공급이 연결되면 이 자리에 본문이
+                표시됩니다.
+              </p>
+            </div>
+          )}
+
+          {!loading && !loadError && content && content.status === "available" && content.content && (
+            <>
+              <div className="verses" style={{ fontSize: `${fontSize}px` }}>
+                {content.content.verses.map((verse) => (
+                  <p key={verse.verse} className="verse">
+                    <span className="verse-num" aria-hidden="true">
+                      {verse.label ?? verse.verse}
+                    </span>
+                    {verse.text}
+                  </p>
+                ))}
+              </div>
+              <footer className="reader-source">
+                {content.translation.copyright ? (
+                  <p className="reader-copyright">{content.translation.copyright}</p>
+                ) : (
+                  <p>
+                    본문: <b>{content.translation.name}</b>
+                    {content.translation.source ? ` · 출처 ${content.translation.source}` : ""}
+                    {content.translation.rights_status === "public_domain"
+                      ? " · 저작권 만료(퍼블릭 도메인)"
+                      : content.translation.rights_status === "approved"
+                        ? " · 사용 허가"
+                        : ""}
+                  </p>
+                )}
+                <p className="muted small">
+                  본문은 원문을 고치지 않고 그대로 보여 드립니다. 절 번호는 읽기 편하도록 붙인
+                  표시예요.
+                </p>
+              </footer>
+            </>
+          )}
+        </div>
+
+        <div className="reader-actions">
+          {saveError && (
+            <div className="alert alert-error" role="alert">
+              <p>{saveError}</p>
+              <button type="button" className="secondary-btn" onClick={() => void handleCheck()}>
+                다시 시도
+              </button>
+            </div>
+          )}
+          <div className="action-row">
+            <button
+              type="button"
+              className="primary-btn wide-btn"
+              onClick={() => void handleCheck()}
+              disabled={saving || loading || Boolean(loadError)}
+            >
+              {saving
+                ? "저장 중…"
+                : isLastChapter
+                  ? isCompleted
+                    ? "읽기표 보기 →"
+                    : "읽기 완료 체크하고 읽기표 보기"
+                  : isCompleted
+                    ? "다음 장으로 →"
+                    : "읽기 완료 체크 후 다음 장"}
+            </button>
+            {isCompleted && (
+              <button
+                type="button"
+                className="text-btn"
+                onClick={() => void handleUncheck()}
+                disabled={saving}
+              >
+                완료 취소
+              </button>
+            )}
+          </div>
+          <p className="reader-hint muted small">
+            체크는 성경 제목과 장 번호 단위로만 기록돼요. 같은 장을 다시 읽어도 진행률은 늘지 않아요.
+          </p>
+        </div>
+      </article>
+    </div>
+  );
+}

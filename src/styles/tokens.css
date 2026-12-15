@@ -1,0 +1,76 @@
+/* 별무리 성경읽기 — 디자인 토큰 (시안 outputs/bible-reading-preview.html 기반) */
+:root {
+  --bg: #f5f5ef;
+  --paper: #fffefa;
+  --paper-2: #fafaf4;
+  --ink: #2e3a34;
+  --ink-2: #55645c;
+  --muted: #89958d;
+  --line: #e6e9e1;
+  --line-soft: #f0f2ec;
+  --green: #6b9987;
+  --green-deep: #48796a;
+  --green-tint: #e2efe8;
+  --blue: #dcebf5;
+  --blue-ink: #5b819b;
+  --pink: #f8e3dc;
+  --pink-ink: #a4705e;
+  --lilac: #ece7f4;
+  --lilac-ink: #75638f;
+  --gold: #f8f0d5;
+  --gold-ink: #96793a;
+  --accent: #5b8f79;
+  --accent-ink: #ffffff;
+  --danger: #ba6c58;
+  --danger-tint: #fbeae5;
+  --ch-bg: #fbfcf9;
+  --ch-line: #e8ebe3;
+  --ch-ink: #85918a;
+  --ch-done-bg: #dceee4;
+  --ch-done-line: #cfe4d7;
+  --ch-done-ink: #3f6d58;
+  --shadow: 0 10px 28px rgba(47, 64, 56, 0.055);
+  --shadow-lg: 0 24px 70px rgba(36, 50, 43, 0.16);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --font-ui: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  --font-read: "Nanum Myeongjo", "Apple SD Gothic Neo", Georgia, serif;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141a16;
+    --paper: #1b231e;
+    --paper-2: #1f2823;
+    --ink: #e8eee9;
+    --ink-2: #b7c3bb;
+    --muted: #8c9991;
+    --line: #2b342d;
+    --line-soft: #242c26;
+    --green: #93c3b0;
+    --green-deep: #b4dccb;
+    --green-tint: #23352c;
+    --blue: #22323c;
+    --blue-ink: #a8c6da;
+    --pink: #3a2a25;
+    --pink-ink: #e6af9e;
+    --lilac: #2b2738;
+    --lilac-ink: #c3b6dd;
+    --gold: #38331f;
+    --gold-ink: #e3c882;
+    --accent: #7fb8a2;
+    --accent-ink: #101a15;
+    --danger: #e79b87;
+    --danger-tint: #33231e;
+    --ch-bg: #222b25;
+    --ch-line: #2d372f;
+    --ch-ink: #9aa79f;
+    --ch-done-bg: #2c4a3c;
+    --ch-done-line: #355748;
+    --ch-done-ink: #c6e7d7;
+    --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    --shadow-lg: 0 24px 70px rgba(0, 0, 0, 0.5);
+  }
+}

@@ -1,0 +1,284 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { api, ApiError } from "../api/client";
+import type { FollowList, UserCard, UserSearchItem } from "../api/types";
+import { useToast } from "../components/Toast";
+import { formatPercent, roleLabel } from "../lib/format";
+import { ROUTES } from "../lib/routes";
+import { personPath } from "../lib/routes";
+
+type Tab = "search" | "following" | "followers";
+
+const TAB_LABEL: Record<Tab, string> = {
+  search: "전체 회원",
+  following: "팔로잉",
+  followers: "팔로워",
+};
+
+function Avatar({ name, url }: { name: string; url: string | null }) {
+  if (url) {
+    return <img className="avatar" src={url} alt="" referrerPolicy="no-referrer" />;
+  }
+  return (
+    <span className="avatar" aria-hidden="true">
+      {name.slice(0, 1) || "별"}
+    </span>
+  );
+}
+
+export function PeoplePage() {
+  const navigate = useNavigate();
+  const { showToast } = useToast();
+  const [tab, setTab] = useState<Tab>("search");
+  const [query, setQuery] = useState("");
+  // 처음 열면 검색어 없이도 전체 회원 명단을 보여 준다.
+  const [members, setMembers] = useState<UserSearchItem[] | null>(null);
+  const [memberTotal, setMemberTotal] = useState(0);
+  const [follows, setFollows] = useState<FollowList | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  const loadFollows = useCallback(async () => {
+    try {
+      setFollows(await api.getFollows());
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : "팔로우 목록을 불러오지 못했어요.");
+    }
+  }, []);
+
+  const loadMembers = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await api.listMembers();
+      setMembers(data.items);
+      setMemberTotal(data.total);
+      setError(null);
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : "회원 명단을 불러오지 못했어요.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadMembers();
+    void loadFollows();
+  }, [loadMembers, loadFollows]);
+
+  const needle = query.trim();
+  const results = useMemo(() => {
+    if (!members) return null;
+    if (!needle) return members;
+    return members.filter((member) => member.display_name.includes(needle));
+  }, [members, needle]);
+
+  const toggleFollow = async (user: UserCard | UserSearchItem) => {
+    setBusyId(user.id);
+    try {
+      if (user.is_following) {
+        await api.unfollow(user.id);
+        showToast(`${user.display_name}님 팔로우를 취소했어요.`);
+      } else {
+        await api.follow(user.id);
+        showToast(`${user.display_name}님을 팔로우했어요.`);
+      }
+      setMembers((current) =>
+        (current ?? []).map((item) =>
+          item.id === user.id ? { ...item, is_following: !item.is_following } : item,
+        ),
+      );
+      await loadFollows();
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : "팔로우 상태를 바꾸지 못했어요.", {
+        tone: "error",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const openConversation = async (user: UserCard | UserSearchItem) => {
+    setBusyId(user.id);
+    try {
+      const conversation = await api.createConversation(user.id);
+      window.dispatchEvent(new Event("bmr:unread"));
+      navigate(`/messages/${conversation.id}`);
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : "대화를 열지 못했어요.", {
+        tone: "error",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const renderRow = (user: UserCard | UserSearchItem) => {
+    const progress = "progress" in user ? user.progress : null;
+    return (
+      <li key={user.id} className="user-row">
+        <Avatar name={user.display_name} url={user.avatar_url} />
+        <div className="user-row-main">
+          <div className="user-row-name">
+            <Link to={personPath(user.id)}>{user.display_name}</Link>
+            <span className="chip subtle">{roleLabel(user.role)}</span>
+          </div>
+          <p className="muted small">
+            {user.checklist_visibility === "school" ? "읽기표 공개" : "읽기표 비공개"}
+            {progress
+              ? ` · 완독 ${progress.completed.toLocaleString("ko-KR")}장 (${formatPercent(progress.percent)})`
+              : ""}
+          </p>
+        </div>
+        <div className="user-row-actions">
+          <button
+            type="button"
+            className={user.is_following ? "secondary-btn small-btn" : "primary-btn small-btn"}
+            onClick={() => void toggleFollow(user)}
+            disabled={busyId === user.id}
+            aria-pressed={user.is_following}
+          >
+            {user.is_following ? "팔로잉" : "팔로우"}
+          </button>
+          <Link className="text-link" to={personPath(user.id)}>
+            읽기표
+          </Link>
+          <button
+            type="button"
+            className="text-link"
+            onClick={() => void openConversation(user)}
+            disabled={busyId === user.id}
+          >
+            메시지
+          </button>
+        </div>
+      </li>
+    );
+  };
+
+  const list = tab === "following" ? follows?.following ?? [] : follows?.followers ?? [];
+
+  return (
+    <div className="page">
+      <div className="page-head compact">
+        <div>
+          <p className="eyebrow">함께 읽는 사람들</p>
+          <h1>친구들</h1>
+          <p className="page-copy">
+            학교 친구를 찾아 팔로우하고, 공개된 읽기표를 구경하며 한 줄 응원을 나눠 보세요.
+          </p>
+        </div>
+        <Link className="secondary-btn" to={ROUTES.messages}>
+          메시지함
+        </Link>
+      </div>
+
+      <section className="card panel" aria-label="사람 찾기">
+        <div className="toolbar">
+          <div className="tabs" role="group" aria-label="친구 화면 구분">
+            {(Object.keys(TAB_LABEL) as Tab[]).map((key) => (
+              <button
+                key={key}
+                type="button"
+                className={`tab${tab === key ? " active" : ""}`}
+                aria-pressed={tab === key}
+                onClick={() => setTab(key)}
+              >
+                {TAB_LABEL[key]}
+                {key === "search"
+                  ? !loading && memberTotal > 0 && (
+                      <span className="tab-count">{memberTotal}</span>
+                    )
+                  : follows && (
+                      <span className="tab-count">
+                        {key === "following"
+                          ? follows.following.length
+                          : follows.followers.length}
+                      </span>
+                    )}
+              </button>
+            ))}
+          </div>
+          {tab === "search" && (
+            <label className="search">
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="이름으로 찾기 (예: 박하늘)"
+                aria-label="학교 구성원 이름 검색"
+              />
+            </label>
+          )}
+        </div>
+
+        {error && (
+          <div className="alert alert-error" role="alert">
+            <p>{error}</p>
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={() => {
+                void loadMembers();
+                void loadFollows();
+              }}
+            >
+              다시 시도
+            </button>
+          </div>
+        )}
+
+        {tab === "search" && (
+          <>
+            {loading && <p className="muted">불러오는 중…</p>}
+            {!loading && members && members.length === 0 && (
+              <div className="empty">
+                <p>아직 함께 읽는 사람이 없어요.</p>
+                <p className="muted small">친구가 가입하면 이곳에 이름이 나타납니다.</p>
+              </div>
+            )}
+            {!loading && results && results.length === 0 && members && members.length > 0 && (
+              <div className="empty">
+                <p>이 이름으로는 아무도 찾지 못했어요.</p>
+                <button type="button" className="text-btn" onClick={() => setQuery("")}>
+                  전체 명단 보기
+                </button>
+              </div>
+            )}
+            {!loading && results && results.length > 0 && (
+              <>
+                <p className="muted small list-count">
+                  {needle
+                    ? `‘${needle}’로 찾은 ${results.length}명`
+                    : `함께 읽는 사람 ${results.length}명`}
+                </p>
+                <ul className="user-list">{results.map(renderRow)}</ul>
+              </>
+            )}
+          </>
+        )}
+
+        {tab !== "search" && (
+          <>
+            {list.length === 0 ? (
+              <div className="empty">
+                <p>
+                  {tab === "following"
+                    ? "아직 팔로우한 사람이 없어요. 전체 회원에서 이름을 찾아 팔로우해 보세요."
+                    : "아직 나를 팔로우한 사람이 없어요."}
+                </p>
+              </div>
+            ) : (
+              <ul className="user-list">{list.map(renderRow)}</ul>
+            )}
+          </>
+        )}
+
+        <p className="muted small">
+          팔로우는 단방향이에요. 상대의 읽기표는 공개 설정이 ‘공개’일 때만 볼 수 있고, 절대 수정할 수
+          없어요.
+        </p>
+      </section>
+    </div>
+  );
+}

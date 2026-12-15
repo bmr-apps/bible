@@ -79,11 +79,23 @@ export function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   // 처음 로그인한 브라우저에만 웰컴 설정 창을 띄운다(bible:onboarded 가 없을 때 한 번).
-  const [welcomeOpen, setWelcomeOpen] = useState(() => local.get(ONBOARDED_KEY) !== "1");
+  // 주소에 ?welcome=1 을 붙이면 이미 본 브라우저에서도 다시 열어 볼 수 있다(설정을 미리 볼 때).
+  const [welcomeOpen, setWelcomeOpen] = useState(
+    () =>
+      (typeof window !== "undefined" &&
+        new URLSearchParams(window.location.search).get("welcome") === "1") ||
+      local.get(ONBOARDED_KEY) !== "1",
+  );
   const [avatarOpen, setAvatarOpen] = useState(false);
   const finishWelcome = useCallback(() => {
     local.set(ONBOARDED_KEY, "1");
     setWelcomeOpen(false);
+    // ?welcome=1 로 열어 본 경우 새로고침해도 또 뜨지 않게 주소에서 뺀다.
+    if (typeof window !== "undefined" && window.location.search.includes("welcome=1")) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("welcome");
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    }
   }, []);
   const [unread, setUnread] = useState(0);
   const [badges, setBadges] = useState({ meditation: 0, following: 0, gratitude: 0, goal: 0 });

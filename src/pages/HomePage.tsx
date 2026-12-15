@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../api/client";
-import type { Completion } from "../api/types";
+import type { Completion, TodayCheers, UserCard } from "../api/types";
+import { useToast } from "../components/Toast";
 import { useAuth } from "../auth/AuthContext";
 import { ProgressRing } from "../components/ProgressRing";
 import { isLegacyDefaultGoal } from "../lib/goals";
@@ -19,8 +20,13 @@ import { ROUTES } from "../lib/routes";
 
 export function HomePage() {
   const { me } = useAuth();
+  const { showToast } = useToast();
   const [recent, setRecent] = useState<Completion[]>([]);
   const [recentError, setRecentError] = useState<string | null>(null);
+  // getFollows 는 팔로우한 사람 카드(Ui)를 돌려준다 — 진행률은 함께 오지 않는다.
+  const [friends, setFriends] = useState<UserCard[]>([]);
+  const [cheers, setCheers] = useState<TodayCheers | null>(null);
+  const [cheeringId, setCheeringId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -40,6 +46,36 @@ export function HomePage() {
       cancelled = true;
     };
   }, []);
+
+  // 친구 소식 — 내가 팔로우한 사람과 오늘 주고받은 응원.
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([api.getFollows(), api.getTodayCheers()])
+      .then(([follows, today]) => {
+        if (cancelled) return;
+        setFriends(follows.following);
+        setCheers(today);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const sendCheer = async (friend: UserCard) => {
+    if (cheeringId) return;
+    setCheeringId(friend.id);
+    try {
+      setCheers(await api.sendCheer(friend.id));
+      showToast(`${friend.display_name}님께 응원을 보냈어요 👏`);
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : "응원을 보내지 못했어요.", {
+        tone: "error",
+      });
+    } finally {
+      setCheeringId(null);
+    }
+  };
 
   if (!me) return null;
   const { user, progress } = me;
@@ -195,11 +231,61 @@ export function HomePage() {
 
           <div className="panel-head sub-head">
             <h3>🌷 친구 소식</h3>
+            <Link className="text-link" to={ROUTES.people}>
+              친구들 →
+            </Link>
           </div>
-          <p className="muted small">
-            친구들 화면에서 친구를 찾아 팔로우하고, 공개된 읽기표를 구경하거나 메시지를 보낼 수
-            있어요. 나의 목표에서는 함께 읽을 친구를 초대해요.
-          </p>
+
+          {cheers && cheers.received.length > 0 && (
+            <p className="cheer-summary">
+              <span aria-hidden="true">👏</span>
+              <span>
+                오늘 {cheers.received[0].sender.display_name}님
+                {cheers.received.length > 1
+                  ? ` 외 ${cheers.received.length - 1}명`
+                  : ""}
+                이 나를 응원했어요!
+              </span>
+            </p>
+          )}
+
+          {friends.length === 0 ? (
+            <p className="muted small">
+              친구들 화면에서 친구를 찾아 팔로우하고, 읽기표를 구경하거나 메시지를 보낼 수 있어요.
+              나의 목표에서는 함께 읽을 친구를 초대해요.
+            </p>
+          ) : (
+            <>
+              <ul className="cheer-list">
+                {friends.slice(0, 5).map((friend) => {
+                  const done = cheers?.sent_to.includes(friend.id) ?? false;
+                  return (
+                    <li key={friend.id} className="cheer-row">
+                      <span className="avatar small" aria-hidden="true">
+                        {friend.display_name.slice(0, 1) || "별"}
+                      </span>
+                      <span className="cheer-row-main">
+                        <strong>{friend.display_name}</strong>
+                        <small>함께 읽는 친구</small>
+                      </span>
+                      <button
+                        type="button"
+                        className={`cheer-btn${done ? " done" : ""}`}
+                        disabled={done || cheeringId === friend.id}
+                        aria-label={`${friend.display_name}님께 응원 보내기`}
+                        onClick={() => void sendCheer(friend)}
+                      >
+                        {done ? "응원함 ✓" : "👏 응원"}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="muted small">
+                같은 친구에게는 하루 한 번 응원할 수 있어요. 친구들 화면에서 더 많은 친구를 만나요.
+              </p>
+            </>
+          )}
         </section>
       </div>
     </div>

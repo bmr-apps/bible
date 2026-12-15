@@ -54,6 +54,7 @@ export type ReaderFont = (typeof READER_FONTS)[number]["id"];
 
 export const NOTIFY_ITEMS = [
   { id: "meditation", name: "묵상 나눔", desc: "새 글·댓글·공감" },
+  { id: "following", name: "팔로잉 새 묵상", desc: "내가 팔로우한 사람의 새 묵상" },
   { id: "gratitude", name: "오늘의 한줄감사", desc: "오늘의 감사왕, 새 감사" },
   { id: "goal", name: "함께 읽기·초대", desc: "목표 초대와 참여 소식" },
   { id: "message", name: "친구·메시지", desc: "받은 메시지와 친구 소식" },
@@ -86,7 +87,14 @@ const OLD_FONT_KEY = "reader.fontSize";
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: "default",
   reader: { size: "md", font: "myeongjo", verseNumbers: true, roomy: false },
-  notify: { meditation: true, gratitude: true, goal: true, message: true, reminder: true },
+  notify: {
+    meditation: true,
+    following: true,
+    gratitude: true,
+    goal: true,
+    message: true,
+    reminder: true,
+  },
   reminderTime: "20:00",
 };
 
@@ -114,6 +122,7 @@ export function loadSettings(): AppSettings {
     },
     notify: {
       meditation: saved.notify?.meditation ?? true,
+      following: saved.notify?.following ?? true,
       gratitude: saved.notify?.gratitude ?? true,
       goal: saved.notify?.goal ?? true,
       message: saved.notify?.message ?? true,

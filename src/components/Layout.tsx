@@ -44,6 +44,7 @@ function currentTitle(pathname: string): string {
 
 const SEEN_KEYS = {
   meditation: "notify.seen.meditation",
+  following: "notify.seen.following",
   gratitude: "notify.seen.gratitude",
 } as const;
 
@@ -61,9 +62,15 @@ export function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [unread, setUnread] = useState(0);
-  const [badges, setBadges] = useState({ meditation: 0, gratitude: 0, goal: 0 });
+  const [badges, setBadges] = useState({ meditation: 0, following: 0, gratitude: 0, goal: 0 });
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const previousBadges = useRef<{ meditation: number; gratitude: number; goal: number; message: number } | null>(null);
+  const previousBadges = useRef<{
+    meditation: number;
+    following: number;
+    gratitude: number;
+    goal: number;
+    message: number;
+  } | null>(null);
   const notify = settings.notify;
 
   useEffect(() => {
@@ -72,7 +79,7 @@ export function Layout() {
 
   // 알림 배지 — 켜 둔 카테고리만 센다.
   const loadBadges = useCallback(async () => {
-    const next = { meditation: 0, gratitude: 0, goal: 0, message: 0 };
+    const next = { meditation: 0, following: 0, gratitude: 0, goal: 0, message: 0 };
     const jobs: Promise<void>[] = [];
     if (notify.meditation) {
       jobs.push(
@@ -80,6 +87,16 @@ export function Layout() {
           .countMeditationSince(seenAt(SEEN_KEYS.meditation))
           .then((count) => {
             next.meditation = count;
+          })
+          .catch(() => {}),
+      );
+    }
+    if (notify.following) {
+      jobs.push(
+        api
+          .countFollowingMeditationSince(seenAt(SEEN_KEYS.following))
+          .then((count) => {
+            next.following = count;
           })
           .catch(() => {}),
       );
@@ -116,7 +133,13 @@ export function Layout() {
     }
     await Promise.all(jobs);
 
-    setBadges({ meditation: next.meditation, gratitude: next.gratitude, goal: next.goal });
+    setBadges({
+      // 같은 글을 두 카테고리에서 겹쳐 세지 않도록 큰 쪽을 쓴다.
+      meditation: Math.max(next.meditation, next.following),
+      following: next.following,
+      gratitude: next.gratitude,
+      goal: next.goal,
+    });
     setUnread(next.message);
 
     // 새 소식이 늘었고 브라우저 알림이 허용돼 있으면 한 번 알린다.
@@ -126,6 +149,9 @@ export function Layout() {
       return;
     }
     const fresh: string[] = [];
+    if (next.following > previous.following && notify.following) {
+      fresh.push(`팔로잉 새 묵상 ${next.following}건`);
+    }
     if (next.meditation > previous.meditation) fresh.push(`묵상 나눔 새 소식 ${next.meditation}건`);
     if (next.gratitude > previous.gratitude) fresh.push(`오늘의 한줄감사 새 글 ${next.gratitude}건`);
     if (next.goal > previous.goal) fresh.push(`함께 읽기 초대 ${next.goal}건`);
@@ -137,12 +163,13 @@ export function Layout() {
         /* 알림을 못 띄워도 화면은 그대로 쓴다 */
       }
     }
-  }, [notify.meditation, notify.gratitude, notify.goal, notify.message]);
+  }, [notify.meditation, notify.following, notify.gratitude, notify.goal, notify.message]);
 
   // 화면을 옮기면 그 화면의 새 소식은 확인한 것으로 친다.
   useEffect(() => {
     if (location.pathname.startsWith(ROUTES.meditation)) {
       local.set(SEEN_KEYS.meditation, new Date().toISOString());
+      local.set(SEEN_KEYS.following, new Date().toISOString());
     }
     if (location.pathname.startsWith(ROUTES.gratitude)) {
       local.set(SEEN_KEYS.gratitude, new Date().toISOString());

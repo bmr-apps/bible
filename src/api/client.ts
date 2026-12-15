@@ -41,6 +41,10 @@ import type {
   MessageList,
   Passage,
   PassageVerse,
+  CheerItem,
+  GratitudeFeed,
+  GratitudeFeedItem,
+  TodayCheers,
   Progress,
   ProgressBucket,
   PublicChecklist,
@@ -1076,9 +1080,15 @@ export const api = {
     const rounds = await profilesByIds(inviteeIds);
     for (const inviteeId of [...new Set(inviteeIds)]) {
       if (inviteeId === user.id) throw new ApiError(400, 'cannot_invite_self', '자기 자신은 초대할 수 없습니다.');
-      if (!follows.some((f) => f.follower_id === inviteeId && f.followed_id === user.id)) {
+      // 내가 팔로우한 사람과 나를 팔로우한 사람 모두 초대할 수 있다.
+      const connected = follows.some(
+        (f) =>
+          (f.follower_id === inviteeId && f.followed_id === user.id) ||
+          (f.follower_id === user.id && f.followed_id === inviteeId),
+      );
+      if (!connected) {
         const name = rounds.get(inviteeId)?.display_name ?? '이 사람';
-        throw new ApiError(400, 'invitee_not_follower', `${name}님은 나를 팔로우하지 않아 초대할 수 없습니다.`);
+        throw new ApiError(400, 'invitee_not_follower', `${name}님과는 아직 팔로우로 이어져 있지 않아 초대할 수 없습니다.`);
       }
     }
     const { error } = await db.from('goal_invitations').upsert(
@@ -1473,6 +1483,102 @@ export const api = {
   // ── 알림 배지 ────────────────────────────────────────────────────────
 
   /** 이 시각 뒤에 올라온 묵상 글·댓글 수 */
+  /** 내가 팔로우한 사람이 올린 새 묵상 글 수 — '팔로잉 새 묵상' 알림용. */
+  async countFollowingMeditationSince(since: string): Promise<number> {
+    const user = await authUser();
+    const follows = await allFollows();
+    const followingIds = follows.filter((f) => f.follower_id === user.id).map((f) => f.followed_id);
+    if (followingIds.length === 0) return 0;
+    const { count, error } = await db
+      .from('meditation_posts')
+      .select('id', { count: 'exact', head: true })
+      .in('user_id', followingIds)
+      .gt('created_at', since);
+    if (error) fail(error, '팔로잉 새 묵상을 확인하지 못했어요.');
+    return count ?? 0;
+  },
+
+  // ── 친구 응원(👏) ───────────────────────────────────────────
+
+  /** 오늘 보낸·받은 응원. 같은 사람에게는 하루 한 번만 보낼 수 있다. */
+  async getTodayCheers(): Promise<TodayCheers> {
+    const user = await authUser();
+    const { start, day } = dayBounds();
+    const { data, error } = await db
+      .from('cheers')
+      .select('*')
+      .eq('cheer_date', day)
+      .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`)
+      .gte('created_at', start);
+    if (error) fail(error, '응원을 불러오지 못했어요.');
+    const rows = (data ?? []) as {
+      id: string;
+      sender_id: string;
+      recipient_id: string;
+      created_at: string;
+    }[];
+    const receivedRows = rows.filter((row) => row.recipient_id === user.id);
+    const map = await profilesByIds(receivedRows.map((row) => row.sender_id));
+    const received: CheerItem[] = receivedRows
+      .map((row) => {
+        const sender = map.get(row.sender_id);
+        return {
+          id: row.id,
+          sender: sender ? publicUser(sender) : fallbackUser(row.sender_id),
+          created_at: row.created_at,
+        };
+      })
+      .sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
+    return {
+      date: day,
+      received,
+      sent_to: rows.filter((row) => row.sender_id === user.id).map((row) => row.recipient_id),
+    };
+  },
+
+  /** 친구에게 응원 한 번 보내기(오늘 이미 보냈으면 그대로 둔다). */
+  async sendCheer(recipientId: string): Promise<TodayCheers> {
+    const user = await authUser();
+    if (recipientId === user.id) {
+      throw new ApiError(400, 'cannot_cheer_self', '자기 자신은 응원할 수 없어요.');
+    }
+    const { day } = dayBounds();
+    const { error } = await db
+      .from('cheers')
+      .insert({ sender_id: user.id, recipient_id: recipientId, cheer_date: day });
+    // unique 제약(같은 사람·같은 날)에 걸리면 이미 보낸 것 — 실패로 보지 않는다.
+    if (error && error.code !== '23505') fail(error, '응원을 보내지 못했어요.');
+    return api.getTodayCheers();
+  },
+
+  // ── 오늘 함께 나눈 한줄감사 ─────────────────────────────────
+
+  /** 오늘 학교 식구들이 남긴 한줄감사(내 것은 빼고). 화면에서 전체/팔로잉으로 거른다. */
+  async getGratitudeFeed(date?: string): Promise<GratitudeFeed> {
+    const user = await authUser();
+    const { start, end, day } = dayBounds(date);
+    const { data, error } = await db
+      .from('gratitude_entries')
+      .select('*')
+      .gte('created_at', start)
+      .lt('created_at', end)
+      .order('created_at', { ascending: false })
+      .limit(300);
+    if (error) fail(error, '오늘의 감사를 불러오지 못했어요.');
+    const rows = ((data ?? []) as GratitudeRow[]).filter((row) => row.user_id !== user.id);
+    const map = await profilesByIds(rows.map((row) => row.user_id));
+    const items: GratitudeFeedItem[] = rows.map((row) => {
+      const owner = map.get(row.user_id);
+      return {
+        id: row.id,
+        user: owner ? publicUser(owner) : fallbackUser(row.user_id),
+        body: row.body,
+        created_at: row.created_at,
+      };
+    });
+    return { date: day, items };
+  },
+
   async countMeditationSince(since: string): Promise<number> {
     const user = await authUser();
     const [posts, comments] = await Promise.all([

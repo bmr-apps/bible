@@ -179,6 +179,7 @@ export function GoalPage() {
 
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [followers, setFollowers] = useState<UserCard[]>([]);
+  const [following, setFollowing] = useState<UserCard[]>([]);
   const [joinedGoals, setJoinedGoals] = useState<JoinedGoal[]>([]);
   const [selectedInvitees, setSelectedInvitees] = useState<Set<string>>(new Set());
   const [inviteMessage, setInviteMessage] = useState("");
@@ -204,6 +205,7 @@ export function GoalPage() {
       setGoals(own.items.filter((goal) => !isLegacyDefaultGoal(goal)));
       setInvitations(received.items);
       setFollowers(follows.followers);
+      setFollowing(follows.following);
       setJoinedGoals(joined.items.filter((item) => !isLegacyDefaultGoal(item.goal)));
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "목표를 불러오지 못했어요.");
@@ -300,6 +302,23 @@ export function GoalPage() {
 
   const selectedCard = cards.find((card) => card.id === selectedId) ?? null;
   const inviteGoal = goals.find((goal) => goal.id === inviteGoalId) ?? goals[0] ?? null;
+
+  // 초대할 수 있는 사람 — 내가 팔로우한 사람 + 나를 팔로우한 사람(겹치면 한 번만).
+  const inviteCandidates = (() => {
+    const seen = new Set<string>();
+    const rows: { user: UserCard; relation: string }[] = [];
+    for (const user of following) {
+      if (seen.has(user.id) || user.id === me?.user.id) continue;
+      seen.add(user.id);
+      rows.push({ user, relation: "내가 팔로우" });
+    }
+    for (const user of followers) {
+      if (seen.has(user.id) || user.id === me?.user.id) continue;
+      seen.add(user.id);
+      rows.push({ user, relation: "나를 팔로우" });
+    }
+    return rows;
+  })();
 
   // 고른 목표의 참여자 진행 현황 + 목표 대화를 7초마다 새로 읽는다.
   useEffect(() => {
@@ -981,13 +1000,13 @@ export function GoalPage() {
         </div>
 
         {goals.length === 0 && joinedGoals.length === 0 ? (
-          <p className="muted">목표를 먼저 만들면 나를 팔로우하는 친구를 초대할 수 있어요.</p>
+          <p className="muted">목표를 먼저 만들면 팔로우로 이어진 친구를 초대할 수 있어요.</p>
         ) : (
           <div className="together-layout">
             <div className="invite-send">
-              <h3>팔로워 초대</h3>
+              <h3>친구 초대</h3>
               {!inviteGoal ? (
-                <p className="muted small">내 목표를 만들면 팔로워를 초대할 수 있어요.</p>
+                <p className="muted small">내 목표를 만들면 함께 읽을 친구를 초대할 수 있어요.</p>
               ) : (
                 <>
                   {goals.length > 1 && (
@@ -1006,24 +1025,26 @@ export function GoalPage() {
                       </select>
                     </label>
                   )}
-                  {followers.length === 0 ? (
+                  {inviteCandidates.length === 0 ? (
                     <p className="muted small">
-                      아직 나를 팔로우하는 친구가 없어요. 친구들 화면에서 서로 팔로우하면 초대할 수
-                      있어요.
+                      아직 함께 읽을 친구가 없어요. 친구들 화면에서 서로 팔로우하면(내가 팔로우한
+                      사람도, 나를 팔로우한 사람도) 초대할 수 있어요.
                     </p>
                   ) : (
                     <>
                       <ul className="invitee-list">
-                        {followers.map((follower) => (
-                          <li key={follower.id}>
+                        {inviteCandidates.map(({ user: candidate, relation }) => (
+                          <li key={candidate.id}>
                             <label className="checkline">
                               <input
                                 type="checkbox"
-                                checked={selectedInvitees.has(follower.id)}
-                                onChange={() => toggleInvitee(follower.id)}
+                                checked={selectedInvitees.has(candidate.id)}
+                                onChange={() => toggleInvitee(candidate.id)}
                               />
-                              <span>{follower.display_name}</span>
-                              <span className="muted small">{roleLabel(follower.role)}</span>
+                              <span>{candidate.display_name}</span>
+                              <span className="muted small">
+                                {relation} · {roleLabel(candidate.role)}
+                              </span>
                             </label>
                           </li>
                         ))}

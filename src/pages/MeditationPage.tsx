@@ -160,6 +160,8 @@ export function MeditationPage() {
   const [loading, setLoading] = useState(true);
   const [composerOpen, setComposerOpen] = useState(false);
   const [busyLike, setBusyLike] = useState<string | null>(null);
+  const [scope, setScope] = useState<"all" | "following">("all");
+  const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -178,6 +180,20 @@ export function MeditationPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // 팔로잉 필터용 — 내가 팔로우한 사람 목록.
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getFollows()
+      .then((data) => {
+        if (!cancelled) setFollowingIds(new Set(data.following.map((row) => row.id)));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const toggleLike = async (post: MeditationPost) => {
     if (busyLike) return;
@@ -217,6 +233,11 @@ export function MeditationPage() {
     }
   };
 
+  const visiblePosts =
+    scope === "following"
+      ? posts.filter((post) => post.mine || followingIds.has(post.author.id))
+      : posts;
+
   return (
     <div className="page">
       <div className="page-head compact">
@@ -252,7 +273,29 @@ export function MeditationPage() {
             <h2>나눔 목록</h2>
             <p className="muted small">새 글부터 보여요. 이름을 누르면 그 사람의 읽기표로 가요.</p>
           </div>
-          <span className="chip">{posts.length}편</span>
+          <div className="panel-head-actions">
+            <div className="seg" role="tablist" aria-label="묵상 나눔 보기 범위">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scope === "all"}
+                className={`seg-btn${scope === "all" ? " active" : ""}`}
+                onClick={() => setScope("all")}
+              >
+                전체
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scope === "following"}
+                className={`seg-btn${scope === "following" ? " active" : ""}`}
+                onClick={() => setScope("following")}
+              >
+                팔로잉
+              </button>
+            </div>
+            <span className="chip">{visiblePosts.length}편</span>
+          </div>
         </div>
 
         {loading && <p className="muted">불러오는 중…</p>}
@@ -267,8 +310,18 @@ export function MeditationPage() {
           </div>
         )}
 
+        {!loading && posts.length > 0 && scope === "following" && visiblePosts.length === 0 && (
+          <div className="empty">
+            <div className="coming-mark" aria-hidden="true">
+              ♧
+            </div>
+            <h3>팔로우한 친구의 묵상이 아직 없어요</h3>
+            <p className="muted">친구들 화면에서 친구를 팔로우하면 그 사람의 묵상을 여기 모아 볼 수 있어요.</p>
+          </div>
+        )}
+
         <ul className="meditation-list">
-          {posts.map((post) => (
+          {visiblePosts.map((post) => (
             <li key={post.id}>
               <article className="meditation-card">
                 <header className="meditation-head">

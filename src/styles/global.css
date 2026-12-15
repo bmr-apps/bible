@@ -3861,3 +3861,130 @@ button.nav-btn {
     font-size: 14px;
   }
 }
+
+/* ── 목록 머리의 필터 탭 + 개수 칩 ───────────────────── */
+.panel-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.panel-head-actions .seg-btn {
+  padding: 5px 11px;
+}
+
+/* ── 홈 친구 소식 · 응원 ─────────────────────────────── */
+.cheer-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--gold);
+  color: var(--gold-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.cheer-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.cheer-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 2px;
+}
+
+.cheer-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.cheer-row-main strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.cheer-row-main small {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.cheer-btn {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cheer-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.cheer-btn.done {
+  border-color: var(--green);
+  background: var(--green-tint);
+  color: var(--green-deep);
+  cursor: default;
+}
+
+/* ── 오늘 함께 나눈 한줄감사 ─────────────────────────── */
+.gratitude-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gratitude-feed-item {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+  border: 1px solid var(--line-soft);
+}
+
+.gratitude-feed-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 4px;
+}
+
+.gratitude-feed-head strong {
+  font-size: 12.5px;
+}
+
+.gratitude-feed-head time {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.gratitude-feed-body {
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.gratitude-scope {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}

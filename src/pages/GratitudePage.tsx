@@ -12,6 +12,7 @@ import type {
   GratitudeChallenge,
   GratitudeDay,
   GratitudeEntry,
+  GratitudeFeed,
   GratitudeHistoryDay,
   GratitudeRankItem,
 } from "../api/types";
@@ -56,6 +57,10 @@ export function GratitudePage() {
 
   const [day, setDay] = useState<GratitudeDay | null>(null);
   const [loadingDay, setLoadingDay] = useState(true);
+  const [scope, setScope] = useState<"all" | "following">("all");
+  const [feed, setFeed] = useState<GratitudeFeed | null>(null);
+  const [loadingFeed, setLoadingFeed] = useState(true);
+  const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
   const [draft, setDraft] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -130,6 +135,40 @@ export function GratitudePage() {
   useEffect(() => {
     if (!challengeView) void loadHistory();
   }, [challengeView, loadHistory]);
+
+  // 오늘 함께 나눈 감사 + 팔로잉 목록(전체/팔로잉 필터용).
+  const loadFeed = useCallback(async () => {
+    setLoadingFeed(true);
+    try {
+      setFeed(await api.getGratitudeFeed());
+    } catch {
+      setFeed(null);
+    } finally {
+      setLoadingFeed(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (challengeView) return;
+    void loadFeed();
+    let cancelled = false;
+    api
+      .getFollows()
+      .then((data) => {
+        if (!cancelled) setFollowingIds(new Set(data.following.map((row) => row.id)));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [challengeView, loadFeed]);
+
+  const feedItems = (feed?.items ?? []).filter(
+    (item) => scope === "all" || followingIds.has(item.user.id),
+  );
+  const rankItems = (challenge?.items ?? []).filter(
+    (row) => scope === "all" || followingIds.has(row.user.id) || row.user.id === me?.user.id,
+  );
 
   // 메뉴는 한 번에 하나만 열고, 바깥을 누르면 닫는다.
   useEffect(() => {
@@ -338,9 +377,36 @@ export function GratitudePage() {
             </div>
           )}
 
+          <div className="gratitude-scope" role="tablist" aria-label="감사왕 보기 범위">
+            <div className="seg">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scope === "all"}
+                className={`seg-btn${scope === "all" ? " active" : ""}`}
+                onClick={() => setScope("all")}
+              >
+                전체
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={scope === "following"}
+                className={`seg-btn${scope === "following" ? " active" : ""}`}
+                onClick={() => setScope("following")}
+              >
+                팔로잉
+              </button>
+            </div>
+          </div>
+
+          {challenge && challenge.items.length > 0 && rankItems.length === 0 && (
+            <p className="muted small">팔로우한 친구가 오늘 남긴 감사가 아직 없어요.</p>
+          )}
+
           {challenge && challenge.items.length > 0 && (
             <ol className="gratitude-rank">
-              {challenge.items.map((row) => (
+              {rankItems.map((row) => (
                 <li
                   key={row.user.id}
                   className={`gratitude-rank-row${row.rank <= 3 ? " top" : ""}${
@@ -541,6 +607,65 @@ export function GratitudePage() {
               </div>
             </div>
           </form>
+
+          <section className="card panel" aria-label="오늘 함께 나눈 한줄감사">
+            <div className="panel-head">
+              <div>
+                <h2>오늘 함께 나눈 감사</h2>
+                <p className="muted small">
+                  학교 식구들이 오늘 남긴 한줄감사예요. 팔로잉을 고르면 내가 팔로우한 사람만 모여요.
+                </p>
+              </div>
+              <div className="panel-head-actions">
+                <div className="seg" role="tablist" aria-label="한줄감사 보기 범위">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={scope === "all"}
+                    className={`seg-btn${scope === "all" ? " active" : ""}`}
+                    onClick={() => setScope("all")}
+                  >
+                    전체
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={scope === "following"}
+                    className={`seg-btn${scope === "following" ? " active" : ""}`}
+                    onClick={() => setScope("following")}
+                  >
+                    팔로잉
+                  </button>
+                </div>
+                <span className="chip subtle">{feedItems.length}개</span>
+              </div>
+            </div>
+
+            {loadingFeed && <p className="muted">불러오는 중…</p>}
+
+            {!loadingFeed && feedItems.length === 0 && (
+              <p className="muted small">
+                {scope === "following"
+                  ? "팔로우한 친구가 오늘 남긴 감사가 아직 없어요. 친구들 화면에서 팔로우를 늘려 보세요."
+                  : "오늘 다른 사람이 남긴 감사가 아직 없어요."}
+              </p>
+            )}
+
+            <div className="gratitude-feed">
+              {feedItems.slice(0, 30).map((item) => (
+                <article key={item.id} className="gratitude-feed-item">
+                  <div className="gratitude-feed-head">
+                    <span className="avatar small" aria-hidden="true">
+                      {item.user.display_name.slice(0, 1) || "별"}
+                    </span>
+                    <strong>{item.user.display_name}</strong>
+                    <time dateTime={item.created_at}>{clockText(item.created_at)}</time>
+                  </div>
+                  <p className="gratitude-feed-body">{item.body}</p>
+                </article>
+              ))}
+            </div>
+          </section>
 
           <section className="card panel gratitude-history" aria-label="내 감사 기록">
             <div className="panel-head">

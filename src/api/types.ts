@@ -465,3 +465,33 @@ export interface Passage {
   /** 저작권 표기 (재)대한성서공회 */
   copyright: string | null;
 }
+
+// ── 친구 응원(👏) ───────────────────────────────────────────────────────
+
+export interface CheerItem {
+  id: string;
+  sender: PublicUser;
+  created_at: string;
+}
+
+export interface TodayCheers {
+  date: string;
+  /** 오늘 나에게 응원을 보낸 사람들 */
+  received: CheerItem[];
+  /** 오늘 내가 응원을 보낸 사람 id */
+  sent_to: string[];
+}
+
+// ── 오늘 함께 나눈 한줄감사(전체/팔로잉 필터) ──────────────────────────────
+
+export interface GratitudeFeedItem {
+  id: string;
+  user: PublicUser;
+  body: string;
+  created_at: string;
+}
+
+export interface GratitudeFeed {
+  date: string;
+  items: GratitudeFeedItem[];
+}

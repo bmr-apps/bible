@@ -66,7 +66,11 @@ export class ApiError extends Error {
 function fail(error: { message?: string; code?: string; details?: string } | null, fallback: string): never {
   const message = error?.message || fallback;
   if (error?.code === '42501' || /permission denied|row-level security/i.test(message)) {
-    throw new ApiError(403, 'not_allowed', '이 작업을 할 수 없어요. @bmrschool.org 계정으로 로그인했는지 확인해 주세요.');
+    throw new ApiError(
+      403,
+      'not_allowed',
+      `이 작업을 할 수 없어요. @bmrschool.org 계정으로 로그인했는지 확인해 주세요. [${error?.code ?? '-'}] ${message}`,
+    );
   }
   if (error?.code === '23505') {
     throw new ApiError(409, 'duplicate', '이미 있는 기록이에요.');

@@ -6,7 +6,7 @@ export const APP_VERSION = "2026.12.15";
 export const THEMES = [
   { id: "default", name: "기본", desc: "선명한 세이지그린 · 또렷한 대비" },
   { id: "pastel", name: "파스텔 옐로우", desc: "아기 양과 별, 포근한 노랑" },
-  { id: "sky", name: "파스텔 스카이", desc: "구름과 비둘기, 맑은 하늘색" },
+  { id: "sky", name: "파스텔 스카이", desc: "하얀 구름과 별, 맑은 하늘색" },
   { id: "classic", name: "정석", desc: "흰 배경 · 차분한 네이비" },
   { id: "dark", name: "다크", desc: "어두운 배경, 눈이 편하게" },
 ] as const;

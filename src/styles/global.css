@@ -3300,7 +3300,7 @@ html[data-theme="sky"] .content {
   background-image: url("../assets/sky/cloud-white.png"), url("../assets/sky/cloud-white.png"),
     url("../assets/sky/star.png");
   background-repeat: no-repeat;
-  background-position: right -34px top 6px, left 6px bottom 46px, right 44% bottom 26px;
+  background-position: right -34px top 6px, right 30% bottom 18px, left 28% bottom 34px;
   background-size: min(400px, 72vw) auto, min(148px, 26vw) auto, 14px auto;
 }
 
@@ -3317,7 +3317,7 @@ html[data-theme="sky"] .content {
 
 @media (max-width: 760px) {
   html[data-theme="sky"] .content {
-    background-position: right -24px top 2px, right 6px bottom 128px, left 32% bottom 58px;
+    background-position: right -24px top 2px, right 12% bottom 128px, left 32% bottom 58px;
     background-size: min(218px, 62vw) auto, min(104px, 28vw) auto, 11px auto;
     padding-bottom: 190px;
   }

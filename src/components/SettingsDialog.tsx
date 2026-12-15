@@ -12,6 +12,7 @@ import {
   THEMES,
   type NotifyId,
 } from "../lib/settings";
+import { useDialogDrag } from "../lib/useDialogDrag";
 import { useSettings } from "../settings/SettingsContext";
 
 type Permission = "granted" | "denied" | "default" | "unsupported";
@@ -66,6 +67,8 @@ export function SettingsDialog({
   const { me, refreshMe, logout } = useAuth();
   const { showToast } = useToast();
   const closeRef = useRef<HTMLButtonElement | null>(null);
+  // 제목 줄을 끌어 창을 옮긴다 — 뒤에 비치는 테마를 가리지 않고 옆으로 치워 볼 수 있게.
+  const drag = useDialogDrag(open);
   const [permission, setPermission] = useState<Permission>(currentPermission);
   const [exporting, setExporting] = useState(false);
   const [savingHide, setSavingHide] = useState(false);
@@ -184,17 +187,23 @@ export function SettingsDialog({
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop settings-backdrop" onClick={onClose}>
       <div
-        className="card modal settings-modal"
+        ref={drag.dialogRef}
+        className={`card modal settings-modal draggable${drag.dragging ? " is-dragging" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-label="앱 설정"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="modal-head">
+        <div className="modal-head modal-drag-handle" ref={drag.handleRef} {...drag.handleProps}>
           <div>
-            <p className="eyebrow">앱 설정</p>
+            <p className="eyebrow">
+              앱 설정
+              <span className="modal-drag-hint" aria-hidden="true">
+                ⠿ 끌어서 옮기기
+              </span>
+            </p>
             <h2>설정</h2>
           </div>
           <button ref={closeRef} type="button" className="icon-btn" onClick={onClose} aria-label="닫기">

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { api, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { READER_FONTS, READER_SIZES, THEMES, readerPx } from "../lib/settings";
+import { useDialogDrag } from "../lib/useDialogDrag";
 import { useSettings } from "../settings/SettingsContext";
 
 /** 미리보기에 보여 줄 짧은 구절 — 개역개정 시편 23:1 */
@@ -20,6 +21,8 @@ export function WelcomeDialog({ open, onDone }: { open: boolean; onDone: () => v
   const { settings, setTheme, setReader, resetSettings } = useSettings();
   const { me, refreshMe } = useAuth();
   const primaryRef = useRef<HTMLButtonElement | null>(null);
+  // 위쪽 인사말(제목 줄)을 끌어 창을 옮긴다 — 테마를 고르며 배경까지 함께 보려고.
+  const drag = useDialogDrag(open);
   // 닉네임은 선택 — 적고 시작하면 그 이름으로, 비워 두면 성명 그대로 시작한다.
   const [nickname, setNickname] = useState("");
   const [saving, setSaving] = useState(false);
@@ -75,13 +78,14 @@ export function WelcomeDialog({ open, onDone }: { open: boolean; onDone: () => v
   return (
     <div className="modal-backdrop welcome-backdrop">
       <div
-        className="card modal welcome-modal"
+        ref={drag.dialogRef}
+        className={`card modal welcome-modal draggable${drag.dragging ? " is-dragging" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="welcome-title"
         aria-describedby="welcome-copy"
       >
-        <div className="welcome-hero">
+        <div className="welcome-hero modal-drag-handle" ref={drag.handleRef} {...drag.handleProps}>
           <div className="welcome-mark" aria-hidden="true">
             ✧
           </div>
@@ -89,6 +93,9 @@ export function WelcomeDialog({ open, onDone }: { open: boolean; onDone: () => v
           <h2 id="welcome-title">별무리 성경읽기에 오신 것을 환영해요 ✨</h2>
           <p className="welcome-copy" id="welcome-copy">
             나만의 스타일로 먼저 꾸며 볼까요? 고르는 대로 아래 미리보기가 바로 바뀌어요.
+          </p>
+          <p className="welcome-drag-hint">
+            <span aria-hidden="true">⠿</span> 이 창을 끌어 옮겨 볼 수 있어요
           </p>
         </div>
 

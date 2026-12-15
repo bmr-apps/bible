@@ -3060,6 +3060,49 @@ html[data-theme="dark"] .brand-mark {
   margin-top: 2px;
 }
 
+/* ── 창 끌어 옮기기 ─────────────────────────────────── */
+/* 제목 줄(.modal-drag-handle)을 잡고 끌면 JS 가 옮긴 거리를 transform 으로 넣는다.
+   닫았다 다시 열면 transform 이 빠져 가운데로 돌아간다. */
+.modal.draggable {
+  will-change: transform;
+  transition: transform 0.18s ease;
+}
+
+.modal.draggable.is-dragging {
+  transition: none;
+}
+
+.modal-drag-handle {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.modal.draggable.is-dragging .modal-drag-handle {
+  cursor: grabbing;
+}
+
+/* 머리 안의 버튼·입력칸은 끌지 않고 누르는 곳으로 보인다. */
+.modal-drag-handle :is(button, a, input, select, textarea) {
+  cursor: pointer;
+}
+
+.modal-drag-hint {
+  margin-left: 7px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .modal-drag-hint {
+    display: none;
+  }
+}
+
 @media (max-width: 760px) {
   .gratitude-verse {
     padding: 26px 18px 22px;
@@ -3657,6 +3700,12 @@ html[data-theme="pink"] :is(.settings-modal, .gratitude-modal, .profile-menu, .l
 /* 줄간격은 html 의 --reader-line 변수로 들어온다(설정 슬라이더 1.5~2.5). */
 
 /* ── 설정 창 ─────────────────────────────────────────── */
+/* 테마를 고르며 뒤 배경과의 대조를 보는 창이라, 배경을 어둡게 덮지 않고 가볍게만 깔다. */
+.modal-backdrop.settings-backdrop {
+  background: rgba(24, 32, 28, 0.12);
+  backdrop-filter: none;
+}
+
 .settings-modal {
   width: 100%;
   max-width: 580px;
@@ -3792,6 +3841,13 @@ html[data-theme="pink"] :is(.settings-modal, .gratitude-modal, .profile-menu, .l
   text-align: center;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--line-soft);
+}
+
+.welcome-drag-hint {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
 }
 
 .welcome-mark {

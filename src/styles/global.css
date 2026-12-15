@@ -3456,15 +3456,15 @@ html[data-theme="pink"] .content {
     url("../assets/pink/heart-crayon-tilt-r.png"), url("../assets/pink/heart-crayon-tilt.png"),
     url("../assets/pink/heart-crayon-tilt-r.png");
   background-repeat: no-repeat;
-  background-position: right -16px top 22px, right 118px top -2px, left -18px top 330px,
+  background-position: right -50px top 112px, right -96px top 96px, left -18px top 330px,
     right 86px bottom 62px, left 24% bottom 6px;
-  background-size: 168px auto, 60px auto, 52px auto, 70px auto, 40px auto;
+  background-size: 168px auto, 54px auto, 52px auto, 70px auto, 40px auto;
 }
 
 /* 중간 화면 — 하트를 조금 줄이고 카드 폭에 맞춰 안쪽으로 물린다. */
 @media (max-width: 1399px) {
   html[data-theme="pink"] .content {
-    background-position: right -12px top 18px, right 92px top -2px, left -14px top 280px,
+    background-position: right -34px top 96px, right -18px top 74px, left -14px top 280px,
       right 54px bottom 58px, left 22% bottom 6px;
     background-size: min(132px, 22vw) auto, min(50px, 12vw) auto, min(44px, 11vw) auto,
       min(58px, 14vw) auto, min(34px, 8vw) auto;
@@ -3474,7 +3474,7 @@ html[data-theme="pink"] .content {
 /* 휴대폰 — 화면 밖으로 나가지 않게 더 줄이고, 아래 고정 메뉴 위로 올린다. */
 @media (max-width: 760px) {
   html[data-theme="pink"] .content {
-    background-position: right -10px top 12px, right 62px top -4px, left -12px top 210px,
+    background-position: right -22px top 74px, right -6px top 54px, left -12px top 210px,
       right 34px bottom 104px, left 18% bottom 96px;
     background-size: min(104px, 27vw) auto, min(40px, 11vw) auto, min(34px, 9vw) auto,
       min(48px, 13vw) auto, min(28px, 8vw) auto;

@@ -3285,46 +3285,33 @@ html[data-theme="pastel"] .gratitude-verse {
   background: linear-gradient(180deg, var(--paper) 0%, rgba(253, 234, 169, 0.28) 100%);
 }
 
-/* ── 파스텔 스카이 테마 클립아트 — 하얀 구름·아기 양·책·비둘기·별 ────────── */
-/* 모두 반투명 워터마크 PNG 라 글자·버튼 위에 놓여도 읽기를 방해하지 않는다.
-   본문 카드가 닿지 않는 여백(위 오른쪽·아래쪽)에 여러 개를 흩어 놓아 풍성하게 꾸민다. */
+/* ── 파스텔 스카이 테마 클립아트 — 하얀 구름과 작은 별만 ────────────────── */
+/* 크고 은은한 하얀 구름 하나와 작은 구름·별 2~3개만 여백에 잔잔하게 둔다.
+   모두 반투명 PNG 라 글자·카드 위에 놓여도 읽기를 방해하지 않는다. */
 html[data-theme="sky"] .content {
-  background-image: url("../assets/sky/cloud-white.png"), url("../assets/sky/book-soft.png"),
-    url("../assets/sky/lamb-soft.png"), url("../assets/sky/dove-soft.png"),
-    url("../assets/sky/star.png"), url("../assets/sky/star.png");
+  background-image: url("../assets/sky/cloud-white.png"), url("../assets/sky/cloud-white.png"),
+    url("../assets/sky/star.png");
   background-repeat: no-repeat;
-  background-position: right 4px top 2px, right 176px top 46px, right 46px bottom 14px,
-    left 14px bottom 18px, left 46px bottom 40px, right 44% bottom 26px;
-  background-size: min(400px, 72vw) auto, min(96px, 20vw) auto, min(150px, 30vw) auto,
-    min(82px, 17vw) auto, 20px auto, 13px auto;
+  background-position: right -34px top 6px, left 6px bottom 46px, right 44% bottom 26px;
+  background-size: min(400px, 72vw) auto, min(148px, 26vw) auto, 14px auto;
 }
 
-/* 넓은 화면에서는 카드 바깥 좌우 여백에도 작은 그림을 흩어 놓는다(글자와 겹치지 않는 곳). */
+/* 넓은 화면에서는 카드 바깥 좌우 여백에 작은 구름과 별을 하나씩 더 둔다. */
 @media (min-width: 1400px) {
-  /* 큰 구름은 오른쪽 여백으로 내보내 카드에 가리지 않게 한다. */
-  html[data-theme="sky"] .content {
-    background-position: right -34px top 6px, right 196px top 60px, right 46px bottom 14px,
-      left 14px bottom 18px, left 46px bottom 40px, right 44% bottom 26px;
-  }
-
   html[data-theme="sky"] .main {
     background-image: url("../assets/sky/cloud-white.png"), url("../assets/sky/star.png"),
-      url("../assets/sky/cloud-white.png"), url("../assets/sky/star.png"),
       url("../assets/sky/cloud-white.png");
     background-repeat: no-repeat;
-    background-position: left 26px top 190px, left 96px top 300px, right 22px top 46%,
-      right 60px bottom 24%, right 40px bottom 8%;
-    background-size: 150px auto, 20px auto, 120px auto, 15px auto, 96px auto;
+    background-position: left 26px top 190px, left 96px top 300px, right 24px top 46%;
+    background-size: 150px auto, 20px auto, 118px auto;
   }
 }
 
 @media (max-width: 760px) {
   html[data-theme="sky"] .content {
-    background-position: right 2px top 2px, left 30% bottom 120px, right 8px bottom 96px,
-      left 10px bottom 210px, left 16px bottom 268px, right 30% bottom 40px;
-    background-size: min(198px, 58vw) auto, min(54px, 15vw) auto, min(92px, 24vw) auto,
-      min(48px, 13vw) auto, 13px auto, 10px auto;
-    padding-bottom: 300px;
+    background-position: right -24px top 2px, right 6px bottom 128px, left 32% bottom 58px;
+    background-size: min(218px, 62vw) auto, min(104px, 28vw) auto, 11px auto;
+    padding-bottom: 190px;
   }
 }
 

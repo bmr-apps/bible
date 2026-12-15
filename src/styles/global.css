@@ -3277,10 +3277,10 @@ html[data-theme="sky"] .content {
     url("../assets/sky/cloud-white.png"), url("../assets/sky/star.png"),
     url("../assets/sky/star.png");
   background-repeat: no-repeat;
-  background-position: right 4px top 2px, right 168px top 52px, right 14px top 18px,
-    left 16px bottom 16px, left 6px bottom 96px, left 40px bottom 40px, right 44% bottom 28px;
-  background-size: min(400px, 72vw) auto, min(92px, 20vw) auto, min(146px, 32vw) auto,
-    min(78px, 17vw) auto, min(170px, 26vw) auto, 20px auto, 13px auto;
+  background-position: right 4px top 2px, right 176px top 46px, right 46px bottom 14px,
+    left 14px bottom 18px, left 4px bottom 210px, left 46px bottom 40px, right 44% bottom 26px;
+  background-size: min(400px, 72vw) auto, min(96px, 20vw) auto, min(150px, 30vw) auto,
+    min(82px, 17vw) auto, min(150px, 26vw) auto, 20px auto, 13px auto;
 }
 
 /* 넓은 화면에서는 카드 바깥 좌우 여백에도 작은 그림을 흩어 놓는다(글자와 겹치지 않는 곳). */
@@ -3297,11 +3297,11 @@ html[data-theme="sky"] .content {
 
 @media (max-width: 760px) {
   html[data-theme="sky"] .content {
-    background-position: right 6px top 2px, left 32% bottom 118px, right 8px bottom 96px,
-      left 10px bottom 210px, right 4px bottom 300px, left 14px bottom 250px,
+    background-position: right 6px top 2px, left 30% bottom 110px, right 8px bottom 92px,
+      left 10px bottom 196px, right 2px bottom 300px, left 16px bottom 250px,
       right 30% bottom 40px;
-    background-size: min(230px, 64vw) auto, min(56px, 15vw) auto, min(96px, 25vw) auto,
-      min(52px, 13vw) auto, min(120px, 34vw) auto, 14px auto, 10px auto;
+    background-size: min(230px, 64vw) auto, min(56px, 15vw) auto, min(96px, 24vw) auto,
+      min(52px, 13vw) auto, min(118px, 32vw) auto, 14px auto, 10px auto;
   }
 }
 

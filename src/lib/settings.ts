@@ -55,7 +55,7 @@ export type ReaderFont = (typeof READER_FONTS)[number]["id"];
 export const NOTIFY_ITEMS = [
   { id: "meditation", name: "묵상 나눔", desc: "새 글·댓글·공감" },
   { id: "following", name: "팔로잉 새 묵상", desc: "내가 팔로우한 사람의 새 묵상" },
-  { id: "gratitude", name: "오늘의 한줄감사", desc: "오늘의 감사왕, 새 감사" },
+  { id: "gratitude", name: "오늘의 한줄감사", desc: "오늘의 감사 TOP, 새 감사" },
   { id: "goal", name: "함께 읽기·초대", desc: "목표 초대와 참여 소식" },
   { id: "message", name: "친구·메시지", desc: "받은 메시지와 친구 소식" },
   { id: "reminder", name: "매일 성경읽기 리마인더", desc: "하루 한 번 읽기 알림" },

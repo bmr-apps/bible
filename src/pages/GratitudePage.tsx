@@ -102,7 +102,7 @@ export function GratitudePage() {
       setChallenge(await api.getGratitudeChallenge());
     } catch (caught) {
       setChallengeError(
-        caught instanceof ApiError ? caught.message : "오늘의 감사왕 순위를 불러오지 못했어요.",
+        caught instanceof ApiError ? caught.message : "오늘의 감사 TOP 순위를 불러오지 못했어요.",
       );
     } finally {
       setLoadingChallenge(false);
@@ -328,17 +328,17 @@ export function GratitudePage() {
             className={`seg-btn${challengeView ? " active" : ""}`}
             onClick={() => navigate("/gratitude/challenge")}
           >
-            오늘의 감사왕
+            오늘의 감사 TOP
           </button>
         </div>
       </div>
 
       {challengeView ? (
-        <section className="card panel gratitude-challenge" aria-label="오늘의 감사왕">
+        <section className="card panel gratitude-challenge" aria-label="오늘의 감사 TOP">
           <div className="panel-head">
             <div>
               <h2>
-                {challenge ? `${formatKoDateWithDay(challenge.date)} 오늘의 감사왕` : "오늘의 감사왕"}
+                {challenge ? `${formatKoDateWithDay(challenge.date)} 오늘의 감사 TOP` : "오늘의 감사 TOP"}
               </h2>
               <p className="muted small">
                 오늘 감사를 많이 남긴 순서예요. 이름을 누르면 그 사람의 오늘 감사를 볼 수 있어요.
@@ -377,7 +377,7 @@ export function GratitudePage() {
             </div>
           )}
 
-          <div className="gratitude-scope" role="tablist" aria-label="감사왕 보기 범위">
+          <div className="gratitude-scope" role="tablist" aria-label="오늘의 감사 TOP 보기 범위">
             <div className="seg">
               <button
                 type="button"

@@ -381,7 +381,7 @@ export interface GratitudeRankItem {
   last_created_at: string;
 }
 
-/** 오늘(KST) 오늘의 감사왕 순위 — 1개 이상 남긴 사람만. */
+/** 오늘(KST) 한줄감사 순위(오늘의 감사 TOP) — 1개 이상 남긴 사람만. */
 export interface GratitudeChallenge {
   date: string;
   server_time: string;

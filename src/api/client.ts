@@ -1441,9 +1441,18 @@ export const api = {
 
   /** 이 시각 뒤에 올라온 묵상 글·댓글 수 */
   async countMeditationSince(since: string): Promise<number> {
+    const user = await authUser();
     const [posts, comments] = await Promise.all([
-      db.from('meditation_posts').select('id', { count: 'exact', head: true }).gt('created_at', since),
-      db.from('meditation_comments').select('id', { count: 'exact', head: true }).gt('created_at', since),
+      db
+        .from('meditation_posts')
+        .select('id', { count: 'exact', head: true })
+        .neq('user_id', user.id)
+        .gt('created_at', since),
+      db
+        .from('meditation_comments')
+        .select('id', { count: 'exact', head: true })
+        .neq('user_id', user.id)
+        .gt('created_at', since),
     ]);
     if (posts.error) fail(posts.error, '새 묵상 소식을 확인하지 못했어요.');
     if (comments.error) fail(comments.error, '새 묵상 소식을 확인하지 못했어요.');

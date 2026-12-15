@@ -2859,3 +2859,357 @@ button:disabled {
     padding: 16px;
   }
 }
+
+/* ── 묵상 나눔 ───────────────────────────────────────── */
+.meditation-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.meditation-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: var(--paper-2);
+}
+
+.meditation-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.meditation-author {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.meditation-author-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.meditation-author-text strong {
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.meditation-author-text small {
+  font-size: 11px;
+}
+
+.avatar.small {
+  width: 26px;
+  height: 26px;
+  font-size: 12px;
+}
+
+.chip.meditation-verse {
+  background: var(--gold);
+  color: var(--gold-ink);
+  text-decoration: none;
+}
+
+.meditation-title {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink);
+  text-decoration: none;
+  letter-spacing: -0.01em;
+}
+
+.meditation-title:hover {
+  color: var(--green-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.meditation-excerpt {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ink-2);
+  word-break: break-word;
+}
+
+.meditation-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12px;
+}
+
+.meditation-like {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.meditation-like span {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.meditation-like.on {
+  border-color: var(--pink);
+  background: var(--pink);
+  color: var(--pink-ink);
+}
+
+.meditation-comment-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.meditation-comment-link:hover {
+  color: var(--green-deep);
+}
+
+.meditation-mine {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--line-soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.meditation-composer {
+  padding: 16px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.meditation-composer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.meditation-verse-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.meditation-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1 1 200px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.meditation-field.chapter {
+  flex: 0 0 120px;
+}
+
+.meditation-field input,
+.meditation-field select {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--ch-bg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink);
+}
+
+.meditation-field input:focus,
+.meditation-field select:focus,
+.meditation-composer textarea:focus {
+  outline: none;
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px var(--green-tint);
+}
+
+.meditation-composer textarea,
+.meditation-comment-form textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--ch-bg);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink);
+  resize: vertical;
+}
+
+.meditation-compose-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.meditation-back {
+  align-self: flex-start;
+  padding-left: 0;
+}
+
+.meditation-post {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.meditation-detail-title {
+  font-size: 21px;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+  margin-top: 2px;
+}
+
+.meditation-detail-body {
+  font-size: 15px;
+  line-height: 1.8;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.meditation-detail-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.meditation-owner-actions {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 4px;
+}
+
+.text-btn.danger {
+  color: var(--danger);
+}
+
+.meditation-comment-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.meditation-comment {
+  padding: 12px 2px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.meditation-comment-list > .meditation-comment:first-child {
+  border-top: 0;
+}
+
+.meditation-comment-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.meditation-comment-head strong {
+  font-size: 13px;
+}
+
+.meditation-comment-head .text-btn {
+  margin-left: auto;
+  padding: 2px 6px;
+  font-size: 11px;
+}
+
+.meditation-comment-body {
+  margin-top: 5px;
+  padding-left: 34px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.meditation-comment-form {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .meditation-composer {
+    padding: 14px 14px 12px;
+  }
+
+  .meditation-card {
+    padding: 12px 13px 10px;
+  }
+
+  .meditation-detail-title {
+    font-size: 19px;
+  }
+
+  .meditation-comment-body {
+    padding-left: 0;
+  }
+}
+
+/* ── 내 감사 기록(지난 감사) ──────────────────────────── */
+.gratitude-history-day {
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.gratitude-history-day:first-of-type {
+  margin-top: 6px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.gratitude-history-day .panel-head.sub-head {
+  margin-bottom: 2px;
+}
+
+.gratitude-more {
+  margin-top: 14px;
+  align-self: flex-start;
+}

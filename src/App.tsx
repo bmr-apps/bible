@@ -8,6 +8,7 @@ import { HomePage } from './pages/HomePage';
 import { ImportPage } from './pages/ImportPage';
 import { LoginPage } from './pages/LoginPage';
 import { MessagesPage } from './pages/MessagesPage';
+import { MeditationDetailPage, MeditationPage } from './pages/MeditationPage';
 import { PeoplePage } from './pages/PeoplePage';
 import { PersonPage } from './pages/PersonPage';
 import { ReadPage } from './pages/ReadPage';
@@ -62,6 +63,8 @@ export default function App() {
           <Route path="goal" element={<GoalPage />} />
           <Route path="gratitude" element={<GratitudePage />} />
           <Route path="gratitude/challenge" element={<GratitudePage />} />
+          <Route path="meditation" element={<MeditationPage />} />
+          <Route path="meditation/:postId" element={<MeditationDetailPage />} />
           <Route path="people" element={<PeoplePage />} />
           <Route path="people/:userId" element={<PersonPage />} />
           <Route path="messages" element={<MessagesPage />} />

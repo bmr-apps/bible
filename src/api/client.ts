@@ -26,10 +26,16 @@ import type {
   GratitudeChallenge,
   GratitudeDay,
   GratitudeEntry,
+  GratitudeHistoryDay,
   Invitation,
   InvitationList,
   JoinedGoalList,
   Me,
+  MeditationComment,
+  MeditationInput,
+  MeditationList,
+  MeditationPost,
+  MeditationPostDetail,
   Message,
   MessageList,
   Progress,
@@ -48,6 +54,9 @@ const db = supabase;
 const SCHOOL_DOMAIN = '@bmrschool.org';
 const MAX_MESSAGE = 2000;
 const MAX_GRATITUDE = 50;
+const MAX_MEDITATION_TITLE = 80;
+const MAX_MEDITATION_BODY = 4000;
+const MAX_MEDITATION_COMMENT = 1000;
 const DEFAULT_GOAL_TITLE = '나의 읽기 목표';
 
 export class ApiError extends Error {
@@ -1285,6 +1294,144 @@ export const api = {
     return gratitudeDay(userId, date);
   },
 
+  /** 내가 지난 날 남긴 한줄감사 — 본인 기록만 나온다(RLS 보호). */
+  async getGratitudeHistory(): Promise<GratitudeHistoryDay[]> {
+    return gratitudeHistory();
+  },
+
+  // ── 묵상 나눔 ────────────────────────────────────────────────
+
+  async listMeditations(): Promise<MeditationList> {
+    const { data, error } = await db
+      .from('meditation_posts')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) fail(error, '묵상 나눔을 불러오지 못했어요.');
+    const items = await meditationOut((data ?? []) as MeditationRow[]);
+    return { total: items.length, items };
+  },
+
+  async getMeditation(postId: string): Promise<MeditationPostDetail> {
+    return meditationDetail(postId);
+  },
+
+  async writeMeditation(input: MeditationInput): Promise<MeditationPostDetail> {
+    const user = await authUser();
+    const clean = cleanMeditation(input);
+    const { data, error } = await db
+      .from('meditation_posts')
+      .insert({ user_id: user.id, ...clean })
+      .select('id')
+      .single();
+    if (error) fail(error, '묵상을 올리지 못했어요.');
+    return meditationDetail((data as { id: string }).id);
+  },
+
+  async updateMeditation(postId: string, input: MeditationInput): Promise<MeditationPostDetail> {
+    const user = await authUser();
+    const clean = cleanMeditation(input);
+    const { data: current, error: readError } = await db
+      .from('meditation_posts')
+      .select('edited_count')
+      .eq('id', postId)
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (readError) fail(readError, '묵상을 고치지 못했어요.');
+    if (!current) throw new ApiError(404, 'meditation_not_found', '묵상 글을 찾을 수 없습니다.');
+    const { error } = await db
+      .from('meditation_posts')
+      .update({
+        ...clean,
+        edited_count: Number((current as { edited_count: number }).edited_count ?? 0) + 1,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', postId)
+      .eq('user_id', user.id);
+    if (error) fail(error, '묵상을 고치지 못했어요.');
+    return meditationDetail(postId);
+  },
+
+  async deleteMeditation(postId: string): Promise<{ deleted: boolean; id: string }> {
+    const user = await authUser();
+    const { error } = await db
+      .from('meditation_posts')
+      .delete()
+      .eq('id', postId)
+      .eq('user_id', user.id);
+    if (error) fail(error, '묵상을 지우지 못했어요.');
+    return { deleted: true, id: postId };
+  },
+
+  /** 공감(하트) 누르기/취소. */
+  async toggleMeditationLike(postId: string): Promise<{ liked: boolean; like_count: number }> {
+    const user = await authUser();
+    const { data: existing, error: readError } = await db
+      .from('meditation_likes')
+      .select('post_id')
+      .eq('post_id', postId)
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (readError) fail(readError, '공감을 남기지 못했어요.');
+    if (existing) {
+      const { error } = await db
+        .from('meditation_likes')
+        .delete()
+        .eq('post_id', postId)
+        .eq('user_id', user.id);
+      if (error) fail(error, '공감을 남기지 못했어요.');
+    } else {
+      const { error } = await db
+        .from('meditation_likes')
+        .insert({ post_id: postId, user_id: user.id });
+      if (error) fail(error, '공감을 남기지 못했어요.');
+    }
+    const { count, error } = await db
+      .from('meditation_likes')
+      .select('post_id', { count: 'exact', head: true })
+      .eq('post_id', postId);
+    if (error) fail(error, '공감을 남기지 못했어요.');
+    return { liked: !existing, like_count: count ?? 0 };
+  },
+
+  async addMeditationComment(postId: string, body: string): Promise<MeditationComment> {
+    const user = await authUser();
+    const text = body.trim();
+    if (!text) throw new ApiError(400, 'empty_comment', '댓글 내용을 입력해 주세요.');
+    if (text.length > MAX_MEDITATION_COMMENT) {
+      throw new ApiError(400, 'comment_too_long', `댓글은 ${MAX_MEDITATION_COMMENT}자까지 쓸 수 있어요.`);
+    }
+    const { data, error } = await db
+      .from('meditation_comments')
+      .insert({ post_id: postId, user_id: user.id, body: text })
+      .select('*')
+      .single();
+    if (error) fail(error, '댓글을 남기지 못했어요.');
+    const row = data as MeditationCommentRow;
+    const map = await profilesByIds([row.user_id]);
+    const author = map.get(row.user_id);
+    return {
+      id: row.id,
+      author: author
+        ? publicUser(author)
+        : { id: row.user_id, display_name: '나', avatar_url: null, role: 'student' },
+      body: row.body,
+      mine: true,
+      created_at: row.created_at,
+    };
+  },
+
+  async deleteMeditationComment(commentId: string): Promise<{ deleted: boolean; id: string }> {
+    const user = await authUser();
+    const { error } = await db
+      .from('meditation_comments')
+      .delete()
+      .eq('id', commentId)
+      .eq('user_id', user.id);
+    if (error) fail(error, '댓글을 지우지 못했어요.');
+    return { deleted: true, id: commentId };
+  },
+
   async health(): Promise<{ status: string; bible: { books: number; chapters: number } | null }> {
     return { status: 'ok', bible: { books: BOOKS.length, chapters: TOTAL_CHAPTERS } };
   },
@@ -1431,6 +1578,184 @@ export function clearProfileCache() {
   profileCache = new Map();
 }
 
+// ── 내 지난 한줄감사(본인만) ───────────────────────────────────────────
+
+async function gratitudeHistory(): Promise<GratitudeHistoryDay[]> {
+  const user = await authUser();
+  // 오늘 이전에 쓴 것만 모은다(오늘 것은 위 화면에 있다).
+  const { start } = dayBounds();
+  const { data, error } = await db
+    .from('gratitude_entries')
+    .select('*')
+    .eq('user_id', user.id)
+    .lt('created_at', start)
+    .order('created_at', { ascending: false })
+    .limit(500);
+  if (error) fail(error, '지난 감사를 불러오지 못했어요.');
+  const rows = (data ?? []) as GratitudeRow[];
+  const map = await profilesByIds([user.id]);
+  const owner = map.get(user.id);
+  const me = user.id;
+
+  const groups = new Map<string, GratitudeRow[]>();
+  for (const row of rows) {
+    const day = kstDayOf(row.created_at);
+    if (!groups.has(day)) groups.set(day, []);
+    groups.get(day)!.push(row);
+  }
+
+  return [...groups.entries()].map(([day, dayRows]) => {
+    // 그날 안에서는 쓴 순서(1번째·2번째…)로 보여 준다.
+    const ordered = [...dayRows].sort((a, b) => (a.created_at < b.created_at ? -1 : 1));
+    return {
+      date: day,
+      total: ordered.length,
+      items: ordered.map((row, index) => ({
+        id: row.id,
+        user: owner
+          ? publicUser(owner)
+          : { id: me, display_name: '나', avatar_url: null, role: 'student' },
+        body: row.body,
+        index: index + 1,
+        mine: true,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+        edited: Number(row.edit_count ?? 0) > 0,
+      })),
+    };
+  });
+}
+
+/** ISO 시각을 한국 시간 날짜(YYYY-MM-DD)로 바꾼다. */
+function kstDayOf(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso.slice(0, 10);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(date);
+}
+
+// ── 묵상 나눔 ──────────────────────────────────────────────────────────
+
+type MeditationRow = {
+  id: string;
+  user_id: string;
+  book_id: string | null;
+  chapter_number: number | null;
+  title: string;
+  body: string;
+  created_at: string;
+  updated_at: string;
+  edited_count: number;
+};
+
+type MeditationCommentRow = {
+  id: string;
+  post_id: string;
+  user_id: string;
+  body: string;
+  created_at: string;
+};
+
+function fallbackUser(id: string): PublicUser {
+  return { id, display_name: '친구', avatar_url: null, role: 'student' };
+}
+
+/** 글 목록 → 화면용. 공감 수·내 공감 여부·댓글 수를 함께 붙인다. */
+async function meditationOut(rows: MeditationRow[]): Promise<MeditationPost[]> {
+  if (rows.length === 0) return [];
+  const ids = rows.map((row) => row.id);
+  const me = (await authUser()).id;
+  const [likes, comments, profiles] = await Promise.all([
+    db.from('meditation_likes').select('post_id, user_id').in('post_id', ids),
+    db.from('meditation_comments').select('post_id').in('post_id', ids),
+    profilesByIds(rows.map((row) => row.user_id)),
+  ]);
+  if (likes.error) fail(likes.error, '공감을 불러오지 못했어요.');
+  if (comments.error) fail(comments.error, '댓글을 불러오지 못했어요.');
+
+  const likeCount = new Map<string, number>();
+  const likedByMe = new Set<string>();
+  for (const row of (likes.data ?? []) as { post_id: string; user_id: string }[]) {
+    likeCount.set(row.post_id, (likeCount.get(row.post_id) ?? 0) + 1);
+    if (row.user_id === me) likedByMe.add(row.post_id);
+  }
+  const commentCount = new Map<string, number>();
+  for (const row of (comments.data ?? []) as { post_id: string }[]) {
+    commentCount.set(row.post_id, (commentCount.get(row.post_id) ?? 0) + 1);
+  }
+
+  return rows.map((row) => {
+    const author = profiles.get(row.user_id);
+    return {
+      id: row.id,
+      author: author ? publicUser(author) : fallbackUser(row.user_id),
+      book_id: row.book_id,
+      book_name: row.book_id ? bookName(row.book_id) : null,
+      chapter_number: row.chapter_number,
+      title: row.title,
+      body: row.body,
+      mine: row.user_id === me,
+      like_count: likeCount.get(row.id) ?? 0,
+      liked: likedByMe.has(row.id),
+      comment_count: commentCount.get(row.id) ?? 0,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+      edited: Number(row.edited_count ?? 0) > 0,
+    };
+  });
+}
+
+async function meditationDetail(postId: string): Promise<MeditationPostDetail> {
+  const { data, error } = await db
+    .from('meditation_posts')
+    .select('*')
+    .eq('id', postId)
+    .maybeSingle();
+  if (error) fail(error, '묵상 글을 불러오지 못했어요.');
+  if (!data) throw new ApiError(404, 'meditation_not_found', '묵상 글을 찾을 수 없습니다.');
+  const [post] = await meditationOut([data as MeditationRow]);
+
+  const { data: rows, error: commentError } = await db
+    .from('meditation_comments')
+    .select('*')
+    .eq('post_id', postId)
+    .order('created_at', { ascending: true });
+  if (commentError) fail(commentError, '댓글을 불러오지 못했어요.');
+  const commentRows = (rows ?? []) as MeditationCommentRow[];
+  const me = (await authUser()).id;
+  const map = await profilesByIds(commentRows.map((row) => row.user_id));
+  const comments: MeditationComment[] = commentRows.map((row) => {
+    const author = map.get(row.user_id);
+    return {
+      id: row.id,
+      author: author ? publicUser(author) : fallbackUser(row.user_id),
+      body: row.body,
+      mine: row.user_id === me,
+      created_at: row.created_at,
+    };
+  });
+  return { ...post, comments };
+}
+
+function cleanMeditation(input: MeditationInput) {
+  const title = (input.title ?? '').trim();
+  const body = (input.body ?? '').trim();
+  if (!title) throw new ApiError(400, 'empty_title', '묵상 제목을 입력해 주세요.');
+  if (title.length > MAX_MEDITATION_TITLE) {
+    throw new ApiError(400, 'title_too_long', `제목은 ${MAX_MEDITATION_TITLE}자까지 쓸 수 있어요.`);
+  }
+  if (!body) throw new ApiError(400, 'empty_body', '묵상 내용을 입력해 주세요.');
+  if (body.length > MAX_MEDITATION_BODY) {
+    throw new ApiError(400, 'body_too_long', `묵상은 ${MAX_MEDITATION_BODY}자까지 쓸 수 있어요.`);
+  }
+  const bookId = input.book_id ? String(input.book_id) : null;
+  const chapter = bookId ? Math.round(Number(input.chapter_number)) : NaN;
+  return {
+    title,
+    body,
+    book_id: bookId,
+    chapter_number: bookId && Number.isFinite(chapter) && chapter > 0 ? chapter : null,
+  };
+}
 // ── 예전 앱(Render·Supabase)에서 옮겨 온 기록 ─────────────────────────────
 //
 // 이전 환경(별도 Supabase 프로젝트)의 데이터는 로그인 아이디(user_id UUID)가 달라서

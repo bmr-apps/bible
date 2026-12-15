@@ -381,11 +381,63 @@ export interface GratitudeRankItem {
   last_created_at: string;
 }
 
-/** 오늘(KST) 감사챌린지 — 1개 이상 남긴 사람만. */
+/** 오늘(KST) 오늘의 감사왕 순위 — 1개 이상 남긴 사람만. */
 export interface GratitudeChallenge {
   date: string;
   server_time: string;
   participant_count: number;
   entry_count: number;
   items: GratitudeRankItem[];
+}
+
+/** 내가 지난 날 남긴 한줄감사 — 본인만 본다. */
+export interface GratitudeHistoryDay {
+  date: string;
+  items: GratitudeEntry[];
+  total: number;
+}
+
+// ── 묵상 나눔 ────────────────────────────────────────────────────────────
+
+export interface MeditationPost {
+  id: string;
+  author: PublicUser;
+  /** 읽은 말씀 — 고르지 않았으면 null */
+  book_id: string | null;
+  book_name: string | null;
+  chapter_number: number | null;
+  title: string;
+  body: string;
+  mine: boolean;
+  like_count: number;
+  /** 내가 공감(하트)을 눌렀는지 */
+  liked: boolean;
+  comment_count: number;
+  created_at: string;
+  updated_at: string;
+  edited: boolean;
+}
+
+export interface MeditationComment {
+  id: string;
+  author: PublicUser;
+  body: string;
+  mine: boolean;
+  created_at: string;
+}
+
+export interface MeditationList {
+  total: number;
+  items: MeditationPost[];
+}
+
+export interface MeditationPostDetail extends MeditationPost {
+  comments: MeditationComment[];
+}
+
+export interface MeditationInput {
+  title: string;
+  body: string;
+  book_id?: string | null;
+  chapter_number?: number | null;
 }

@@ -12,6 +12,7 @@ import type {
   GratitudeChallenge,
   GratitudeDay,
   GratitudeEntry,
+  GratitudeHistoryDay,
   GratitudeRankItem,
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
@@ -71,6 +72,10 @@ export function GratitudePage() {
   const [dialog, setDialog] = useState<RankDialog | null>(null);
   const dialogCloseRef = useRef<HTMLButtonElement | null>(null);
 
+  const [history, setHistory] = useState<GratitudeHistoryDay[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(true);
+  const [historyLimit, setHistoryLimit] = useState(14);
+
   const loadDay = useCallback(async () => {
     setLoadingDay(true);
     try {
@@ -92,7 +97,7 @@ export function GratitudePage() {
       setChallenge(await api.getGratitudeChallenge());
     } catch (caught) {
       setChallengeError(
-        caught instanceof ApiError ? caught.message : "감사챌린지 순위를 불러오지 못했어요.",
+        caught instanceof ApiError ? caught.message : "오늘의 감사왕 순위를 불러오지 못했어요.",
       );
     } finally {
       setLoadingChallenge(false);
@@ -106,6 +111,25 @@ export function GratitudePage() {
   useEffect(() => {
     if (challengeView) void loadChallenge();
   }, [challengeView, loadChallenge]);
+
+  // 내가 지난 날 남긴 감사 — 본인 기록만 불러온다.
+  const loadHistory = useCallback(async () => {
+    setLoadingHistory(true);
+    try {
+      setHistory(await api.getGratitudeHistory());
+    } catch (caught) {
+      showToast(
+        caught instanceof ApiError ? caught.message : "지난 감사를 불러오지 못했어요.",
+        { tone: "error" },
+      );
+    } finally {
+      setLoadingHistory(false);
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    if (!challengeView) void loadHistory();
+  }, [challengeView, loadHistory]);
 
   // 메뉴는 한 번에 하나만 열고, 바깥을 누르면 닫는다.
   useEffect(() => {
@@ -243,12 +267,12 @@ export function GratitudePage() {
       <div className="page-head compact">
         <div>
           <p className="eyebrow">하루 한 줄</p>
-          <h1>한줄감사</h1>
+          <h1>오늘의 한줄감사</h1>
           <p className="page-copy">
             오늘 주신 감사를 한 줄로 남겨 보세요. 쓴 감사는 모두에게 공개돼요.
           </p>
         </div>
-        <div className="seg" role="tablist" aria-label="한줄감사 보기">
+        <div className="seg" role="tablist" aria-label="오늘의 한줄감사 보기">
           <button
             type="button"
             role="tab"
@@ -265,17 +289,17 @@ export function GratitudePage() {
             className={`seg-btn${challengeView ? " active" : ""}`}
             onClick={() => navigate("/gratitude/challenge")}
           >
-            감사챌린지
+            오늘의 감사왕
           </button>
         </div>
       </div>
 
       {challengeView ? (
-        <section className="card panel gratitude-challenge" aria-label="감사챌린지">
+        <section className="card panel gratitude-challenge" aria-label="오늘의 감사왕">
           <div className="panel-head">
             <div>
               <h2>
-                {challenge ? `${formatKoDateWithDay(challenge.date)} 감사챌린지` : "감사챌린지"}
+                {challenge ? `${formatKoDateWithDay(challenge.date)} 오늘의 감사왕` : "오늘의 감사왕"}
               </h2>
               <p className="muted small">
                 오늘 감사를 많이 남긴 순서예요. 이름을 누르면 그 사람의 오늘 감사를 볼 수 있어요.
@@ -517,6 +541,59 @@ export function GratitudePage() {
               </div>
             </div>
           </form>
+
+          <section className="card panel gratitude-history" aria-label="내 감사 기록">
+            <div className="panel-head">
+              <div>
+                <h2>내 감사 기록</h2>
+                <p className="muted small">
+                  화면은 매일 오늘 것으로 새로 시작하고, 지난 날 남긴 감사는 여기에 모여 나만 볼 수 있어요.
+                </p>
+              </div>
+              <span className="chip subtle">{history.length}일</span>
+            </div>
+
+            {loadingHistory && <p className="muted">불러오는 중…</p>}
+
+            {!loadingHistory && history.length === 0 && (
+              <p className="muted small">아직 지난 감사 기록이 없어요. 오늘이 첫날이에요.</p>
+            )}
+
+            {history.slice(0, historyLimit).map((past) => (
+              <div key={past.date} className="gratitude-history-day">
+                <div className="panel-head sub-head">
+                  <h3>{formatKoDateWithDay(past.date)}</h3>
+                  <span className="muted small">{past.total}개</span>
+                </div>
+                <ul className="gratitude-list">
+                  {past.items.map((entry) => (
+                    <li key={entry.id} className="gratitude-item">
+                      <div className="gratitude-item-head">
+                        <span className="gratitude-index">
+                          <b>{entry.index}</b>번째 감사
+                        </span>
+                      </div>
+                      <p className="gratitude-body">{entry.body}</p>
+                      <div className="gratitude-meta">
+                        {entry.edited && <span className="gratitude-edited">수정함</span>}
+                        <time dateTime={entry.created_at}>{clockText(entry.created_at)}</time>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+
+            {history.length > historyLimit && (
+              <button
+                type="button"
+                className="secondary-btn gratitude-more"
+                onClick={() => setHistoryLimit((count) => count + 21)}
+              >
+                더 보기 ({history.length - historyLimit}일 남음)
+              </button>
+            )}
+          </section>
         </>
       )}
 

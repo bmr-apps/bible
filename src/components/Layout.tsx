@@ -12,6 +12,7 @@ const NAV = [
   { to: ROUTES.checklist, label: "읽기표", icon: "▦" },
   { to: ROUTES.goal, label: "나의 목표", icon: "◎" },
   { to: ROUTES.gratitude, label: "한줄감사", icon: "✎" },
+  { to: ROUTES.meditation, label: "묵상 나눔", icon: "❞" },
   { to: ROUTES.people, label: "친구들", icon: "♧" },
   { to: ROUTES.messages, label: "메시지", icon: "✉" },
 ];
@@ -23,14 +24,16 @@ const TITLES: Record<string, string> = {
   "/read": "성경 읽기",
   "/checklist": "읽기표",
   "/goal": "나의 목표",
-  "/gratitude": "한줄감사",
+  "/gratitude": "오늘의 한줄감사",
+  "/meditation": "묵상 나눔",
   "/people": "친구들",
   "/messages": "메시지",
 };
 
 function currentTitle(pathname: string): string {
   if (pathname.startsWith("/read")) return "성경 읽기";
-  if (pathname.startsWith("/gratitude")) return "한줄감사";
+  if (pathname.startsWith("/gratitude")) return "오늘의 한줄감사";
+  if (pathname.startsWith("/meditation")) return "묵상 나눔";
   if (pathname.startsWith("/people")) return "친구들";
   if (pathname.startsWith("/messages")) return "메시지";
   return TITLES[pathname] ?? "별무리 성경읽기";
@@ -233,7 +236,9 @@ export function Layout() {
             </i>
             {item.label === "성경 읽기"
               ? "성경읽기"
-              : item.label.replace("나의 ", "").replace("친구들", "친구")}
+              : item.label === "묵상 나눔"
+                ? "묵상"
+                : item.label.replace("나의 ", "").replace("친구들", "친구")}
           </NavLink>
         ))}
       </nav>

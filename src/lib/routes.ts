@@ -8,6 +8,7 @@ export const ROUTES = {
   goal: '/goal',
   gratitude: '/gratitude',
   gratitudeChallenge: '/gratitude/challenge',
+  meditation: '/meditation',
   people: '/people',
   messages: '/messages',
   import: '/admin/import',
@@ -20,6 +21,10 @@ export function personPath(userId: string): string {
 
 export function messagePath(conversationId: string): string {
   return `${ROUTES.messages}/${conversationId}`;
+}
+
+export function meditationPath(postId: string): string {
+  return `${ROUTES.meditation}/${postId}`;
 }
 
 export function readPath(bookId: string, chapter: number): string {

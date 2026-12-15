@@ -1764,18 +1764,17 @@ html[data-theme="dark"] .brand-mark {
   .stat-value {
     font-size: 19px;
   }
+
+  /* 카드가 좁으면 '312 / 1,189장' 이 '장'만 다음 줄로 떨어지지 않게 장 수를 한 덩어리로 묶는다. */
+  .stat-value span {
+    white-space: nowrap;
+  }
 }
 
 /* 아이패드 세로폭(721~899) — 상단 진행 칩까지 넣으면 윗줄이 비좁아 칩만 감춘다. */
 @media (min-width: 721px) and (max-width: 899px) {
   .progress-chip {
     display: none;
-  }
-
-  /* 카드가 좁아 '312 / 1,189장' 이 어중간하게 끊기지 않게 숫자와 장 수를 두 줄로 나눈다. */
-  .stat-value span {
-    display: block;
-    white-space: nowrap;
   }
 }
 

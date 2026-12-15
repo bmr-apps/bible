@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { Completion, TodayCheers, UserCard } from "../api/types";
 import { useToast } from "../components/Toast";
+import { Avatar } from "../components/Avatar";
 import { useAuth } from "../auth/AuthContext";
 import { ProgressRing } from "../components/ProgressRing";
 import { isLegacyDefaultGoal } from "../lib/goals";
@@ -261,9 +262,7 @@ export function HomePage() {
                   const done = cheers?.sent_to.includes(friend.id) ?? false;
                   return (
                     <li key={friend.id} className="cheer-row">
-                      <span className="avatar small" aria-hidden="true">
-                        {friend.display_name.slice(0, 1) || "별"}
-                      </span>
+                      <Avatar small name={friend.display_name} url={friend.avatar_url} />
                       <span className="cheer-row-main">
                         <strong>{friend.display_name}</strong>
                         <small>함께 읽는 친구</small>

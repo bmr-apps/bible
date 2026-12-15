@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { FollowList, UserCard, UserSearchItem } from "../api/types";
 import { useToast } from "../components/Toast";
+import { Avatar } from "../components/Avatar";
 import { useAuth } from "../auth/AuthContext";
 import { formatPercent, roleLabel } from "../lib/format";
 import { ROUTES, personPath } from "../lib/routes";
@@ -14,17 +15,6 @@ const TAB_LABEL: Record<Tab, string> = {
   following: "팔로잉",
   followers: "팔로워",
 };
-
-function Avatar({ name, url }: { name: string; url: string | null }) {
-  if (url) {
-    return <img className="avatar" src={url} alt="" referrerPolicy="no-referrer" />;
-  }
-  return (
-    <span className="avatar" aria-hidden="true">
-      {name.slice(0, 1) || "별"}
-    </span>
-  );
-}
 
 export function PeoplePage() {
   const navigate = useNavigate();

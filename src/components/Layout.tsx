@@ -4,6 +4,8 @@ import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { SettingsDialog } from "./SettingsDialog";
 import { WelcomeDialog } from "./WelcomeDialog";
+import { Avatar } from "./Avatar";
+import { AvatarDialog } from "./AvatarDialog";
 import {
   BookIcon,
   GearIcon,
@@ -78,6 +80,7 @@ export function Layout() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   // 처음 로그인한 브라우저에만 웰컴 설정 창을 띄운다(bible:onboarded 가 없을 때 한 번).
   const [welcomeOpen, setWelcomeOpen] = useState(() => local.get(ONBOARDED_KEY) !== "1");
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const finishWelcome = useCallback(() => {
     local.set(ONBOARDED_KEY, "1");
     setWelcomeOpen(false);
@@ -249,7 +252,6 @@ export function Layout() {
   }, [menuOpen]);
 
   if (!me) return null;
-  const initial = me.user.display_name.slice(0, 1) || "별";
   const progress = me.progress.total;
   // 사이드바 미니 카드 — 진행 중인 목표가 있으면 그 목표 이름과 진행률을 쓴다.
   const currentGoal =
@@ -331,9 +333,15 @@ export function Layout() {
         </button>
 
         <div className="side-user">
-          <div className="avatar" aria-hidden="true">
-            {initial}
-          </div>
+          <button
+            type="button"
+            className="side-avatar"
+            aria-label="프로필 사진 바꾸기"
+            title="프로필 사진 바꾸기"
+            onClick={() => setAvatarOpen(true)}
+          >
+            <Avatar name={me.user.display_name} url={me.user.avatar_url} />
+          </button>
           <div className="side-user-text">
             <strong>{me.user.display_name}</strong>
             <small>{me.user.email}</small>
@@ -382,9 +390,7 @@ export function Layout() {
                 aria-expanded={menuOpen}
                 onClick={() => setMenuOpen((open) => !open)}
               >
-                <span className="avatar" aria-hidden="true">
-                  {initial}
-                </span>
+                <Avatar name={me.user.display_name} url={me.user.avatar_url} />
                 <span className="top-name">{me.user.display_name}</span>
                 <span aria-hidden="true" className="caret">
                   ▾
@@ -397,6 +403,16 @@ export function Layout() {
                     <small>{me.user.email}</small>
                   </div>
                   <div className="sep" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      setAvatarOpen(true);
+                    }}
+                  >
+                    <PencilIcon size={15} /> 프로필 사진 바꾸기
+                  </button>
                   <button
                     type="button"
                     role="menuitem"
@@ -444,7 +460,15 @@ export function Layout() {
         ))}
       </nav>
 
-      <SettingsDialog open={settingsOpen && !welcomeOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsDialog
+        open={settingsOpen && !welcomeOpen}
+        onClose={() => setSettingsOpen(false)}
+        onEditAvatar={() => {
+          setSettingsOpen(false);
+          setAvatarOpen(true);
+        }}
+      />
+      <AvatarDialog open={avatarOpen && !welcomeOpen} onClose={() => setAvatarOpen(false)} />
       <WelcomeDialog open={welcomeOpen} onDone={finishWelcome} />
     </div>
   );

@@ -450,11 +450,23 @@ export const api = {
     };
   },
 
-  async patchMe(body: { display_name?: string; checklist_visibility?: 'school' | 'private' }): Promise<User> {
+  async patchMe(body: {
+    display_name?: string;
+    checklist_visibility?: 'school' | 'private';
+    /** 프로필 사진 — null 이면 이름 첫 글자(이니셜)로 되돌린다. */
+    avatar_url?: string | null;
+  }): Promise<User> {
     const user = await authUser();
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (body.display_name !== undefined) patch.display_name = body.display_name.trim().slice(0, 40);
     if (body.checklist_visibility !== undefined) patch.checklist_visibility = body.checklist_visibility;
+    if (body.avatar_url !== undefined) {
+      const avatar = body.avatar_url;
+      if (avatar !== null && (typeof avatar !== 'string' || avatar.length > 200_000)) {
+        throw new ApiError(400, 'avatar_too_large', '사진이 너무 커요. 다른 사진으로 시도해 주세요.');
+      }
+      patch.avatar_url = avatar;
+    }
     const { data, error } = await db.from('profiles').update(patch).eq('user_id', user.id).select('*').single();
     if (error) fail(error, '내 정보를 저장하지 못했습니다.');
     profileCache.set(user.id, data as ProfileRow);

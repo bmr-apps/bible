@@ -15,6 +15,7 @@ import type {
   Passage,
 } from "../api/types";
 import { useToast } from "../components/Toast";
+import { Avatar } from "../components/Avatar";
 import { chapterHref, formatKoDateWithDay, formatRelativeTime } from "../lib/format";
 import { ROUTES, meditationPath } from "../lib/routes";
 
@@ -146,10 +147,6 @@ function MeditationPassage({
       )}
     </section>
   );
-}
-
-function initial(name: string): string {
-  return name.slice(0, 1) || "별";
 }
 
 export function MeditationPage() {
@@ -326,9 +323,7 @@ export function MeditationPage() {
               <article className="meditation-card">
                 <header className="meditation-head">
                   <Link className="meditation-author" to={`${ROUTES.people}/${post.author.id}`}>
-                    <span className="avatar" aria-hidden="true">
-                      {initial(post.author.display_name)}
-                    </span>
+                    <Avatar name={post.author.display_name} url={post.author.avatar_url} />
                     <span className="meditation-author-text">
                       <strong>{post.author.display_name}</strong>
                       <small className="muted">{formatRelativeTime(post.created_at)}</small>
@@ -783,9 +778,7 @@ export function MeditationDetailPage() {
             <article className="card panel meditation-post">
               <header className="meditation-head">
                 <Link className="meditation-author" to={`${ROUTES.people}/${post.author.id}`}>
-                  <span className="avatar" aria-hidden="true">
-                    {initial(post.author.display_name)}
-                  </span>
+                  <Avatar name={post.author.display_name} url={post.author.avatar_url} />
                   <span className="meditation-author-text">
                     <strong>{post.author.display_name}</strong>
                     <small className="muted">
@@ -891,9 +884,7 @@ export function MeditationDetailPage() {
               {post.comments.map((comment) => (
                 <li key={comment.id} className="meditation-comment">
                   <div className="meditation-comment-head">
-                    <span className="avatar small" aria-hidden="true">
-                      {initial(comment.author.display_name)}
-                    </span>
+                    <Avatar small name={comment.author.display_name} url={comment.author.avatar_url} />
                     <strong>{comment.author.display_name}</strong>
                     <span className="muted small">{formatRelativeTime(comment.created_at)}</span>
                     {comment.mine && (

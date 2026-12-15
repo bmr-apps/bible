@@ -18,6 +18,7 @@ import type {
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
+import { Avatar } from "../components/Avatar";
 import { formatKoDateWithDay } from "../lib/format";
 
 // 오늘의 말씀 — 정확히 두 줄로 끊어 보여 준다.
@@ -424,9 +425,7 @@ export function GratitudePage() {
                     className="rank-person"
                     onClick={() => void openPerson(row)}
                   >
-                    <span className="avatar" aria-hidden="true">
-                      {row.user.display_name.slice(0, 1) || "별"}
-                    </span>
+                    <Avatar name={row.user.display_name} url={row.user.avatar_url} />
                     <span className="rank-name">
                       {row.user.display_name}
                       {row.user.id === me?.user.id && <span className="rank-me">나</span>}
@@ -665,9 +664,7 @@ export function GratitudePage() {
               {feedItems.slice(0, 30).map((item) => (
                 <article key={item.id} className="gratitude-feed-item">
                   <div className="gratitude-feed-head">
-                    <span className="avatar small" aria-hidden="true">
-                      {item.user.display_name.slice(0, 1) || "별"}
-                    </span>
+                    <Avatar small name={item.user.display_name} url={item.user.avatar_url} />
                     <strong>{item.user.display_name}</strong>
                     <time dateTime={item.created_at}>{clockText(item.created_at)}</time>
                   </div>

@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { Conversation, MessageList } from "../api/types";
 import { useToast } from "../components/Toast";
+import { Avatar } from "../components/Avatar";
 import { formatRelativeTime } from "../lib/format";
 import { ROUTES, messagePath, personPath } from "../lib/routes";
 
@@ -158,9 +159,7 @@ export function MessagesPage() {
                   className={`conv-item${item.id === conversationId ? " active" : ""}`}
                   aria-current={item.id === conversationId ? "page" : undefined}
                 >
-                  <span className="avatar" aria-hidden="true">
-                    {item.partner.display_name.slice(0, 1) || "별"}
-                  </span>
+                  <Avatar name={item.partner.display_name} url={item.partner.avatar_url} />
                   <span className="conv-main">
                     <span className="conv-name">
                       {item.partner.display_name}

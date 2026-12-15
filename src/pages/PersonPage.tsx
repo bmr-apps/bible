@@ -4,6 +4,7 @@ import { api, ApiError } from "../api/client";
 import type { Book, PublicChecklist, PublicProfile } from "../api/types";
 import { ProgressRing } from "../components/ProgressRing";
 import { useToast } from "../components/Toast";
+import { Avatar } from "../components/Avatar";
 import { useAuth } from "../auth/AuthContext";
 import { formatPercent, roleLabel } from "../lib/format";
 import { ROUTES } from "../lib/routes";
@@ -185,7 +186,10 @@ export function PersonPage() {
           <p className="eyebrow">
             <Link to={ROUTES.people}>친구들</Link> · {roleLabel(profile.user.role)}
           </p>
-          <h1>{profile.user.display_name}</h1>
+          <div className="person-title">
+            <Avatar name={profile.user.display_name} url={profile.user.avatar_url} />
+            <h1>{profile.user.display_name}</h1>
+          </div>
           <p className="page-copy">
             팔로워 {profile.follower_count}명 · 팔로잉 {profile.following_count}명 · 읽기표 공개
           </p>

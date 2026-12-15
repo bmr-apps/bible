@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
+import { Avatar } from "./Avatar";
 import {
   APP_VERSION,
   NOTIFY_ITEMS,
@@ -51,7 +52,16 @@ function Toggle({ checked, onChange, label, desc }: ToggleProps) {
   );
 }
 
-export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function SettingsDialog({
+  open,
+  onClose,
+  onEditAvatar,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** 설정 창에서 프로필 사진 고르기 창을 연다. */
+  onEditAvatar?: () => void;
+}) {
   const { settings, setTheme, setReader, setNotify, setReminderTime, resetSettings } = useSettings();
   const { me, logout } = useAuth();
   const { showToast } = useToast();
@@ -314,6 +324,29 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
             >
               {exporting ? "내보내는 중…" : "내 기록 내려받기 (JSON)"}
             </button>
+          </section>
+
+          <section className="settings-section" aria-labelledby="settings-profile">
+            <div className="settings-head">
+              <h3 id="settings-profile">내 프로필</h3>
+            </div>
+            <div className="settings-row">
+              <div className="settings-avatar-row">
+                <Avatar name={me?.user.display_name ?? "별"} url={me?.user.avatar_url ?? null} />
+                <div className="settings-toggle-text">
+                  <strong>프로필 사진</strong>
+                  <small>사이드바·회원 목록·묵상 나눔에 함께 보여요</small>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={() => onEditAvatar?.()}
+                disabled={!onEditAvatar}
+              >
+                사진 바꾸기
+              </button>
+            </div>
           </section>
 
           <section className="settings-section" aria-labelledby="settings-about">

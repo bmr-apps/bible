@@ -6,6 +6,7 @@ import {
   APP_VERSION,
   NOTIFY_ITEMS,
   READER_FONTS,
+  READER_LINE,
   READER_SIZES,
   THEMES,
   type NotifyId,
@@ -229,12 +230,29 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
               label="절 번호 보이기"
               desc="본문 앞에 장·절 번호를 함께 보여 줘요"
             />
-            <Toggle
-              checked={settings.reader.roomy}
-              onChange={(next) => setReader({ roomy: next })}
-              label="줄간격 넉넉하게"
-              desc="줄 사이를 조금 더 띄워 읽어요"
-            />
+            <div className="settings-field">
+              <div className="settings-slider-head">
+                <span className="settings-field-label">본문 줄간격</span>
+                <span className="settings-slider-value">
+                  {settings.reader.lineHeight.toFixed(2)}x
+                </span>
+              </div>
+              <input
+                type="range"
+                className="settings-range"
+                min={READER_LINE.min}
+                max={READER_LINE.max}
+                step={READER_LINE.step}
+                value={settings.reader.lineHeight}
+                aria-label="본문 줄간격"
+                aria-valuetext={`${settings.reader.lineHeight.toFixed(2)}배`}
+                onChange={(event) => setReader({ lineHeight: Number(event.target.value) })}
+              />
+              <div className="settings-range-scale" aria-hidden="true">
+                <span>{READER_LINE.min.toFixed(1)}x 촘촘하게</span>
+                <span>{READER_LINE.max.toFixed(1)}x 넉넉하게</span>
+              </div>
+            </div>
           </section>
 
           <section className="settings-section" aria-labelledby="settings-notify">

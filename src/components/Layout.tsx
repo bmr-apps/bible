@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { SettingsDialog } from "./SettingsDialog";
+import { GearIcon } from "./Icons";
 import { isLegacyDefaultGoal } from "../lib/goals";
 import { formatPercent } from "../lib/format";
 import { ROUTES } from "../lib/routes";
@@ -304,7 +305,7 @@ export function Layout() {
           onClick={() => setSettingsOpen(true)}
         >
           <span className="nav-icon" aria-hidden="true">
-            ⚙
+            <GearIcon size={16} />
           </span>
           설정
         </button>
@@ -337,7 +338,7 @@ export function Layout() {
             aria-label="설정"
             onClick={() => setSettingsOpen(true)}
           >
-            ⚙
+            <GearIcon size={18} />
           </button>
         </div>
 
@@ -380,7 +381,7 @@ export function Layout() {
                       setSettingsOpen(true);
                     }}
                   >
-                    ⚙ 설정
+                    <GearIcon size={15} /> 설정
                   </button>
                   <button type="button" role="menuitem" onClick={() => void logout()}>
                     로그아웃

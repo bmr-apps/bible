@@ -1190,7 +1190,8 @@ html[data-theme="dark"] .brand-mark {
 
 .verses {
   font-family: var(--font-read);
-  line-height: 1.95;
+  /* 설정의 줄간격 슬라이더 값이 그대로 들어온다(기본 1.95). */
+  line-height: var(--reader-line, 1.95);
   color: var(--ink);
   max-width: 44em;
   margin: 0 auto;
@@ -3246,29 +3247,20 @@ html[data-theme="dark"] .brand-mark {
 }
 
 /* ── 파스텔 테마 클립아트 (images 생성 · 투명 PNG) ───── */
-/* 양·책·별 그림이 잘리지 않도록, 그림 전체가 들어가는 크기와 위치에 둔다.
-   (예전에는 오른쪽·위로 96px/58px 넘겨 잘라 붙여 양 얼굴과 별이 반쯤 잘렸다.) */
+/* 양·책·별 그림이 잘리지 않도록 그림 전체가 들어가는 크기와 위치에 두고,
+   은은한 워터마크가 되도록 반투명 PNG(art-soft)를 쓴다. */
 html[data-theme="pastel"] .content {
-  background-image: url("../assets/pastel/art.png");
+  background-image: url("../assets/pastel/art-soft.png");
   background-repeat: no-repeat;
-  background-position: right 16px top 10px;
-  background-size: min(170px, 42vw) auto;
+  background-position: right 12px top 6px;
+  background-size: min(330px, 66vw) auto;
 }
 
-/* 그림이 놓일 만큼 페이지 머리를 내려, 그림이 카드에 가리지 않고 온전히 보이게 한다. */
-@media (min-width: 761px) {
-  html[data-theme="pastel"] .page {
-    padding-top: 118px;
-  }
-}
-
-/* 좁은 화면에서는 그림을 페이지 아래 오른쪽에 앉힌다(머리말 글자와 겹치지 않게). */
+/* 좁은 화면에서도 가장자리에 닿지 않게 조금 줄여 오른쪽 위에 앉힌다. */
 @media (max-width: 760px) {
-  /* 휴대폰에서는 아래쪽 고정 메뉴를 피해 그림을 앉힌다. */
   html[data-theme="pastel"] .content {
-    background-position: right 6px bottom 92px;
-    background-size: min(150px, 46vw) auto;
-    padding-bottom: 214px;
+    background-position: right 8px top 4px;
+    background-size: min(224px, 62vw) auto;
   }
 }
 
@@ -3277,29 +3269,23 @@ html[data-theme="pastel"] .gratitude-verse {
 }
 
 /* ── 파스텔 스카이 테마 클립아트 — 구름·아기 양·책·비둘기 ─────────────── */
-/* 일러스트는 모두 투명 PNG 로 만들었고, 글자·버튼이 놓이는 자리는 비워 둔다. */
+/* 모두 반투명 워터마크 PNG 라 글자·버튼 위에 놓여도 읽기를 방해하지 않는다. */
 html[data-theme="sky"] .content {
-  background-image: url("../assets/sky/cloud-soft.png"), url("../assets/sky/book.png"),
-    url("../assets/sky/lamb.png"), url("../assets/sky/dove.png");
+  background-image: url("../assets/sky/cloud-soft.png"), url("../assets/sky/book-soft.png"),
+    url("../assets/sky/lamb-soft.png"), url("../assets/sky/dove-soft.png");
   background-repeat: no-repeat;
-  background-position: right 4px top 2px, right 120px top 36px, right 14px top 12px,
-    left 14px bottom 12px;
-  background-size: min(268px, 62vw) auto, min(62px, 15vw) auto, min(96px, 23vw) auto, 68px auto;
-}
-
-/* 스카이 테마도 그림 자리를 비워 둔다(구름은 옅게 카드 뒤로 이어져도 괜찮다). */
-@media (min-width: 761px) {
-  html[data-theme="sky"] .page {
-    padding-top: 104px;
-  }
+  background-position: right 4px top 2px, right 168px top 52px, right 14px top 18px,
+    left 16px bottom 14px;
+  background-size: min(400px, 72vw) auto, min(92px, 20vw) auto, min(146px, 32vw) auto,
+    min(78px, 17vw) auto;
 }
 
 @media (max-width: 760px) {
   html[data-theme="sky"] .content {
-    background-position: right -18px top -22px, left 10px bottom 100px, right 6px bottom 92px,
-      left 8px bottom 186px;
-    background-size: 200px auto, min(58px, 15vw) auto, min(96px, 24vw) auto, 46px auto;
-    padding-bottom: 236px;
+    background-position: right 6px top 2px, right 96px bottom 118px, right 8px bottom 96px,
+      left 10px bottom 206px;
+    background-size: min(230px, 64vw) auto, min(56px, 15vw) auto, min(96px, 25vw) auto,
+      min(52px, 13vw) auto;
   }
 }
 
@@ -3308,13 +3294,7 @@ html[data-theme="sky"] .gratitude-verse {
 }
 
 /* ── 읽기 화면 줄간격 설정 ───────────────────────────── */
-html[data-roomy="1"] .verses {
-  line-height: 2.35;
-}
-
-html[data-roomy="1"] .verse {
-  margin-bottom: 0.85em;
-}
+/* 줄간격은 html 의 --reader-line 변수로 들어온다(설정 슬라이더 1.5~2.5). */
 
 /* ── 설정 창 ─────────────────────────────────────────── */
 .settings-modal {
@@ -3987,4 +3967,98 @@ button.nav-btn {
   display: flex;
   justify-content: flex-end;
   margin-bottom: 10px;
+}
+
+/* ── 본문 줄간격 슬라이더 ─────────────────────────────── */
+.settings-slider-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.settings-slider-value {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.settings-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.settings-range::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.settings-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+}
+
+.settings-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--accent);
+}
+
+.settings-range:focus-visible {
+  outline: none;
+}
+
+.settings-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--green-tint);
+}
+
+.settings-range-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+/* 설정 아이콘(SVG)이 글자와 나란히 설 때 */
+.side-user .icon-btn svg,
+.mobile-settings svg,
+.profile-menu button svg {
+  display: block;
+}
+
+.nav-icon svg {
+  display: block;
+}
+
+.mobile-settings {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.profile-menu button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
 }

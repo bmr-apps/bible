@@ -63,14 +63,33 @@ export const NOTIFY_ITEMS = [
 
 export type NotifyId = (typeof NOTIFY_ITEMS)[number]["id"];
 
+/** 본문 줄간격(배율) — 설정 슬라이더로 1.5 ~ 2.5 사이를 고른다. */
+export const READER_LINE = {
+  min: 1.5,
+  max: 2.5,
+  step: 0.05,
+  /** 예전 기본값 */
+  def: 1.95,
+  /** 예전 '줄간격 넉넉하게' 를 켠 사람에게 이어 줄 값 */
+  roomy: 2.35,
+} as const;
+
+export function clampLineHeight(value: unknown): number {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return READER_LINE.def;
+  const clamped = Math.min(READER_LINE.max, Math.max(READER_LINE.min, number));
+  // 0.05 단위로 맞춘다(슬라이더 step 과 같은 값).
+  return Math.round(clamped * 20) / 20;
+}
+
 export type ReaderPrefs = {
   size: ReaderSize;
   /** 성경 본문 글씨체 */
   font: ReaderFont;
   /** 절 번호를 본문 앞에 보여 줄지 */
   verseNumbers: boolean;
-  /** 줄 사이를 넉넉하게 */
-  roomy: boolean;
+  /** 본문 줄간격 배율(1.5 ~ 2.5) */
+  lineHeight: number;
 };
 
 export type AppSettings = {
@@ -86,7 +105,7 @@ const OLD_FONT_KEY = "reader.fontSize";
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: "default",
-  reader: { size: "md", font: "myeongjo", verseNumbers: true, roomy: false },
+  reader: { size: "md", font: "myeongjo", verseNumbers: true, lineHeight: READER_LINE.def },
   notify: {
     meditation: true,
     following: true,
@@ -104,7 +123,13 @@ export function readerPx(size: ReaderSize): number {
 
 /** 저장된 값을 기본값과 합쳐 읽는다. 처음이면 예전 글자 크기 설정을 이어받는다. */
 export function loadSettings(): AppSettings {
-  const saved = (local.get(KEY) ?? {}) as Partial<AppSettings>;
+  // 예전 저장값에는 reader.roomy(boolean), theme='vivid' 같은 값이 남아 있을 수 있어 느슨하게 받는다.
+  const saved = (local.get(KEY) ?? {}) as {
+    theme?: unknown;
+    reader?: Partial<ReaderPrefs> & { roomy?: boolean };
+    notify?: Partial<Record<NotifyId, boolean>>;
+    reminderTime?: string;
+  };
   const oldFont = Number(local.get(OLD_FONT_KEY) ?? 0);
   const size: ReaderSize =
     saved.reader?.size ??
@@ -118,7 +143,13 @@ export function loadSettings(): AppSettings {
       size: READER_SIZES.some((item) => item.id === size) ? size : "md",
       font,
       verseNumbers: saved.reader?.verseNumbers ?? true,
-      roomy: saved.reader?.roomy ?? false,
+      // 예전 boolean('줄간격 넉넉하게') 설정도 숫자로 안전하게 옮긴다.
+      lineHeight:
+        typeof saved.reader?.lineHeight === "number"
+          ? clampLineHeight(saved.reader.lineHeight)
+          : saved.reader?.roomy
+            ? READER_LINE.roomy
+            : READER_LINE.def,
     },
     notify: {
       meditation: saved.notify?.meditation ?? true,
@@ -153,8 +184,9 @@ export function applyTheme(theme: ThemeId): void {
 export function applyReaderPrefs(reader: ReaderPrefs): void {
   if (!canTouchDocument()) return;
   const root = document.documentElement;
-  root.dataset.roomy = reader.roomy ? "1" : "0";
   root.dataset.readerSize = reader.size;
+  // 본문 line-height 는 CSS 변수로 바로 반영된다.
+  root.style.setProperty("--reader-line", String(clampLineHeight(reader.lineHeight)));
   root.dataset.readerFont = READER_FONTS.some((item) => item.id === reader.font)
     ? reader.font
     : "myeongjo";

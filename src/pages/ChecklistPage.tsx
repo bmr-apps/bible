@@ -199,6 +199,14 @@ export function ChecklistPage() {
       .filter((book) => filter === "all" || book.visibleChapters.length > 0);
   }, [books, filter, query, testament]);
 
+  // 모두 접혀 있으면 '모두 펼치기', 하나라도 펼쳐져 있으면 '모두 접기' — 한 버튼이 상태에 따라 바뀐다.
+  const allCollapsed =
+    filtered.length > 0 && filtered.every((book) => collapsed.has(book.id));
+
+  const toggleAllBooks = () => {
+    setCollapsed(allCollapsed ? new Set() : new Set(filtered.map((book) => book.id)));
+  };
+
   if (!me) return null;
   const progress = me.progress;
 
@@ -305,9 +313,7 @@ export function ChecklistPage() {
 
       <div className="legend">
         <span>
-          <i className="legend-cell done" aria-hidden="true">
-            ✓
-          </i>{" "}
+          <i className="legend-cell done" aria-hidden="true" />
           읽음
         </span>
         <span>
@@ -317,18 +323,11 @@ export function ChecklistPage() {
         <button
           type="button"
           className="text-btn legend-action"
-          onClick={() => setCollapsed(new Set())}
-          disabled={collapsed.size === 0}
-        >
-          모두 펼치기
-        </button>
-        <button
-          type="button"
-          className="text-btn legend-action"
-          onClick={() => setCollapsed(new Set(filtered.map((book) => book.id)))}
+          onClick={toggleAllBooks}
           disabled={filtered.length === 0}
+          aria-label={allCollapsed ? "모두 펼치기" : "모두 접기"}
         >
-          모두 접기
+          {allCollapsed ? "모두 펼치기" : "모두 접기"}
         </button>
         <span className="muted">전체 표 {filtered.length}권</span>
       </div>

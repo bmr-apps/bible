@@ -1092,7 +1092,7 @@ html[data-theme="dark"] .brand-mark {
 }
 
 .book-toggle {
-  display: none;
+  display: inline-flex;
   margin-left: auto;
   border: 0;
   background: none;
@@ -1102,17 +1102,27 @@ html[data-theme="dark"] .brand-mark {
   transition: transform 0.15s ease;
 }
 
+/* 한 권 전체 읽음 버튼 뒤에 붙을 때는 남은 여백을 나눠 갖지 않게 한다. */
+.book-head > .bulk-btn ~ .book-toggle,
+.book-head > .bulk-confirm ~ .book-toggle {
+  margin-left: 0;
+}
+
 .book-row.open .book-toggle {
   transform: rotate(180deg);
 }
 
 .chapter-grid {
+  display: none;
   flex: 1;
   min-width: 0;
-  display: grid;
   grid-template-columns: repeat(auto-fill, minmax(30px, 1fr));
   gap: 4px;
   padding: 3px 1px 5px;
+}
+
+.book-row.open .chapter-grid {
+  display: grid;
 }
 
 .ch {
@@ -1141,12 +1151,6 @@ html[data-theme="dark"] .brand-mark {
   border-color: var(--ch-done-line);
   color: var(--ch-done-ink);
   font-weight: 700;
-}
-
-.ch.done::after {
-  content: "✓";
-  font-size: 9px;
-  margin-left: 1px;
 }
 
 .ch.pending {
@@ -2435,6 +2439,19 @@ html[data-theme="dark"] .brand-mark {
   gap: 10px;
 }
 
+/* 구약 전체 선택 / 신약 전체 선택 */
+.scope-select-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scope-all {
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-weight: 700;
+}
+
 .scope-books {
   display: flex;
   flex-direction: column;
@@ -3418,7 +3435,40 @@ html[data-theme="pink"] .main {
   background-repeat: repeat;
 }
 
-/* 성경 읽기 카드 위 — 손그림 빨간 하트 작은 장식(가운데 위) */
+/* 손그림 빨간 크레용 하트 세트(큰 하트 1 + 작은 하트 2) — 편지지의 하트 질감을 살린 장식.
+   넓은 화면에서는 카드 바깥 오른쪽 빈 여백에 크게 앉혀 글자·카드를 가리지 않는다. */
+@media (min-width: 1400px) {
+  html[data-theme="pink"] .main {
+    background-image: url("../assets/pink/hearts.svg"), url("../assets/pink/dots.png");
+    background-repeat: no-repeat, repeat;
+    background-position: right 38px top 96px, 0 0;
+    background-size: 224px auto, auto;
+  }
+}
+
+/* 중간 화면: 카드가 폭을 다 쓰므로 페이지 아래쪽 번 자리에 들어간다(잘리지 않게 안쪽으로 모서리를 물린다). */
+@media (min-width: 761px) and (max-width: 1399px) {
+  html[data-theme="pink"] .content {
+    background-image: url("../assets/pink/hearts.svg");
+    background-repeat: no-repeat;
+    background-position: right 16px bottom 26px;
+    background-size: min(186px, 32vw) auto;
+    padding-bottom: 206px;
+  }
+}
+
+/* 휴대폰: 글자와 겹치지 않게 페이지 아래(고정 메뉴 위)로 내리고, 화면 폭에 맞춰 줄인다. */
+@media (max-width: 760px) {
+  html[data-theme="pink"] .content {
+    background-image: url("../assets/pink/hearts.svg");
+    background-repeat: no-repeat;
+    background-position: right 10px bottom 96px;
+    background-size: min(148px, 40vw) auto;
+    padding-bottom: 186px;
+  }
+}
+
+/* 성경 읽기 카드 위 — 편지지 위쪽의 손그림 빨간 하트 세트 */
 html[data-theme="pink"] .reader-card {
   position: relative;
 }
@@ -3426,12 +3476,12 @@ html[data-theme="pink"] .reader-card {
 html[data-theme="pink"] .reader-card::before {
   content: "";
   position: absolute;
-  top: 7px;
+  top: 6px;
   left: 50%;
-  width: 24px;
-  height: 22px;
+  width: 32px;
+  height: 29px;
   transform: translateX(-50%) rotate(-4deg);
-  background: url("../assets/pink/heart.svg") no-repeat center / contain;
+  background: url("../assets/pink/hearts.svg") no-repeat center / contain;
   pointer-events: none;
 }
 

@@ -18,7 +18,8 @@ export function PersonPage() {
   const [checklist, setChecklist] = useState<PublicChecklist | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [openBooks, setOpenBooks] = useState<Set<string>>(new Set());
+  // 다른 친구의 읽기표도 열면 모든 권의 장 목록이 펼쳐진 상태다. 접은 권만 여기에 담는다.
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -80,7 +81,7 @@ export function PersonPage() {
   };
 
   const toggleBook = (bookId: string) => {
-    setOpenBooks((current) => {
+    setCollapsed((current) => {
       const next = new Set(current);
       if (next.has(bookId)) next.delete(bookId);
       else next.add(bookId);
@@ -95,6 +96,15 @@ export function PersonPage() {
       new: books.filter((book) => book.testament === "new"),
     };
   }, [checklist]);
+
+  // 모두 접혀 있으면 '모두 펼치기', 하나라도 펼쳐져 있으면 '모두 접기'.
+  const allBooks = useMemo(() => checklist?.items ?? [], [checklist]);
+  const allCollapsed =
+    allBooks.length > 0 && allBooks.every((book) => collapsed.has(book.id));
+
+  const toggleAllBooks = () => {
+    setCollapsed(allCollapsed ? new Set() : new Set(allBooks.map((book) => book.id)));
+  };
 
   if (loading) {
     return (
@@ -130,7 +140,7 @@ export function PersonPage() {
       </div>
       <div className="checklist readonly">
         {books.map((book) => {
-          const isOpen = openBooks.has(book.id);
+          const isOpen = !collapsed.has(book.id);
           const percent = book.chapter_count
             ? Math.round((book.completed_count / book.chapter_count) * 1000) / 10
             : 0;
@@ -257,15 +267,22 @@ export function PersonPage() {
             <>
               <div className="legend">
                 <span>
-                  <i className="legend-cell done" aria-hidden="true">
-                    ✓
-                  </i>{" "}
+                  <i className="legend-cell done" aria-hidden="true" />
                   읽음
                 </span>
                 <span>
                   <i className="legend-cell" aria-hidden="true" />
                   읽지 않음
                 </span>
+                <button
+                  type="button"
+                  className="text-btn legend-action"
+                  onClick={toggleAllBooks}
+                  disabled={allBooks.length === 0}
+                  aria-label={allCollapsed ? "모두 펼치기" : "모두 접기"}
+                >
+                  {allCollapsed ? "모두 펼치기" : "모두 접기"}
+                </button>
                 <span className="muted">읽기 전용 — 이 읽기표는 수정할 수 없어요</span>
               </div>
               {renderSection("구약", sections.old, "old")}

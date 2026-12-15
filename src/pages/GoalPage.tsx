@@ -169,9 +169,9 @@ export function GoalPage() {
   const [startDate, setStartDate] = useState(todayIso());
   const [endDate, setEndDate] = useState(addYearsIso(1));
 
-  // 목표 범위 — 프리셋 + 직접 선택(권 체크 / 시작~끝 범위)
+  // 목표 범위 — 새 목표는 '직접 선택'만 쓰고, 기존 목표를 고칠 때만 프리셋을 쓴다.
   const [books, setBooks] = useState<Book[]>([]);
-  const [preset, setPreset] = useState<Preset>("all");
+  const [preset, setPreset] = useState<Preset>("custom");
   const [selectedBooks, setSelectedBooks] = useState<Set<string>>(new Set());
   const [useRange, setUseRange] = useState(false);
   const [rangeStart, setRangeStart] = useState<RangePoint>({ book_id: "gen", chapter: 1 });
@@ -270,6 +270,11 @@ export function GoalPage() {
     }
   }, [editingId, goals]);
 
+  // 새 목표는 프리셋 선택지 없이 항상 '직접 선택'으로 시작한다.
+  useEffect(() => {
+    if (!editingId) setPreset("custom");
+  }, [editingId]);
+
   const cards = useMemo<GoalCardModel[]>(() => {
     const mine = goals.map((goal) => ({
       id: goal.id,
@@ -365,7 +370,7 @@ export function GoalPage() {
     setTitle(DEFAULT_NEW_TITLE);
     setStartDate(todayIso());
     setEndDate(addYearsIso(1));
-    setPreset("all");
+    setPreset("custom");
     setSelectedBooks(new Set());
     setUseRange(false);
     setRangeStart({ book_id: "gen", chapter: 1 });
@@ -397,6 +402,28 @@ export function GoalPage() {
       const next = new Set(current);
       if (next.has(bookId)) next.delete(bookId);
       else next.add(bookId);
+      return next;
+    });
+  };
+
+  /** 구약(39권)·신약(27권) 한 묶음의 권 id. */
+  const testamentBookIds = (testament: "old" | "new") =>
+    books.filter((book) => book.testament === testament).map((book) => book.id);
+
+  /** 그 묶음이 전부 선택된 상태인가. */
+  const isTestamentAllSelected = (testament: "old" | "new") => {
+    const ids = testamentBookIds(testament);
+    return ids.length > 0 && ids.every((id) => selectedBooks.has(id));
+  };
+
+  /** 구약/신약 전체 선택 — 전부 선택된 상태에서 한 번 더 누르면 그 묶음만 모두 해제한다. */
+  const toggleTestament = (testament: "old" | "new") => {
+    const ids = testamentBookIds(testament);
+    const allOn = ids.length > 0 && ids.every((id) => selectedBooks.has(id));
+    setSelectedBooks((current) => {
+      const next = new Set(current);
+      if (allOn) ids.forEach((id) => next.delete(id));
+      else ids.forEach((id) => next.add(id));
       return next;
     });
   };
@@ -762,22 +789,42 @@ export function GoalPage() {
 
           <div className="scope-editor" aria-label="읽을 범위 정하기">
             <p className="scope-title">읽을 범위</p>
-            <div className="seg" role="group" aria-label="읽을 범위 프리셋">
-              {PRESET_ORDER.map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  className={`seg-btn${preset === key ? " active" : ""}`}
-                  aria-pressed={preset === key}
-                  onClick={() => setPreset(key)}
-                >
-                  {PRESET_LABEL[key]}
-                </button>
-              ))}
-            </div>
+            {/* 새 목표는 '직접 선택'만 — 기존 목표를 고칠 때만 프리셋을 보여 준다. */}
+            {editingId && (
+              <div className="seg" role="group" aria-label="읽을 범위 프리셋">
+                {PRESET_ORDER.map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`seg-btn${preset === key ? " active" : ""}`}
+                    aria-pressed={preset === key}
+                    onClick={() => setPreset(key)}
+                  >
+                    {PRESET_LABEL[key]}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {preset === "custom" && (
               <div className="scope-custom">
+                <div className="scope-select-row" role="group" aria-label="성서 전체 선택">
+                  {(["old", "new"] as const).map((testament) => {
+                    const allOn = isTestamentAllSelected(testament);
+                    return (
+                      <button
+                        key={testament}
+                        type="button"
+                        className={`book-check scope-all${allOn ? " on" : ""}`}
+                        aria-pressed={allOn}
+                        aria-label={`${TESTAMENT_LABEL[testament]} 전체 ${allOn ? "해제" : "선택"}`}
+                        onClick={() => toggleTestament(testament)}
+                      >
+                        {TESTAMENT_LABEL[testament]} 전체 {allOn ? "해제" : "선택"}
+                      </button>
+                    );
+                  })}
+                </div>
                 <div className="scope-books">
                   {books.length === 0 && (
                     <p className="muted small">성경 목록을 불러오는 중…</p>

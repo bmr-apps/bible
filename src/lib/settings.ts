@@ -5,11 +5,11 @@ export const APP_VERSION = "2026.12.15";
 
 export const THEMES = [
   { id: "default", name: "Sage Green", desc: "선명한 세이지그린 · 또렷한 대비" },
-  { id: "pastel", name: "Yellow", desc: "아기 양과 별, 포근한 노랑" },
-  { id: "sky", name: "Sky", desc: "하얀 구름과 별, 맑은 하늘색" },
   { id: "classic", name: "Navy", desc: "흰 배경 · 차분한 네이비" },
   { id: "dark", name: "Dark", desc: "어두운 배경, 눈이 편하게" },
   { id: "night", name: "Night", desc: "별이 반짝이는 우주, 별빛 골드" },
+  { id: "pastel", name: "Yellow", desc: "아기 양과 별, 포근한 노랑" },
+  { id: "sky", name: "Sky", desc: "하얀 구름과 별, 맑은 하늘색" },
   { id: "pink", name: "Pink", desc: "연분홍 편지지, 손그림 크레용 하트" },
 ] as const;
 

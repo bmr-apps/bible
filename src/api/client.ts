@@ -183,6 +183,9 @@ type ProfileRow = {
   last_login_at: string | null;
 };
 
+/** 역할 동기화(sync_my_role)는 페이지를 열 때 한 번만 부른다. */
+let roleSyncedOnce = false;
+
 async function authUser() {
   const { data, error } = await db.auth.getUser();
   if (error || !data.user) throw new ApiError(401, 'unauthenticated', '로그인이 필요합니다.');
@@ -218,6 +221,13 @@ export async function ensureProfile(): Promise<ProfileRow> {
     // 마지막 로그인 시각은 한 시간에 한 번만 남긴다(화면을 막지 않는다).
     const stale = !row.last_login_at || Date.now() - Date.parse(row.last_login_at) > 3_600_000;
     if (stale) void db.from('profiles').update({ last_login_at: new Date().toISOString() }).eq('user_id', user.id);
+    // 교사 계정(@bmrschool.org 중 staff)은 로그인 직후 한 번 'teacher' 로 맞춘다.
+    // 올릴지 말지는 DB(bible.is_staff)가 정하고, 학생 계정은 그대로 둔다.
+    if (row.role === 'student' && !roleSyncedOnce) {
+      roleSyncedOnce = true;
+      const synced = await db.rpc('sync_my_role');
+      if (!synced.error && typeof synced.data === 'string' && synced.data) row.role = synced.data;
+    }
     return row;
   }
 

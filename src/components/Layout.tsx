@@ -3,7 +3,18 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { SettingsDialog } from "./SettingsDialog";
-import { GearIcon } from "./Icons";
+import {
+  BookIcon,
+  GearIcon,
+  GridCheckIcon,
+  HomeIcon,
+  MailIcon,
+  MeditateIcon,
+  PencilIcon,
+  PowerIcon,
+  TargetIcon,
+  UsersIcon,
+} from "./Icons";
 import { isLegacyDefaultGoal } from "../lib/goals";
 import { formatPercent } from "../lib/format";
 import { ROUTES } from "../lib/routes";
@@ -11,14 +22,14 @@ import { useSettings } from "../settings/SettingsContext";
 import { local } from "../store.js";
 
 const NAV = [
-  { to: ROUTES.home, label: "홈", icon: "⌂", end: true },
-  { to: ROUTES.read, label: "성경 읽기", icon: "▤" },
-  { to: ROUTES.checklist, label: "읽기표", icon: "▦" },
-  { to: ROUTES.goal, label: "나의 목표", icon: "◎" },
-  { to: ROUTES.gratitude, label: "한줄감사", icon: "✎" },
-  { to: ROUTES.meditation, label: "묵상 나눔", icon: "❞" },
-  { to: ROUTES.people, label: "친구들", icon: "♧" },
-  { to: ROUTES.messages, label: "메시지", icon: "✉" },
+  { to: ROUTES.home, label: "홈", icon: HomeIcon, end: true },
+  { to: ROUTES.read, label: "성경 읽기", icon: BookIcon },
+  { to: ROUTES.checklist, label: "읽기표", icon: GridCheckIcon },
+  { to: ROUTES.goal, label: "나의 목표", icon: TargetIcon },
+  { to: ROUTES.gratitude, label: "한줄감사", icon: PencilIcon },
+  { to: ROUTES.meditation, label: "묵상 나눔", icon: MeditateIcon },
+  { to: ROUTES.people, label: "친구들", icon: UsersIcon },
+  { to: ROUTES.messages, label: "메시지", icon: MailIcon },
 ];
 
 const MOBILE_NAV = NAV;
@@ -275,7 +286,7 @@ export function Layout() {
               className={({ isActive }) => `nav-btn${isActive ? " active" : ""}`}
             >
               <span className="nav-icon" aria-hidden="true">
-                {item.icon}
+                <item.icon size={17} />
               </span>
               {item.label}
               {badgeFor(item.to) > 0 && (
@@ -319,7 +330,7 @@ export function Layout() {
             <small>{me.user.email}</small>
           </div>
           <button type="button" className="icon-btn" onClick={() => void logout()} aria-label="로그아웃">
-            ⏻
+            <PowerIcon size={17} />
           </button>
         </div>
       </aside>
@@ -410,7 +421,7 @@ export function Layout() {
             className={({ isActive }) => (isActive ? "active" : "")}
           >
             <i aria-hidden="true">
-              {item.icon}
+              <item.icon size={19} />
               {badgeFor(item.to) > 0 && (
                 <span className="mobile-badge">{badgeText(badgeFor(item.to))}</span>
               )}

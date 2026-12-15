@@ -340,9 +340,13 @@ html[data-theme="dark"] .brand-mark {
 }
 
 .nav-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 18px;
-  text-align: center;
-  opacity: 0.85;
+  height: 18px;
+  flex: 0 0 18px;
+  opacity: 0.9;
 }
 
 .nav-soon {
@@ -1688,6 +1692,10 @@ html[data-theme="dark"] .brand-mark {
   }
 
   .mobile-nav a i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
     font-style: normal;
     font-size: 16px;
   }

@@ -101,3 +101,16 @@ export function daysLeftText(days: number): string {
   if (days === 0) return "오늘이 목표 마지막 날이에요";
   return `${formatCount(Math.abs(days))}일 지났어요`;
 }
+
+/** 홈 인사에 부를 이름 — 닉네임이 있으면 닉네임, 없으면 성명. */
+export function callName(user: { display_name: string; nickname?: string | null }): string {
+  const nick = (user.nickname ?? "").trim();
+  return nick || user.display_name || "친구";
+}
+
+/** 친구 목록에 보여 줄 이름 — 닉네임이 있으면 '닉네임(성명)', 없으면 성명 그대로. */
+export function nameWithNickname(user: { display_name: string; nickname?: string | null }): string {
+  const nick = (user.nickname ?? "").trim();
+  if (!nick || nick === user.display_name) return user.display_name;
+  return `${nick}(${user.display_name})`;
+}

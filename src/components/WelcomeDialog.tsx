@@ -1,4 +1,6 @@
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { api, ApiError } from "../api/client";
+import { useAuth } from "../auth/AuthContext";
 import { READER_FONTS, READER_SIZES, THEMES, readerPx } from "../lib/settings";
 import { useSettings } from "../settings/SettingsContext";
 
@@ -16,20 +18,55 @@ const PREVIEW = {
  */
 export function WelcomeDialog({ open, onDone }: { open: boolean; onDone: () => void }) {
   const { settings, setTheme, setReader, resetSettings } = useSettings();
+  const { me, refreshMe } = useAuth();
   const primaryRef = useRef<HTMLButtonElement | null>(null);
+  // 닉네임은 선택 — 적고 시작하면 그 이름으로, 비워 두면 성명 그대로 시작한다.
+  const [nickname, setNickname] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Esc 로 닫을 때도 방금 적은 닉네임을 저장하려고 최신 start 함수를 담아 둔다.
+  const startRef = useRef<(withDefaults: boolean) => void>(() => {});
 
   useEffect(() => {
     if (!open) return;
     primaryRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       // Esc 로도 닫는다. 이때는 지금 고른 설정 그대로 시작한다(다음 로그인에 또 뜨지 않게).
-      if (event.key === "Escape") onDone();
+      if (event.key === "Escape") startRef.current(false);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, onDone]);
+  }, [open]);
 
   if (!open) return null;
+
+  /** 시작하기 — 적어 둔 닉네임이 있으면 먼저 DB에 저장하고 창을 닫는다. */
+  const start = async (withDefaults: boolean) => {
+    if (saving) return;
+    const next = nickname.trim().slice(0, 20);
+    if (withDefaults) resetSettings();
+    // 비워 두었을 때는 기존 닉네임을 지우지 않고 그대로 시작한다(처음 로그인이면 원래 null).
+    if (next && next !== (me?.user.nickname ?? "")) {
+      setSaving(true);
+      setError(null);
+      try {
+        await api.patchMe({ nickname: next });
+        await refreshMe();
+      } catch (caught) {
+        // 저장이 안 되면 알려 주고 이 화면에 머문다 — 비워 두고 다시 시작해도 된다.
+        setSaving(false);
+        setError(
+          caught instanceof ApiError
+            ? caught.message
+            : "닉네임을 저장하지 못했어요. 비워 두고 시작한 뒤 설정에서 다시 정할 수 있어요.",
+        );
+        return;
+      }
+      setSaving(false);
+    }
+    onDone();
+  };
+  startRef.current = (withDefaults: boolean) => void start(withDefaults);
 
   const themeName = THEMES.find((item) => item.id === settings.theme)?.name ?? "Sage Green";
   const fontName = READER_FONTS.find((item) => item.id === settings.reader.font)?.name ?? "기본 명조";
@@ -124,6 +161,31 @@ export function WelcomeDialog({ open, onDone }: { open: boolean; onDone: () => v
           </div>
         </section>
 
+        <section className="welcome-section" aria-labelledby="welcome-nickname">
+          <h3 id="welcome-nickname">닉네임 (선택)</h3>
+          <p className="welcome-nick-copy">
+            닉네임을 설정하시겠습니까? 설정하면 홈 화면에서 닉네임으로 불러 드리고, 친구 목록엔
+            '닉네임(성명)'으로 보여요. 비워 두면 성명 그대로 표시됩니다.
+          </p>
+          <input
+            type="text"
+            className="welcome-nick-input"
+            value={nickname}
+            maxLength={20}
+            placeholder={me?.user.display_name ? `예: ${me.user.display_name}` : "예: 바로"}
+            aria-label="닉네임 (선택)"
+            onChange={(event) => setNickname(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") void start(false);
+            }}
+          />
+          {error && (
+            <p className="welcome-nick-copy" role="alert">
+              {error}
+            </p>
+          )}
+        </section>
+
         <section className="welcome-preview" aria-label="고른 설정 미리보기">
           <p className="welcome-preview-label">{PREVIEW.label} · 미리보기</p>
           <div className="welcome-preview-card">
@@ -146,15 +208,19 @@ export function WelcomeDialog({ open, onDone }: { open: boolean; onDone: () => v
           <button
             type="button"
             className="secondary-btn"
-            onClick={() => {
-              resetSettings();
-              onDone();
-            }}
+            onClick={() => void start(true)}
+            disabled={saving}
           >
             기본값으로 시작
           </button>
-          <button ref={primaryRef} type="button" className="primary-btn" onClick={onDone}>
-            이 설정으로 시작하기
+          <button
+            ref={primaryRef}
+            type="button"
+            className="primary-btn"
+            onClick={() => void start(false)}
+            disabled={saving}
+          >
+            {saving ? "저장 중…" : "이 설정으로 시작하기"}
           </button>
         </div>
         <p className="welcome-note muted small">

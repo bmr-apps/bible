@@ -69,6 +69,8 @@ export function SettingsDialog({
   const [permission, setPermission] = useState<Permission>(currentPermission);
   const [exporting, setExporting] = useState(false);
   const [savingHide, setSavingHide] = useState(false);
+  const [nickname, setNickname] = useState("");
+  const [savingNickname, setSavingNickname] = useState(false);
   // 부모가 매번 새 함수를 넘겨도 창이 다시 그려질 때마다 초점이 튀지 않게 ref 로 본다.
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -82,6 +84,12 @@ export function SettingsDialog({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
+
+  // 설정 창을 열 때마다 지금 저장된 닉네임으로 입력칸을 맞춘다.
+  useEffect(() => {
+    if (!open) return;
+    setNickname(me?.user.nickname ?? "");
+  }, [open, me?.user.nickname]);
 
   if (!open) return null;
 
@@ -146,6 +154,32 @@ export function SettingsDialog({
       });
     } finally {
       setSavingHide(false);
+    }
+  };
+
+  /** 닉네임 저장 — 비우면 null 로 되돌려 홈·친구 목록에 성명으로 보인다. */
+  const saveNickname = async () => {
+    if (savingNickname) return;
+    const next = nickname.trim().slice(0, 20);
+    if (next === (me?.user.nickname ?? "")) {
+      showToast(next ? "닉네임이 이미 저장되어 있어요." : "닉네임을 아직 정하지 않았어요. 성명으로 보여요.");
+      return;
+    }
+    setSavingNickname(true);
+    try {
+      await api.patchMe({ nickname: next || null });
+      await refreshMe();
+      showToast(
+        next
+          ? `닉네임을 '${next}'(으)로 저장했어요. 홈에서는 '${next}님'으로 불러 드려요.`
+          : "닉네임을 비웠어요. 홈 화면과 친구 목록에 성명으로 보여요.",
+      );
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : "닉네임을 저장하지 못했어요.", {
+        tone: "error",
+      });
+    } finally {
+      setSavingNickname(false);
     }
   };
 
@@ -354,6 +388,38 @@ export function SettingsDialog({
             <div className="settings-head">
               <h3 id="settings-profile">내 프로필</h3>
             </div>
+            <div className="settings-field settings-nickname">
+              <div className="settings-slider-head">
+                <span className="settings-field-label">닉네임</span>
+                <span className="muted small">{nickname.trim().length}/20자</span>
+              </div>
+              <div className="settings-nick-row">
+                <input
+                  type="text"
+                  className="settings-nick-input"
+                  value={nickname}
+                  maxLength={20}
+                  placeholder={me?.user.display_name ?? "예: 바로"}
+                  aria-label="닉네임"
+                  onChange={(event) => setNickname(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") void saveNickname();
+                  }}
+                />
+                <button
+                  type="button"
+                  className="secondary-btn"
+                  onClick={() => void saveNickname()}
+                  disabled={savingNickname}
+                >
+                  {savingNickname ? "저장 중…" : "저장"}
+                </button>
+              </div>
+              <p className="settings-note">
+                설정하면 홈 화면에서 닉네임으로 불러 드리고, 친구 목록엔 '닉네임(성명)'으로
+                보여요. 비워 두면 성명 그대로 표시됩니다.
+              </p>
+            </div>
             <div className="settings-row">
               <div className="settings-avatar-row">
                 <Avatar name={me?.user.display_name ?? "별"} url={me?.user.avatar_url ?? null} />
@@ -391,6 +457,10 @@ export function SettingsDialog({
               <div>
                 <dt>이름</dt>
                 <dd>{me?.user.display_name ?? "-"}</dd>
+              </div>
+              <div>
+                <dt>닉네임</dt>
+                <dd>{me?.user.nickname ?? "설정 안 함(성명으로 표시)"}</dd>
               </div>
               <div>
                 <dt>앱 버전</dt>

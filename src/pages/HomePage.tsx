@@ -8,6 +8,7 @@ import { useAuth } from "../auth/AuthContext";
 import { ProgressRing } from "../components/ProgressRing";
 import { isLegacyDefaultGoal } from "../lib/goals";
 import {
+  callName,
   chapterHref,
   daysLeftText,
   formatKoDate,
@@ -94,7 +95,7 @@ export function HomePage() {
         <div>
           <p className="eyebrow">{formatKoDateWithDay(todayIso())}</p>
           <h1>
-            {user.display_name}님, {hello} 🌿
+            {callName(user)}님, {hello} 🌿
           </h1>
           <p className="page-copy">한 장씩 쌓이는 읽음이 3년 뒤 큰 숲이 돼요.</p>
         </div>

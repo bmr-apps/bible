@@ -4,6 +4,8 @@ export interface User {
   id: string;
   email: string;
   display_name: string;
+  /** 홈 인사·친구 목록에 쓰는 닉네임. 비어 있으면 성명(display_name)을 그대로 쓴다. */
+  nickname: string | null;
   avatar_url: string | null;
   role: "student" | "teacher" | "admin" | string;
   checklist_visibility: "school" | "private" | string;
@@ -187,6 +189,8 @@ export interface SessionUser extends User {
 export interface PublicUser {
   id: string;
   display_name: string;
+  /** 닉네임이 있으면 친구 목록에 '닉네임(성명)'으로 보여 준다. */
+  nickname: string | null;
   avatar_url: string | null;
   role: string;
 }

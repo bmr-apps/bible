@@ -5,7 +5,7 @@ import type { FollowList, UserCard, UserSearchItem } from "../api/types";
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
 import { useAuth } from "../auth/AuthContext";
-import { formatPercent, roleLabel } from "../lib/format";
+import { formatPercent, nameWithNickname, roleLabel } from "../lib/format";
 import { ROUTES, personPath } from "../lib/routes";
 
 type Tab = "search" | "following" | "followers";
@@ -61,7 +61,10 @@ export function PeoplePage() {
   const results = useMemo(() => {
     if (!members) return null;
     if (!needle) return members;
-    return members.filter((member) => member.display_name.includes(needle));
+    // 성명과 닉네임 어느 쪽으로 찾아도 나오게 한다.
+    return members.filter(
+      (member) => member.display_name.includes(needle) || (member.nickname ?? "").includes(needle),
+    );
   }, [members, needle]);
 
   const toggleFollow = async (user: UserCard | UserSearchItem) => {
@@ -112,7 +115,7 @@ export function PeoplePage() {
         <Avatar name={user.display_name} url={user.avatar_url} />
         <div className="user-row-main">
           <div className="user-row-name">
-            <Link to={personPath(user.id)}>{user.display_name}</Link>
+            <Link to={personPath(user.id)}>{nameWithNickname(user)}</Link>
             <span className="chip subtle">{roleLabel(user.role)}</span>
           </div>
           <p className="muted small">

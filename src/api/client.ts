@@ -175,6 +175,7 @@ type ProfileRow = {
   user_id: string;
   email: string;
   display_name: string;
+  nickname: string | null;
   avatar_url: string | null;
   role: string;
   checklist_visibility: string;
@@ -260,6 +261,7 @@ function userOut(row: ProfileRow): User {
     id: row.user_id,
     email: row.email,
     display_name: row.display_name,
+    nickname: row.nickname ?? null,
     avatar_url: row.avatar_url,
     role: row.role,
     checklist_visibility: row.checklist_visibility,
@@ -270,8 +272,20 @@ function userOut(row: ProfileRow): User {
   };
 }
 
-function publicUser(row: { user_id: string; display_name: string; avatar_url: string | null; role: string }): PublicUser {
-  return { id: row.user_id, display_name: row.display_name, avatar_url: row.avatar_url, role: row.role };
+function publicUser(row: {
+  user_id: string;
+  display_name: string;
+  nickname?: string | null;
+  avatar_url: string | null;
+  role: string;
+}): PublicUser {
+  return {
+    id: row.user_id,
+    display_name: row.display_name,
+    nickname: row.nickname ?? null,
+    avatar_url: row.avatar_url,
+    role: row.role,
+  };
 }
 
 let profileCache = new Map<string, ProfileRow>();
@@ -465,6 +479,8 @@ export const api = {
 
   async patchMe(body: {
     display_name?: string;
+    /** 닉네임 — 비우면(null 또는 빈 문자열) 성명만 쓰게 된다. */
+    nickname?: string | null;
     checklist_visibility?: 'school' | 'private';
     /** 프로필 사진 — null 이면 이름 첫 글자(이니셜)로 되돌린다. */
     avatar_url?: string | null;
@@ -474,6 +490,11 @@ export const api = {
     const user = await authUser();
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (body.display_name !== undefined) patch.display_name = body.display_name.trim().slice(0, 40);
+    if (body.nickname !== undefined) {
+      // 앞뒤 공백을 지우고 20자까지만 — 비어 있으면 null 로 저장해 성명 표시로 돌아간다.
+      const nick = (body.nickname ?? '').trim().slice(0, 20);
+      patch.nickname = nick.length > 0 ? nick : null;
+    }
     if (body.checklist_visibility !== undefined) patch.checklist_visibility = body.checklist_visibility;
     if (body.hide_follow_counts !== undefined) patch.hide_follow_counts = body.hide_follow_counts;
     if (body.avatar_url !== undefined) {
@@ -987,7 +1008,7 @@ export const api = {
     const now = new Date().toISOString();
     return {
       id: conversationId,
-      partner: partnerRow ? publicUser(partnerRow) : { id: userId, display_name: '친구', avatar_url: null, role: 'student' },
+      partner: partnerRow ? publicUser(partnerRow) : { id: userId, display_name: '친구', nickname: null, avatar_url: null, role: 'student' },
       last_message: null,
       unread_count: 0,
       created_at: now,
@@ -1035,7 +1056,7 @@ export const api = {
       conversation_id: conversationId,
       partner: partnerRow
         ? publicUser(partnerRow)
-        : { id: partnerId ?? '', display_name: '친구', avatar_url: null, role: 'student' },
+        : { id: partnerId ?? '', display_name: '친구', nickname: null, avatar_url: null, role: 'student' },
       items,
       has_more: false,
     };
@@ -1175,7 +1196,7 @@ export const api = {
         return {
           user: profile
             ? publicUser(profile)
-            : { id: item.invitee_id, display_name: '친구', avatar_url: null, role: 'student' },
+            : { id: item.invitee_id, display_name: '친구', nickname: null, avatar_url: null, role: 'student' },
           status: item.status as 'pending' | 'accepted' | 'declined' | 'cancelled',
           ...metricsFor(scope, byUser.get(item.invitee_id) ?? []),
         };
@@ -1183,7 +1204,7 @@ export const api = {
 
     return {
       goal: goalOut(row, groupByBook(await myCompletions(user.id))),
-      owner: ownerRow ? publicUser(ownerRow) : { id: row.user_id, display_name: '나', avatar_url: null, role: 'student' },
+      owner: ownerRow ? publicUser(ownerRow) : { id: row.user_id, display_name: '나', nickname: null, avatar_url: null, role: 'student' },
       participants,
     };
   },
@@ -1217,7 +1238,7 @@ export const api = {
             end_date: row.end_date,
             status: row.status,
           },
-          owner: ownerRow ? publicUser(ownerRow) : { id: row.user_id, display_name: '친구', avatar_url: null, role: 'student' },
+          owner: ownerRow ? publicUser(ownerRow) : { id: row.user_id, display_name: '친구', nickname: null, avatar_url: null, role: 'student' },
           completed_chapters: completed,
           chapters_total: total,
           percent: total ? Math.round((completed / total) * 1000) / 10 : 0,
@@ -1264,7 +1285,7 @@ export const api = {
       })),
       members: memberIds.map((id) => {
         const row = map.get(id);
-        return row ? publicUser(row) : { id, display_name: '친구', avatar_url: null, role: 'student' };
+        return row ? publicUser(row) : { id, display_name: '친구', nickname: null, avatar_url: null, role: 'student' };
       }),
       server_time: new Date().toISOString(),
     };
@@ -1475,7 +1496,7 @@ export const api = {
       id: row.id,
       author: author
         ? publicUser(author)
-        : { id: row.user_id, display_name: '나', avatar_url: null, role: 'student' },
+        : { id: row.user_id, display_name: '나', nickname: null, avatar_url: null, role: 'student' },
       body: row.body,
       mine: true,
       created_at: row.created_at,
@@ -1715,7 +1736,7 @@ async function invitationsOut(rows: InvitationRow[]): Promise<Invitation[]> {
     const goal = goalMap.get(row.goal_id);
     const inviter = map.get(row.inviter_id);
     const invitee = map.get(row.invitee_id);
-    const fallback = { id: '', display_name: '친구', avatar_url: null, role: 'student' };
+    const fallback = { id: '', display_name: '친구', nickname: null, avatar_url: null, role: 'student' };
     return {
       id: row.id,
       goal: goal
@@ -1758,7 +1779,7 @@ async function gratitudeDay(userId: string, date?: string): Promise<GratitudeDay
   const me = (await authUser()).id;
   const items: GratitudeEntry[] = rows.map((row, index) => ({
     id: row.id,
-    user: owner ? publicUser(owner) : { id: userId, display_name: '친구', avatar_url: null, role: 'student' },
+    user: owner ? publicUser(owner) : { id: userId, display_name: '친구', nickname: null, avatar_url: null, role: 'student' },
     body: row.body,
     index: index + 1,
     mine: row.user_id === me,
@@ -1802,7 +1823,7 @@ async function gratitudeChallenge(date?: string): Promise<GratitudeChallenge> {
     const row = map.get(userId);
     return {
       rank: index + 1,
-      user: row ? publicUser(row) : { id: userId, display_name: '친구', avatar_url: null, role: 'student' },
+      user: row ? publicUser(row) : { id: userId, display_name: '친구', nickname: null, avatar_url: null, role: 'student' },
       count: info.count,
       last_created_at: info.last,
     };
@@ -1856,7 +1877,7 @@ async function gratitudeHistory(): Promise<GratitudeHistoryDay[]> {
         id: row.id,
         user: owner
           ? publicUser(owner)
-          : { id: me, display_name: '나', avatar_url: null, role: 'student' },
+          : { id: me, display_name: '나', nickname: null, avatar_url: null, role: 'student' },
         body: row.body,
         index: index + 1,
         mine: true,
@@ -1900,7 +1921,7 @@ type MeditationCommentRow = {
 };
 
 function fallbackUser(id: string): PublicUser {
-  return { id, display_name: '친구', avatar_url: null, role: 'student' };
+  return { id, display_name: '친구', nickname: null, avatar_url: null, role: 'student' };
 }
 
 /** 글 목록 → 화면용. 공감 수·내 공감 여부·댓글 수를 함께 붙인다. */

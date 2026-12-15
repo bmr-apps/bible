@@ -6,7 +6,7 @@ import { ProgressRing } from "../components/ProgressRing";
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
 import { useAuth } from "../auth/AuthContext";
-import { formatPercent, roleLabel } from "../lib/format";
+import { formatPercent, nameWithNickname, roleLabel } from "../lib/format";
 import { ROUTES } from "../lib/routes";
 
 export function PersonPage() {
@@ -198,7 +198,7 @@ export function PersonPage() {
           </p>
           <div className="person-title">
             <Avatar name={profile.user.display_name} url={profile.user.avatar_url} />
-            <h1>{profile.user.display_name}</h1>
+            <h1>{nameWithNickname(profile.user)}</h1>
           </div>
           <p className="page-copy">
             {profile.follow_counts_hidden

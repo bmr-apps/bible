@@ -952,49 +952,27 @@ export const api = {
     const user = await authUser();
     if (userId === user.id) throw new ApiError(400, 'cannot_message_self', '자기 자신과는 대화를 시작할 수 없습니다.');
 
-    const { data: mine, error: mineError } = await db
-      .from('conversation_members')
-      .select('conversation_id')
-      .eq('user_id', user.id);
-    if (mineError) fail(mineError, '대화를 시작하지 못했습니다.');
-    const ids = ((mine ?? []) as { conversation_id: string }[]).map((row) => row.conversation_id);
-    if (ids.length > 0) {
-      const { data: all } = await db
-        .from('conversation_members')
-        .select('conversation_id, user_id')
-        .in('conversation_id', ids);
-      const rows = (all ?? []) as { conversation_id: string; user_id: string }[];
-      const found = ids.find((id) => {
-        const members = rows.filter((row) => row.conversation_id === id).map((row) => row.user_id);
-        return members.length === 2 && members.includes(userId);
-      });
-      if (found) {
-        const conversation = (await api.getConversations()).items.find((item) => item.id === found);
-        if (conversation) return conversation;
-      }
-    }
-
-    const { data: created, error } = await db.from('conversations').insert({}).select('*').single();
+    // 대화 행 + 두 사람의 멤버 행을 DB 함수(security definer)가 한 번에 만든다.
+    // 앱에서 conversations 에 먼저 insert 하면 아직 멤버가 아니라 RLS(42501)에 막힌다.
+    const { data, error } = await db.rpc('create_direct_conversation', { partner_id: userId });
     if (error) fail(error, '대화를 시작하지 못했습니다.');
-    const conversationId = (created as { id: string; created_at: string; updated_at: string }).id;
-    const { error: memberError } = await db
-      .from('conversation_members')
-      .insert([{ conversation_id: conversationId, user_id: user.id }]);
-    if (memberError) fail(memberError, '대화를 시작하지 못했습니다.');
-    const { error: partnerError } = await db
-      .from('conversation_members')
-      .insert([{ conversation_id: conversationId, user_id: userId }]);
-    if (partnerError) fail(partnerError, '대화를 시작하지 못했습니다.');
+    const conversationId = String(data ?? '');
+    if (!conversationId) fail(null, '대화를 시작하지 못했습니다.');
+
+    // 방금 만든(또는 있던) 대화를 목록에서 찾아 화면이 쓰는 모양으로 돌려준다.
+    const existing = (await api.getConversations()).items.find((item) => item.id === conversationId);
+    if (existing) return existing;
 
     const map = await profilesByIds([userId]);
     const partnerRow = map.get(userId);
+    const now = new Date().toISOString();
     return {
       id: conversationId,
       partner: partnerRow ? publicUser(partnerRow) : { id: userId, display_name: '친구', avatar_url: null, role: 'student' },
       last_message: null,
       unread_count: 0,
-      created_at: (created as { created_at: string }).created_at,
-      updated_at: (created as { created_at: string }).created_at,
+      created_at: now,
+      updated_at: now,
     };
   },
 

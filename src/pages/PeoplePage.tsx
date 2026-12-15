@@ -4,8 +4,7 @@ import { api, ApiError } from "../api/client";
 import type { FollowList, UserCard, UserSearchItem } from "../api/types";
 import { useToast } from "../components/Toast";
 import { formatPercent, roleLabel } from "../lib/format";
-import { ROUTES } from "../lib/routes";
-import { personPath } from "../lib/routes";
+import { ROUTES, personPath } from "../lib/routes";
 
 type Tab = "search" | "following" | "followers";
 

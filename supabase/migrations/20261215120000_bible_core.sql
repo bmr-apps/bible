@@ -134,7 +134,7 @@ create table if not exists bible.legacy_imports (
   imported_at timestamptz not null default now(),
   claimed_at timestamptz
 );
-create unique index if not exists legacy_imports_email_key on bible.legacy_imports (lower(email));
+create unique index if not exists legacy_imports_email_key on bible.legacy_imports (email);
 
 -- ── 도우미 함수(참/거짓만 돌려준다) ───────────────────────────────────────
 create or replace function bible.is_school_user() returns boolean
@@ -354,7 +354,7 @@ grant insert, update, delete on bible.reading_completions, bible.goals, bible.go
 grant insert, update on bible.conversations, bible.conversation_members to authenticated;
 grant insert on bible.messages to authenticated;
 grant insert on bible.legacy_imports to authenticated;
-grant update (claimed_at) on bible.legacy_imports to authenticated;
+grant update (payload, imported_at, claimed_at) on bible.legacy_imports to authenticated;
 grant usage, select on all sequences in schema bible to authenticated;
 
 -- ── 진행률 요약 보기(남의 읽기표는 RLS 가 공개한 사람만 남긴다) ────────────

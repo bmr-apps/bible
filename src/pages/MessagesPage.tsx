@@ -4,8 +4,7 @@ import { api, ApiError } from "../api/client";
 import type { Conversation, MessageList } from "../api/types";
 import { useToast } from "../components/Toast";
 import { formatRelativeTime } from "../lib/format";
-import { ROUTES } from "../lib/routes";
-import { messagePath, personPath } from "../lib/routes";
+import { ROUTES, messagePath, personPath } from "../lib/routes";
 
 export function MessagesPage() {
   const { conversationId } = useParams();

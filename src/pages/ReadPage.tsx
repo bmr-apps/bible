@@ -6,8 +6,7 @@ import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
 import { chapterHref, formatPercent } from "../lib/format";
 import { local } from "../store.js";
-import { ROUTES } from "../lib/routes";
-import { readPath } from "../lib/routes";
+import { ROUTES, readPath } from "../lib/routes";
 
 const FONT_KEY = "reader.fontSize"; // store.js 가 앞에 "bible:" 를 붙인다
 const FONT_MIN = 16;

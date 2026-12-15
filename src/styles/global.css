@@ -3284,7 +3284,7 @@ html[data-theme="sky"] .content {
   background-repeat: no-repeat;
   background-position: right 4px top 2px, right 120px top 36px, right 14px top 12px,
     left 14px bottom 12px;
-  background-size: 300px auto, min(62px, 15vw) auto, min(96px, 23vw) auto, 68px auto;
+  background-size: min(268px, 62vw) auto, min(62px, 15vw) auto, min(96px, 23vw) auto, 68px auto;
 }
 
 /* 스카이 테마도 그림 자리를 비워 둔다(구름은 옅게 카드 뒤로 이어져도 괜찮다). */

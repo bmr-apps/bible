@@ -20,8 +20,11 @@ import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
 import { formatKoDateWithDay } from "../lib/format";
 
-const VERSE_TEXT =
-  "범사에 감사하라 이것이 그리스도 예수 안에서 너희를 향하신 하나님의 뜻이니라";
+// 오늘의 말씀 — 정확히 두 줄로 끊어 보여 준다.
+const VERSE_LINES = [
+  "범사에 감사하라 이것이 그리스도 예수 안에서",
+  "너희를 향하신 하나님의 뜻이니라.",
+];
 const VERSE_REF = "데살로니가전서 5:18";
 const INPUT_PLACEHOLDER = "여호와께 감사하라 그는 선하시며 그 인자하심이 영원함이로다";
 const MAX_LENGTH = 50;
@@ -440,7 +443,14 @@ export function GratitudePage() {
       ) : (
         <>
           <section className="card gratitude-verse" aria-label="오늘의 말씀">
-            <p className="gratitude-verse-text">{VERSE_TEXT}</p>
+            <p className="gratitude-verse-text">
+              {VERSE_LINES.map((line, index) => (
+                <span key={line}>
+                  {line}
+                  {index < VERSE_LINES.length - 1 && <br />}
+                </span>
+              ))}
+            </p>
             <p className="gratitude-verse-ref">{VERSE_REF}</p>
           </section>
 

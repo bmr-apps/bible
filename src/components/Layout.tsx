@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { SettingsDialog } from "./SettingsDialog";
+import { WelcomeDialog } from "./WelcomeDialog";
 import {
   BookIcon,
   GearIcon,
@@ -54,6 +55,8 @@ function currentTitle(pathname: string): string {
   return TITLES[pathname] ?? "별무리 성경읽기";
 }
 
+const ONBOARDED_KEY = "onboarded";
+
 const SEEN_KEYS = {
   meditation: "notify.seen.meditation",
   following: "notify.seen.following",
@@ -73,6 +76,12 @@ export function Layout() {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  // 처음 로그인한 브라우저에만 웰컴 설정 창을 띄운다(bible:onboarded 가 없을 때 한 번).
+  const [welcomeOpen, setWelcomeOpen] = useState(() => local.get(ONBOARDED_KEY) !== "1");
+  const finishWelcome = useCallback(() => {
+    local.set(ONBOARDED_KEY, "1");
+    setWelcomeOpen(false);
+  }, []);
   const [unread, setUnread] = useState(0);
   const [badges, setBadges] = useState({ meditation: 0, following: 0, gratitude: 0, goal: 0 });
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -435,7 +444,8 @@ export function Layout() {
         ))}
       </nav>
 
-      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsDialog open={settingsOpen && !welcomeOpen} onClose={() => setSettingsOpen(false)} />
+      <WelcomeDialog open={welcomeOpen} onDone={finishWelcome} />
     </div>
   );
 }

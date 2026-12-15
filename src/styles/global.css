@@ -1201,6 +1201,18 @@ html[data-theme="dark"] .brand-mark {
   margin: 0 auto;
 }
 
+/* 넓은 화면: 흰 카드는 넓은데 본문만 가운데 좁은 기둥에 갇혀 좌우 빈 여백이 크던 것을 넓힌다.
+   한 줄이 지나치게 길어 읽기 힘들지 않도록 폭은 52em(본문 보통 크기에서 한글 약 50자)에서 멈춘다. */
+@media (min-width: 1021px) {
+  .reader-body {
+    padding: 26px 30px 28px;
+  }
+
+  .verses {
+    max-width: min(100%, 52em);
+  }
+}
+
 .verse {
   margin-bottom: 0.5em;
   text-align: justify;
@@ -3257,12 +3269,13 @@ html[data-theme="dark"] .brand-mark {
 /* ── 파스텔 테마 클립아트 (images 생성 · 투명 PNG) ───── */
 /* 양·책·별 그림이 잘리지 않도록 그림 전체가 들어가는 크기와 위치에 두고,
    은은한 워터마크가 되도록 반투명 PNG(art-soft)를 쓴다. */
-/* 넓은 화면: 카드 바깥 오른쪽 여백에 그림을 크게 앉힌다(카드·글자에 가리지 않는다). */
+/* 넓은 화면: 카드 바깥 오른쪽 여백에 그림을 크게 앉힌다(카드·글자에 가리지 않는다).
+   모서리에 붙지 않게 조금 왼쪽 위로 물려, 카드 오른쪽 위 모서리 뒤로 책등이 살짝 비치게 둔다. */
 @media (min-width: 1400px) {
   html[data-theme="pastel"] .main {
     background-image: url("../assets/pastel/art-soft.png");
     background-repeat: no-repeat;
-    background-position: right 20px top 116px;
+    background-position: right 46px top 92px;
     background-size: 268px auto;
   }
 }
@@ -3291,6 +3304,11 @@ html[data-theme="dark"] .brand-mark {
 
 html[data-theme="pastel"] .gratitude-verse {
   background: linear-gradient(180deg, var(--paper) 0%, rgba(253, 234, 169, 0.28) 100%);
+}
+
+/* 겹쳐 뜨는 창(설정·팝업·프로필 메뉴·로그인 카드)은 뒤 글자가 비치면 읽기 어려우니 불투명 종이로 둔다. */
+html[data-theme="pastel"] :is(.settings-modal, .gratitude-modal, .profile-menu, .login-card) {
+  background-color: #fffdf6;
 }
 
 /* ── 파스텔 스카이 테마 클립아트 — 하얀 구름과 작은 별만 ────────────────── */
@@ -3338,6 +3356,275 @@ html[data-theme="sky"] .gratitude-verse {
   overflow-y: auto;
   padding: 20px 22px 22px;
   overscroll-behavior: contain;
+}
+
+/* ── 첫 로그인 웰컴 설정 ─────────────────────────────── */
+/* 테마·글씨체·글자 크기를 고르는 대로 미리보기 박스가 바로 따라온다. */
+.welcome-backdrop {
+  z-index: 70;
+}
+
+.welcome-modal {
+  width: 100%;
+  max-width: 620px;
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 22px 24px 20px;
+  overscroll-behavior: contain;
+}
+
+.welcome-hero {
+  text-align: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.welcome-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  margin: 0 auto 10px;
+  border-radius: 14px;
+  background: var(--green-tint);
+  color: var(--green-deep);
+  font-size: 21px;
+  line-height: 1;
+}
+
+.welcome-hero h2 {
+  font-size: 19px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  margin: 4px 0 6px;
+}
+
+.welcome-copy {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.welcome-section {
+  padding-top: 12px;
+}
+
+.welcome-section h3 {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 7px;
+}
+
+.welcome-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.welcome-theme {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--paper-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    background 0.12s ease;
+}
+
+.welcome-theme:hover {
+  border-color: var(--green);
+}
+
+.welcome-theme.selected {
+  border-color: var(--accent);
+  background: var(--green-tint);
+}
+
+.welcome-theme strong {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.welcome-theme.selected strong {
+  color: var(--green-deep);
+}
+
+.welcome-theme .theme-preview {
+  width: 34px;
+  height: 26px;
+  padding: 4px;
+  border-radius: 7px;
+}
+
+.welcome-font-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.welcome-font {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--paper-2);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    background 0.12s ease;
+}
+
+.welcome-font:hover {
+  border-color: var(--green);
+}
+
+.welcome-font.selected {
+  border-color: var(--accent);
+  background: var(--green-tint);
+}
+
+.welcome-font strong {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.welcome-font.selected strong {
+  color: var(--green-deep);
+}
+
+.welcome-font-sample {
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.welcome-font-sample.font-myeongjo {
+  font-family: var(--font-stack-myeongjo);
+}
+
+.welcome-font-sample.font-nanumround {
+  font-family: var(--font-stack-nanumround);
+}
+
+.welcome-font-sample.font-pretendard {
+  font-family: var(--font-stack-pretendard);
+}
+
+.welcome-font-sample.font-malgun {
+  font-family: var(--font-stack-malgun);
+}
+
+.welcome-seg {
+  display: flex;
+  width: 100%;
+}
+
+.welcome-seg .seg-btn {
+  flex: 1;
+}
+
+.welcome-preview {
+  margin-top: 14px;
+  padding: 11px 12px 9px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.welcome-preview-label {
+  margin-bottom: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.welcome-preview-card {
+  padding: 12px 14px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.welcome-preview-verse {
+  font-family: var(--font-read);
+  font-size: var(--welcome-preview-size, 18px);
+  line-height: 1.8;
+  color: var(--ink);
+  word-break: keep-all;
+  text-align: justify;
+}
+
+.welcome-preview-num {
+  display: inline-block;
+  min-width: 1.4em;
+  margin-right: 0.35em;
+  color: var(--green-deep);
+  font-family: var(--font-ui);
+  font-size: 0.62em;
+  font-weight: 700;
+  vertical-align: 0.5em;
+}
+
+.welcome-preview-meta {
+  margin-top: 7px;
+  text-align: right;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.welcome-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.welcome-note {
+  margin-top: 8px;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .welcome-modal {
+    max-height: 92vh;
+    padding: 18px 16px 16px;
+  }
+
+  .welcome-hero h2 {
+    font-size: 17px;
+  }
+
+  .welcome-theme-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .welcome-actions {
+    flex-direction: column-reverse;
+  }
+
+  .welcome-actions :is(.primary-btn, .secondary-btn) {
+    width: 100%;
+  }
 }
 
 .settings-body {

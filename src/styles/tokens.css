@@ -126,8 +126,10 @@ html:is([data-theme="default"], [data-theme="vivid"]) {
    글자는 진한 갈색으로 눌러 종이·배경 어디에 놓여도 또렷하게 읽히도록 한다. */
 html[data-theme="pastel"] {
   --bg: #fdf7e6;
-  --paper: #fffdf6;
-  --paper-2: #fef9ec;
+  /* 카드는 살짝 비치는 종이 — 뒤에 앉은 양·책 그림이 은은하게 비쳐 보이도록 0.86 불투명.
+     글자는 진한 갈색이라 비침 위에서도 또렷하게 읽힌다. */
+  --paper: rgba(255, 253, 248, 0.86);
+  --paper-2: rgba(254, 249, 236, 0.92);
   --ink: #3a2e1e;
   --ink-2: #574528;
   --muted: #7b6a4e;
@@ -148,7 +150,7 @@ html[data-theme="pastel"] {
   --accent-ink: #fffdf2;
   --danger: #9c3f28;
   --danger-tint: #fbe4d8;
-  --ch-bg: #fffdf4;
+  --ch-bg: rgba(255, 253, 244, 0.9);
   --ch-line: #e9d9b4;
   --ch-ink: #7b6845;
   --ch-done-bg: #fbe9a9;

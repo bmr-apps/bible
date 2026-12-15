@@ -3256,11 +3256,12 @@ html[data-theme="pastel"] .content {
   background-size: min(330px, 66vw) auto;
 }
 
-/* 좁은 화면에서도 가장자리에 닿지 않게 조금 줄여 오른쪽 위에 앉힌다. */
+/* 휴대폰에서는 글자와 겹치지 않도록 그림을 페이지 아래(고정 메뉴 위)로 내린다. */
 @media (max-width: 760px) {
   html[data-theme="pastel"] .content {
-    background-position: right 8px top 4px;
-    background-size: min(224px, 62vw) auto;
+    background-position: right 8px bottom 96px;
+    background-size: min(196px, 54vw) auto;
+    padding-bottom: 226px;
   }
 }
 
@@ -3297,10 +3298,11 @@ html[data-theme="sky"] .content {
 
 @media (max-width: 760px) {
   html[data-theme="sky"] .content {
-    background-position: right 6px top 2px, left 30% bottom 110px, right 8px bottom 92px,
-      left 10px bottom 196px, left 16px bottom 250px, right 30% bottom 40px;
-    background-size: min(230px, 64vw) auto, min(56px, 15vw) auto, min(96px, 24vw) auto,
-      min(52px, 13vw) auto, 14px auto, 10px auto;
+    background-position: right 2px top 2px, left 30% bottom 120px, right 8px bottom 96px,
+      left 10px bottom 210px, left 16px bottom 268px, right 30% bottom 40px;
+    background-size: min(198px, 58vw) auto, min(54px, 15vw) auto, min(92px, 24vw) auto,
+      min(48px, 13vw) auto, 13px auto, 10px auto;
+    padding-bottom: 300px;
   }
 }
 

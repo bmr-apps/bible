@@ -3377,8 +3377,9 @@ html[data-theme="sky"] .content {
   background-image: url("../assets/sky/cloud-white.png"), url("../assets/sky/cloud-white.png"),
     url("../assets/sky/star.png");
   background-repeat: no-repeat;
-  background-position: right -34px top 6px, right 30% bottom 18px, left 28% bottom 34px;
-  background-size: min(400px, 72vw) auto, min(148px, 26vw) auto, 14px auto;
+  /* 큰 구름은 화면 오른쪽에 붙여 두되, 잘리지 않도록 안쪽으로 12px 물린다. */
+  background-position: right 12px top 10px, right 30% bottom 18px, left 28% bottom 34px;
+  background-size: min(360px, 68vw) auto, min(148px, 26vw) auto, 14px auto;
 }
 
 /* 넓은 화면에서는 카드 바깥 좌우 여백에 작은 구름과 별을 하나씩 더 둔다. */
@@ -3394,14 +3395,52 @@ html[data-theme="sky"] .content {
 
 @media (max-width: 760px) {
   html[data-theme="sky"] .content {
-    background-position: right -24px top 2px, right 12% bottom 128px, left 32% bottom 58px;
-    background-size: min(218px, 62vw) auto, min(104px, 28vw) auto, 11px auto;
+    background-position: right 6px top 4px, right 12% bottom 128px, left 32% bottom 58px;
+    background-size: min(218px, 58vw) auto, min(104px, 28vw) auto, 11px auto;
     padding-bottom: 190px;
   }
 }
 
 html[data-theme="sky"] .gratitude-verse {
   background: linear-gradient(180deg, var(--paper) 0%, rgba(213, 233, 250, 0.55) 100%);
+}
+
+/* 겹쳐 뜨는 창은 뒤 구름·글자가 비치지 않도록 불투명 흰 종이로 둔다. */
+html[data-theme="sky"] :is(.settings-modal, .gratitude-modal, .profile-menu, .login-card) {
+  background-color: #ffffff;
+}
+
+/* ── 파스텔 핑크 테마 — 연분홍 편지지 ───────────────────── */
+/* 도트가 흩뿌려진 연분홍 바탕 위에 흰 편지지 카드가 앉는다. */
+html[data-theme="pink"] .main {
+  background-color: var(--bg);
+  background-image: url("../assets/pink/dots.png");
+  background-repeat: repeat;
+}
+
+/* 성경 읽기 카드 위 — 손그림 빨간 하트 작은 장식(가운데 위) */
+html[data-theme="pink"] .reader-card {
+  position: relative;
+}
+
+html[data-theme="pink"] .reader-card::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  width: 24px;
+  height: 22px;
+  transform: translateX(-50%) rotate(-4deg);
+  background: url("../assets/pink/heart.svg") no-repeat center / contain;
+  pointer-events: none;
+}
+
+html[data-theme="pink"] .gratitude-verse {
+  background: linear-gradient(180deg, var(--paper) 0%, rgba(251, 211, 217, 0.55) 100%);
+}
+
+html[data-theme="pink"] :is(.settings-modal, .gratitude-modal, .profile-menu, .login-card) {
+  background-color: #fffdfd;
 }
 
 /* ── 읽기 화면 줄간격 설정 ───────────────────────────── */
@@ -4638,6 +4677,24 @@ html[data-theme="night"] .content {
 .theme-preview.night {
   background: #0b1020;
   border-color: #2f3c66;
+}
+
+/* 테마 미리보기 — 파스텔 핑크 */
+.theme-preview.pink {
+  background: #fde4dd;
+  border-color: #f3cdc4;
+}
+
+.theme-preview.pink i:nth-child(1) {
+  background: #d43f58;
+}
+
+.theme-preview.pink i:nth-child(2) {
+  background: #f2a297;
+}
+
+.theme-preview.pink i:nth-child(3) {
+  background: #fffdfd;
 }
 
 .theme-preview.night i:nth-child(1) {

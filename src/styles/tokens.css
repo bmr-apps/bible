@@ -161,11 +161,12 @@ html[data-theme="pastel"] {
 }
 
 /* ③ 파스텔 스카이 — 구름·비둘기·아기 양 클립아트, 맑은 하늘색 파스텔.
-   글자·카드 테두리·버튼은 진한 네이비/슬레이트로 대비를 크게 준다. */
+   글자·카드 테두리·버튼은 진한 네이비/슬레이트로 대비를 크게 준다.
+   카드는 살짝 비치는 흰 종이 — 뒤에 뜬 구름이 은은하게 비쳐 보인다. */
 html[data-theme="sky"] {
   --bg: #e9f3fb;
-  --paper: #ffffff;
-  --paper-2: #f3f9fe;
+  --paper: rgba(255, 255, 255, 0.86);
+  --paper-2: rgba(243, 249, 254, 0.92);
   --ink: #14263a;
   --ink-2: #2d4257;
   --muted: #546b80;
@@ -299,6 +300,41 @@ html[data-theme="night"] {
   --ch-done-ink: #dfe9ff;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   --shadow-lg: 0 24px 70px rgba(0, 0, 0, 0.6);
+}
+
+/* ⑦ 파스텔 핑크 — 연분홍 편지지. 도트가 흩뿌려진 분홍 바탕에 흰 편지지 카드, 체리 하트 포인트 */
+html[data-theme="pink"] {
+  --bg: #fde4dd;
+  --paper: #fffdfd;
+  --paper-2: #fdf1ee;
+  --ink: #3b2328;
+  --ink-2: #5b3b41;
+  --muted: #8b6a70;
+  --line: #f3cdc4;
+  --line-soft: #f9e2db;
+  --green: #c9556a;
+  --green-deep: #a83b50;
+  --green-tint: #fde3e4;
+  --blue: #dfeaf6;
+  --blue-ink: #3d6382;
+  --pink: #fbd3d9;
+  --pink-ink: #a53348;
+  --lilac: #efe4f7;
+  --lilac-ink: #6a5290;
+  --gold: #fde7c6;
+  --gold-ink: #8a5a12;
+  --accent: #d43f58;
+  --accent-ink: #fffdfd;
+  --danger: #b02a3c;
+  --danger-tint: #fbe0e2;
+  --ch-bg: #fffdfd;
+  --ch-line: #f0cbc3;
+  --ch-ink: #8b6a70;
+  --ch-done-bg: #fbd3d9;
+  --ch-done-line: #f3b6c1;
+  --ch-done-ink: #8e2338;
+  --shadow: 0 10px 26px rgba(180, 70, 90, 0.12);
+  --shadow-lg: 0 24px 70px rgba(150, 50, 70, 0.2);
 }
 
 /* ── 성경 본문 글씨체 4종 — 설정의 고른 값을 html[data-reader-font] 로 받는다. ── */

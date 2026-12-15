@@ -4898,12 +4898,13 @@ html[data-theme="night"] .nav-btn.active {
   color: var(--ink);
 }
 
-/* 밤하늘 로고 배지 — 어두운 밤하늘 위에서도 성경책&양 그림이 또렷하게 보이도록
-   은빛 화이트 배지에 원본 색 그대로(필터 없이) 올린다. */
+/* 밤하늘 로고 배지 — Dark 모드(data-theme="dark")의 .brand-mark 와 색을 똑같이 맞춘다.
+   배경·테두리·그림자·색감 필터를 Dark 와 동일하게 두어 두 테마의 로고 배지가 같게 보인다. */
 html[data-theme="night"] .brand-mark {
-  background-color: #f5f7fc;
-  border-color: rgba(232, 201, 128, 0.42);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 4px 14px rgba(6, 10, 22, 0.45);
+  background-color: #22303a;
+  border-color: #33454f;
+  box-shadow: none;
+  filter: brightness(0.9) saturate(0.9);
 }
 
 /* 밤하늘 사이드바 이름 — 별빛 골드 대신 은빛 밝은 회색. (상단 바 BMR SCHOOL 은 골드 그대로) */

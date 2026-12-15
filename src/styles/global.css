@@ -3478,8 +3478,8 @@ html[data-theme="pink"] .content::before {
 
 /* 작은 하트 · 큰 하트 오른쪽 위(편지지 오른쪽 위 귀퉁이) */
 html[data-theme="pink"] .content::after {
-  top: 96px;
-  right: -20px;
+  top: 58px;
+  right: -70px;
   width: 56px;
   height: 53px;
   background-image: url("../assets/pink/heart-crayon-tilt.png");

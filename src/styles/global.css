@@ -4118,3 +4118,81 @@ button.nav-btn {
     display: none;
   }
 }
+
+/* ── 밤하늘 테마 — 별이 반짝이는 밤하늘 배경 ──────────────────────── */
+html[data-theme="night"] body {
+  background: #070b17;
+}
+
+html[data-theme="night"] .app-shell {
+  background-color: #070b17;
+  background-image: radial-gradient(ellipse 80% 55% at 72% -12%, rgba(58, 74, 138, 0.5), transparent 70%),
+    radial-gradient(ellipse 60% 45% at 8% 18%, rgba(38, 52, 104, 0.45), transparent 72%),
+    url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22240%22 height=%22240%22%3E%3Ccircle cx=%2277.7%22 cy=%2236.2%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.38%22/%3E%3Ccircle cx=%2287.8%22 cy=%2213.9%22 r=%221.0%22 fill=%22%23ffffff%22 opacity=%220.48%22/%3E%3Ccircle cx=%22104.1%22 cy=%2216.8%22 r=%220.6%22 fill=%22%23ffffff%22 opacity=%220.68%22/%3E%3Ccircle cx=%22198.4%22 cy=%2229.7%22 r=%220.7%22 fill=%22%23ffffff%22 opacity=%220.73%22/%3E%3Ccircle cx=%22138.5%22 cy=%2295.2%22 r=%220.7%22 fill=%22%23ffffff%22 opacity=%220.38%22/%3E%3Ccircle cx=%2269.5%22 cy=%2234.6%22 r=%220.6%22 fill=%22%23ffffff%22 opacity=%220.69%22/%3E%3Ccircle cx=%2224.7%22 cy=%22137.1%22 r=%220.7%22 fill=%22%23ffffff%22 opacity=%220.57%22/%3E%3Ccircle cx=%22135.4%22 cy=%22148.6%22 r=%220.9%22 fill=%22%23ffe9bf%22 opacity=%220.76%22/%3E%3Ccircle cx=%22186.5%22 cy=%22111.7%22 r=%220.9%22 fill=%22%23ffffff%22 opacity=%220.57%22/%3E%3Ccircle cx=%22190.7%22 cy=%22167.8%22 r=%220.7%22 fill=%22%23eef3ff%22 opacity=%220.4%22/%3E%3Ccircle cx=%22126.0%22 cy=%22210.0%22 r=%221.2%22 fill=%22%23ffffff%22 opacity=%220.62%22/%3E%3Ccircle cx=%2228.3%22 cy=%22100.3%22 r=%221.5%22 fill=%22%23ffe9bf%22 opacity=%220.56%22/%3E%3Ccircle cx=%22101.2%22 cy=%22230.9%22 r=%220.6%22 fill=%22%23eef3ff%22 opacity=%220.81%22/%3E%3Ccircle cx=%2281.6%22 cy=%2284.0%22 r=%220.9%22 fill=%22%23ffe9bf%22 opacity=%220.7%22/%3E%3Ccircle cx=%2216.5%22 cy=%2222.5%22 r=%220.8%22 fill=%22%23ffffff%22 opacity=%220.63%22/%3E%3Ccircle cx=%2214.6%22 cy=%22168.4%22 r=%221.2%22 fill=%22%23ffe9bf%22 opacity=%220.7%22/%3E%3Ccircle cx=%2268.3%22 cy=%2292.6%22 r=%221.2%22 fill=%22%23ffe9bf%22 opacity=%220.56%22/%3E%3Ccircle cx=%2285.3%22 cy=%22146.6%22 r=%220.9%22 fill=%22%23eef3ff%22 opacity=%220.39%22/%3E%3Ccircle cx=%2231.0%22 cy=%2259.4%22 r=%220.9%22 fill=%22%23ffe9bf%22 opacity=%220.9%22/%3E%3Ccircle cx=%2219.3%22 cy=%22107.8%22 r=%221.0%22 fill=%22%23ffffff%22 opacity=%220.52%22/%3E%3Ccircle cx=%22196.6%22 cy=%22207.4%22 r=%220.8%22 fill=%22%23eef3ff%22 opacity=%220.77%22/%3E%3Ccircle cx=%22163.9%22 cy=%2291.3%22 r=%220.7%22 fill=%22%23ffffff%22 opacity=%220.44%22/%3E%3Ccircle cx=%2236.3%22 cy=%22158.0%22 r=%220.6%22 fill=%22%23ffffff%22 opacity=%220.64%22/%3E%3Ccircle cx=%2263.1%22 cy=%221.0%22 r=%220.9%22 fill=%22%23eef3ff%22 opacity=%220.67%22/%3E%3Ccircle cx=%22228.7%22 cy=%22165.7%22 r=%221.0%22 fill=%22%23ffffff%22 opacity=%220.92%22/%3E%3Ccircle cx=%22109.6%22 cy=%22209.0%22 r=%221.5%22 fill=%22%23ffe9bf%22 opacity=%220.76%22/%3E%3Ccircle cx=%2260%22 cy=%2240%22 r=%221.9%22 fill=%22%23ffffff%22 opacity=%220.95%22/%3E%3Ccircle cx=%22180%22 cy=%22120%22 r=%221.7%22 fill=%22%23ffffff%22 opacity=%220.9%22/%3E%3Ccircle cx=%22120%22 cy=%22200%22 r=%221.6%22 fill=%22%23ffffff%22 opacity=%220.85%22/%3E%3Ccircle cx=%2230%22 cy=%22160%22 r=%221.4%22 fill=%22%23ffffff%22 opacity=%220.8%22/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #0a1024 0%, #070b17 55%, #04060d 100%);
+  background-repeat: no-repeat, no-repeat, repeat, no-repeat;
+  background-size: auto, auto, 240px 240px, auto;
+  background-attachment: scroll, scroll, scroll, scroll;
+}
+
+/* 글자가 놓이는 면은 어두운 반투명 카드로 — 별빛은 은은하게 비친다. */
+html[data-theme="night"] .card,
+html[data-theme="night"] .sidebar,
+html[data-theme="night"] .topbar {
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+html[data-theme="night"] .sidebar {
+  background: linear-gradient(180deg, rgba(14, 20, 38, 0.9) 0%, rgba(7, 11, 23, 0.94) 100%);
+  border-right: 1px solid var(--line);
+}
+
+html[data-theme="night"] .topbar {
+  background: rgba(10, 15, 30, 0.82);
+  border-bottom: 1px solid var(--line);
+}
+
+html[data-theme="night"] .nav-btn.active {
+  background: rgba(63, 84, 140, 0.42);
+  color: var(--ink);
+}
+
+html[data-theme="night"] .brand-mark {
+  background-color: #1b2440;
+  border-color: #334066;
+  filter: brightness(0.95) saturate(0.95);
+}
+
+/* 상단 중앙 학교 이름 — 별빛 골드 */
+html[data-theme="night"] .topbar-brand {
+  color: #e8c980;
+  text-shadow: 0 0 14px rgba(232, 201, 128, 0.35);
+}
+
+html[data-theme="night"] .brand-name {
+  color: #f4e7c6;
+}
+
+html[data-theme="night"] .reader-card,
+html[data-theme="night"] .content {
+  background-color: transparent;
+}
+
+/* 테마 미리보기 — 밤하늘 */
+.theme-preview.night {
+  background: #0b1020;
+  border-color: #2f3c66;
+}
+
+.theme-preview.night i:nth-child(1) {
+  background: #e8c980;
+}
+
+.theme-preview.night i:nth-child(2) {
+  background: #4a5b9e;
+}
+
+.theme-preview.night i:nth-child(3) {
+  background: #dfe6ff;
+}

@@ -9,6 +9,7 @@ export const THEMES = [
   { id: "sky", name: "파스텔 스카이", desc: "하얀 구름과 별, 맑은 하늘색" },
   { id: "classic", name: "정석", desc: "흰 배경 · 차분한 네이비" },
   { id: "dark", name: "다크", desc: "어두운 배경, 눈이 편하게" },
+  { id: "night", name: "밤하늘", desc: "별이 반짝이는 우주, 별빛 골드" },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]["id"];

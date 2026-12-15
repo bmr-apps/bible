@@ -264,6 +264,41 @@ html[data-theme="dark"] {
   --shadow-lg: 0 24px 70px rgba(0, 0, 0, 0.55);
 }
 
+/* ⑥ 밤하늘 — 별이 반짝이는 우주. 어두운 반투명 카드 위에 밝은 글자, 별빛 골드 포인트 */
+html[data-theme="night"] {
+  --bg: #070b17;
+  --paper: rgba(20, 28, 50, 0.88);
+  --paper-2: rgba(30, 41, 70, 0.82);
+  --ink: #f2f5ff;
+  --ink-2: #ccd4ea;
+  --muted: #a5b0cf;
+  --line: #2f3c66;
+  --line-soft: #232e50;
+  --green: #8fb4f2;
+  --green-deep: #c8d8ff;
+  --green-tint: rgba(56, 78, 126, 0.5);
+  --blue: rgba(40, 62, 104, 0.7);
+  --blue-ink: #a9c8f5;
+  --pink: rgba(72, 44, 62, 0.7);
+  --pink-ink: #f0b3c4;
+  --lilac: rgba(56, 48, 92, 0.7);
+  --lilac-ink: #cbbcff;
+  --gold: rgba(84, 68, 34, 0.62);
+  --gold-ink: #f0d193;
+  --accent: #e8c980;
+  --accent-ink: #1a2136;
+  --danger: #f0a08b;
+  --danger-tint: rgba(74, 36, 30, 0.7);
+  --ch-bg: rgba(24, 32, 55, 0.8);
+  --ch-line: #2f3c66;
+  --ch-ink: #a5b0cf;
+  --ch-done-bg: rgba(48, 74, 108, 0.8);
+  --ch-done-line: rgba(84, 118, 160, 0.9);
+  --ch-done-ink: #dfe9ff;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 70px rgba(0, 0, 0, 0.6);
+}
+
 /* ── 성경 본문 글씨체 4종 — 설정의 고른 값을 html[data-reader-font] 로 받는다. ── */
 html[data-reader-font="myeongjo"] {
   --font-read: var(--font-stack-myeongjo);

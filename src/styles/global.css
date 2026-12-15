@@ -3220,11 +3220,11 @@ html[data-theme="pastel"] {
 }
 
 html[data-theme="pastel"] .content {
-  background-image: linear-gradient(180deg, rgba(253, 247, 230, 0.62), rgba(253, 247, 230, 0.92)),
+  background-image: linear-gradient(180deg, rgba(253, 247, 230, 0.66), rgba(253, 247, 230, 0.94)),
     var(--pastel-art);
   background-repeat: no-repeat, no-repeat;
-  background-position: right -70px top -34px, right -70px top -34px;
-  background-size: 100% 100%, 320px auto;
+  background-position: right -96px top -58px, right -96px top -58px;
+  background-size: 100% 100%, 300px auto;
 }
 
 html[data-theme="pastel"] .brand-mark {

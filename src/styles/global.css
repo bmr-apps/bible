@@ -286,19 +286,22 @@ button:disabled {
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 4px;
+  gap: 12px;
+  padding: 0 2px;
 }
 
 .brand-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
-  /* 어느 테마에서나 같은 로고 그림(아기 양과 펼친 책)을 쓰고, 뒤 배경 톤만 테마에 맞춘다. */
-  background: var(--paper) url("../assets/pastel/art.png") no-repeat center / contain;
+  width: 50px;
+  height: 50px;
+  flex: 0 0 auto;
+  border-radius: 15px;
+  /* 어느 테마에서나 같은 로고 그림(아기 양과 펼친 책)을 쓰고, 뒤 배경 톤만 테마에 맞춘다.
+     그림이 배지 안에 꽉 차 보이도록 배지 폭보다 살짝 크게 채운다(넘치는 가장자리는 배지가 잘라 낸다).
+     원본보다 큰 화질(480px)을 써서 확대해도 또렷하다. */
+  background: var(--paper) url("../assets/pastel/art-soft.png") no-repeat center / 108% auto;
   border: 1px solid var(--line);
   color: transparent;
   font-size: 0;
@@ -330,15 +333,17 @@ html[data-theme="dark"] .brand-mark {
 }
 
 .brand-mark.big {
-  width: 56px;
-  height: 56px;
+  width: 84px;
+  height: 84px;
   font-size: 28px;
-  border-radius: 18px;
+  border-radius: 26px;
 }
 
 .brand-name {
   font-weight: 800;
+  font-size: 15px;
   letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 
 .brand-sub {
@@ -1716,6 +1721,13 @@ html[data-theme="dark"] .brand-mark {
     align-items: center;
     justify-content: space-between;
     padding: 12px 18px 4px;
+  }
+
+  /* 좀은 화면 상단 바가 너무 두꺼워지지 않게 배지만 한 단계 작게 쓴다. */
+  .mobile-head .brand-mark {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
   }
 
   .topbar {

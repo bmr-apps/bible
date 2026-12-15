@@ -39,6 +39,8 @@ import type {
   MeditationPostDetail,
   Message,
   MessageList,
+  Passage,
+  PassageVerse,
   Progress,
   ProgressBucket,
   PublicChecklist,
@@ -486,6 +488,38 @@ export const api = {
         completed: done.has(index + 1),
         content_status: 'available' as const,
       })),
+    };
+  },
+
+  /** 묵상 글에 곁들일 본문 — 고른 절 범위만 골라 돌려준다(합절은 겹치면 함께 넣는다). */
+  async getPassage(
+    bookId: string,
+    chapterNumber: number,
+    verseStart: number,
+    verseEnd: number,
+  ): Promise<Passage> {
+    const meta = BOOKS.find((book) => book.id === bookId);
+    if (!meta) throw new ApiError(404, 'book_not_found', '해당 성경을 찾을 수 없습니다.');
+    if (chapterNumber < 1 || chapterNumber > meta.chapter_count) {
+      throw new ApiError(404, 'chapter_not_found', `${meta.name_ko}은(는) ${meta.chapter_count}장까지 있습니다.`);
+    }
+    const start = Math.max(1, Math.round(verseStart));
+    const end = Math.max(start, Math.round(verseEnd));
+    const content = await loadBookContent(meta.canonical_order);
+    const verses = content.chapters[chapterNumber - 1] ?? [];
+    const picked: PassageVerse[] = verses
+      .filter((row) => {
+        const [from, to] = verseSpan(row);
+        return to >= start && from <= end;
+      })
+      .map((row) => ({ verse: row.verse, text: row.text, label: row.label ?? null }));
+    return {
+      book_name: meta.name_ko,
+      chapter_number: chapterNumber,
+      verse_start: start,
+      verse_end: end,
+      verses: picked,
+      copyright: TRANSLATION.copyright,
     };
   },
 
@@ -1726,6 +1760,8 @@ type MeditationRow = {
   user_id: string;
   book_id: string | null;
   chapter_number: number | null;
+  verse_start: number | null;
+  verse_end: number | null;
   title: string;
   body: string;
   created_at: string;
@@ -1777,6 +1813,8 @@ async function meditationOut(rows: MeditationRow[]): Promise<MeditationPost[]> {
       book_id: row.book_id,
       book_name: row.book_id ? bookName(row.book_id) : null,
       chapter_number: row.chapter_number,
+      verse_start: row.verse_start ?? null,
+      verse_end: row.verse_end ?? null,
       title: row.title,
       body: row.body,
       mine: row.user_id === me,
@@ -1835,12 +1873,34 @@ function cleanMeditation(input: MeditationInput) {
   }
   const bookId = input.book_id ? String(input.book_id) : null;
   const chapter = bookId ? Math.round(Number(input.chapter_number)) : NaN;
+  const chapterNumber = bookId && Number.isFinite(chapter) && chapter > 0 ? chapter : null;
   return {
     title,
     body,
     book_id: bookId,
-    chapter_number: bookId && Number.isFinite(chapter) && chapter > 0 ? chapter : null,
+    chapter_number: chapterNumber,
+    ...cleanVerseRange(input, chapterNumber),
   };
+}
+
+/** 절 범위 정리 — 장을 고르지 않았거나 절이 비면 둘 다 null(장만 고른 글). */
+function cleanVerseRange(
+  input: MeditationInput,
+  chapterNumber: number | null,
+): { verse_start: number | null; verse_end: number | null } {
+  if (!chapterNumber) return { verse_start: null, verse_end: null };
+  const start = Math.round(Number(input.verse_start));
+  const end = Math.round(Number(input.verse_end ?? input.verse_start));
+  if (!Number.isFinite(start) || start < 1) return { verse_start: null, verse_end: null };
+  const safeEnd = Number.isFinite(end) && end >= start ? end : start;
+  return { verse_start: start, verse_end: safeEnd };
+}
+
+/** 합절 표기("18-19")까지 고려한 절 범위. */
+function verseSpan(verse: { verse: number; label?: string | null }): [number, number] {
+  const label = (verse.label ?? '').match(/^(\d+)\s*[-~]\s*(\d+)$/);
+  if (label) return [Number(label[1]), Number(label[2])];
+  return [verse.verse, verse.verse];
 }
 // ── 예전 앱(Render·Supabase)에서 옮겨 온 기록 ─────────────────────────────
 //

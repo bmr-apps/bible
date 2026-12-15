@@ -1,0 +1,58 @@
+/* 성경 본문 글씨체 — npm 으로 함께 빌드한다(외부 CDN 없음, CSP style-src·font-src 'self').
+   나눔명조·나눔스퀘어라운드·프리텐다드는 모두 OFL(오픈 폰트 라이선스)이라 함께 배포할 수 있다.
+   브라우저는 실제로 쓰인 글씨체만 내려받는다(font-display: swap). */
+
+/* ① 기본 명조 — 나눔명조 */
+@font-face {
+  font-family: "나눔명조";
+  src: url("../../node_modules/@kfonts/nanum-myeongjo/NanumMyeongjo.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "나눔명조";
+  src: url("../../node_modules/@kfonts/nanum-myeongjo/NanumMyeongjoBold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ② 나눔스퀘어라운드 */
+@font-face {
+  font-family: "나눔스퀘어라운드";
+  src: url("../../node_modules/@kfonts/nanum-square-round/NanumSquareRoundR.woff2")
+    format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "나눔스퀘어라운드";
+  src: url("../../node_modules/@kfonts/nanum-square-round/NanumSquareRoundB.woff2")
+    format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ③ 프리텐다드 */
+@font-face {
+  font-family: "Pretendard";
+  src: url("../../node_modules/pretendard/dist/web/static/woff2/Pretendard-Regular.woff2")
+    format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Pretendard";
+  src: url("../../node_modules/pretendard/dist/web/static/woff2/Pretendard-Bold.woff2")
+    format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}

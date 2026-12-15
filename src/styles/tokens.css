@@ -1,154 +1,5 @@
 /* 별무리 성경읽기 — 디자인 토큰 (시안 outputs/bible-reading-preview.html 기반) */
 :root {
-  --bg: #f5f5ef;
-  --paper: #fffefa;
-  --paper-2: #fafaf4;
-  --ink: #2e3a34;
-  --ink-2: #55645c;
-  --muted: #89958d;
-  --line: #e6e9e1;
-  --line-soft: #f0f2ec;
-  --green: #6b9987;
-  --green-deep: #48796a;
-  --green-tint: #e2efe8;
-  --blue: #dcebf5;
-  --blue-ink: #5b819b;
-  --pink: #f8e3dc;
-  --pink-ink: #a4705e;
-  --lilac: #ece7f4;
-  --lilac-ink: #75638f;
-  --gold: #f8f0d5;
-  --gold-ink: #96793a;
-  --accent: #5b8f79;
-  --accent-ink: #ffffff;
-  --danger: #ba6c58;
-  --danger-tint: #fbeae5;
-  --ch-bg: #fbfcf9;
-  --ch-line: #e8ebe3;
-  --ch-ink: #85918a;
-  --ch-done-bg: #dceee4;
-  --ch-done-line: #cfe4d7;
-  --ch-done-ink: #3f6d58;
-  --shadow: 0 10px 28px rgba(47, 64, 56, 0.055);
-  --shadow-lg: 0 24px 70px rgba(36, 50, 43, 0.16);
-  --radius: 16px;
-  --radius-sm: 10px;
-  --font-ui: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, -apple-system,
-    "Segoe UI", sans-serif;
-  --font-read: "Nanum Myeongjo", "Apple SD Gothic Neo", Georgia, serif;
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #141a16;
-    --paper: #1b231e;
-    --paper-2: #1f2823;
-    --ink: #e8eee9;
-    --ink-2: #b7c3bb;
-    --muted: #8c9991;
-    --line: #2b342d;
-    --line-soft: #242c26;
-    --green: #93c3b0;
-    --green-deep: #b4dccb;
-    --green-tint: #23352c;
-    --blue: #22323c;
-    --blue-ink: #a8c6da;
-    --pink: #3a2a25;
-    --pink-ink: #e6af9e;
-    --lilac: #2b2738;
-    --lilac-ink: #c3b6dd;
-    --gold: #38331f;
-    --gold-ink: #e3c882;
-    --accent: #7fb8a2;
-    --accent-ink: #101a15;
-    --danger: #e79b87;
-    --danger-tint: #33231e;
-    --ch-bg: #222b25;
-    --ch-line: #2d372f;
-    --ch-ink: #9aa79f;
-    --ch-done-bg: #2c4a3c;
-    --ch-done-line: #355748;
-    --ch-done-ink: #c6e7d7;
-    --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-    --shadow-lg: 0 24px 70px rgba(0, 0, 0, 0.5);
-  }
-}
-
-/* ── 테마 5종 — html[data-theme] 로 고른다. 위 :root·다크(OS) 값보다 우선한다. ── */
-
-/* ① 기본 — 아이보리 · 세이지그린 */
-html[data-theme="default"] {
-  --bg: #f5f5ef;
-  --paper: #fffefa;
-  --paper-2: #fafaf4;
-  --ink: #2e3a34;
-  --ink-2: #55645c;
-  --muted: #89958d;
-  --line: #e6e9e1;
-  --line-soft: #f0f2ec;
-  --green: #6b9987;
-  --green-deep: #48796a;
-  --green-tint: #e2efe8;
-  --blue: #dcebf5;
-  --blue-ink: #5b819b;
-  --pink: #f8e3dc;
-  --pink-ink: #a4705e;
-  --lilac: #ece7f4;
-  --lilac-ink: #75638f;
-  --gold: #f8f0d5;
-  --gold-ink: #96793a;
-  --accent: #5b8f79;
-  --accent-ink: #ffffff;
-  --danger: #ba6c58;
-  --danger-tint: #fbeae5;
-  --ch-bg: #fbfcf9;
-  --ch-line: #e8ebe3;
-  --ch-ink: #85918a;
-  --ch-done-bg: #dceee4;
-  --ch-done-line: #cfe4d7;
-  --ch-done-ink: #3f6d58;
-  --shadow: 0 10px 28px rgba(47, 64, 56, 0.055);
-  --shadow-lg: 0 24px 70px rgba(36, 50, 43, 0.16);
-}
-
-/* ② 파스텔 옐로우 — 아기 양·별 클립아트가 함께하는 포근한 노랑 */
-html[data-theme="pastel"] {
-  --bg: #fdf7e6;
-  --paper: #fffdf6;
-  --paper-2: #fef9ec;
-  --ink: #4f4231;
-  --ink-2: #7a6a52;
-  --muted: #a5977f;
-  --line: #f1e6c9;
-  --line-soft: #f8f0dc;
-  --green: #8fae83;
-  --green-deep: #5f7f52;
-  --green-tint: #f2f7e2;
-  --blue: #e3eef6;
-  --blue-ink: #6a8ca3;
-  --pink: #fbe3d8;
-  --pink-ink: #b07a60;
-  --lilac: #f0e9f8;
-  --lilac-ink: #8a76a8;
-  --gold: #fdeaa9;
-  --gold-ink: #96762a;
-  --accent: #6f7f34;
-  --accent-ink: #fffdf2;
-  --danger: #bb6b52;
-  --danger-tint: #fcecdf;
-  --ch-bg: #fffdf4;
-  --ch-line: #f4e9ce;
-  --ch-ink: #a4917a;
-  --ch-done-bg: #fdeeb8;
-  --ch-done-line: #f7e29a;
-  --ch-done-ink: #7a5f1b;
-  --shadow: 0 10px 26px rgba(140, 112, 48, 0.08);
-  --shadow-lg: 0 24px 70px rgba(120, 94, 36, 0.16);
-}
-
-/* ③ 선명한 기본 — 기본 테마의 색과 대비를 진하게 */
-html[data-theme="vivid"] {
   --bg: #ecefe3;
   --paper: #ffffff;
   --paper-2: #f5f7ee;
@@ -180,6 +31,167 @@ html[data-theme="vivid"] {
   --ch-done-ink: #14452f;
   --shadow: 0 10px 28px rgba(24, 39, 32, 0.1);
   --shadow-lg: 0 24px 70px rgba(24, 39, 32, 0.2);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --font-ui: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, -apple-system,
+    "Segoe UI", sans-serif;
+  /* 성경 본문 글씨체 4종의 글꼴 묶음 — 설정 화면 미리보기와 읽기 화면이 함께 쓴다. */
+  --font-stack-myeongjo: "나눔명조", "Nanum Myeongjo", "Noto Serif KR", "Apple SD Gothic Neo",
+    Georgia, serif;
+  --font-stack-nanumround: "나눔스퀘어라운드", "NanumSquareRound", "Apple SD Gothic Neo",
+    "Noto Sans KR", sans-serif;
+  --font-stack-pretendard: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui,
+    sans-serif;
+  --font-stack-malgun: "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR",
+    sans-serif;
+  --font-read: var(--font-stack-myeongjo);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141a16;
+    --paper: #1b231e;
+    --paper-2: #1f2823;
+    --ink: #e8eee9;
+    --ink-2: #b7c3bb;
+    --muted: #99a69e;
+    --line: #2b342d;
+    --line-soft: #242c26;
+    --green: #93c3b0;
+    --green-deep: #b4dccb;
+    --green-tint: #23352c;
+    --blue: #22323c;
+    --blue-ink: #a8c6da;
+    --pink: #3a2a25;
+    --pink-ink: #e6af9e;
+    --lilac: #2b2738;
+    --lilac-ink: #c3b6dd;
+    --gold: #38331f;
+    --gold-ink: #e3c882;
+    --accent: #7fb8a2;
+    --accent-ink: #101a15;
+    --danger: #e79b87;
+    --danger-tint: #33231e;
+    --ch-bg: #222b25;
+    --ch-line: #2d372f;
+    --ch-ink: #9aa79f;
+    --ch-done-bg: #2c4a3c;
+    --ch-done-line: #355748;
+    --ch-done-ink: #c6e7d7;
+    --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    --shadow-lg: 0 24px 70px rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* ── 테마 5종 — html[data-theme] 로 고른다. 위 :root·다크(OS) 값보다 우선한다. ── */
+
+/* ① 기본 — 선명한 세이지그린(예전 '선명한 기본'). 색과 대비를 진하게.
+   예전 이름 'vivid' 로 저장된 브라우저도 같은 값을 보도록 함께 묶는다. */
+html:is([data-theme="default"], [data-theme="vivid"]) {
+  --bg: #ecefe3;
+  --paper: #ffffff;
+  --paper-2: #f5f7ee;
+  --ink: #182720;
+  --ink-2: #33443a;
+  --muted: #5d6e63;
+  --line: #cfd8cc;
+  --line-soft: #e0e7db;
+  --green: #3f7a63;
+  --green-deep: #1f5a44;
+  --green-tint: #d3e9dd;
+  --blue: #cfe3f2;
+  --blue-ink: #35648a;
+  --pink: #f7d8cd;
+  --pink-ink: #8f4c36;
+  --lilac: #e3daf2;
+  --lilac-ink: #5d4a80;
+  --gold: #f7e6b5;
+  --gold-ink: #7d6118;
+  --accent: #24634c;
+  --accent-ink: #ffffff;
+  --danger: #a63f2a;
+  --danger-tint: #f8ded7;
+  --ch-bg: #ffffff;
+  --ch-line: #cfd8cc;
+  --ch-ink: #5f6f64;
+  --ch-done-bg: #bfe3cf;
+  --ch-done-line: #a8d5bb;
+  --ch-done-ink: #14452f;
+  --shadow: 0 10px 28px rgba(24, 39, 32, 0.1);
+  --shadow-lg: 0 24px 70px rgba(24, 39, 32, 0.2);
+}
+
+/* ② 파스텔 옐로우 — 아기 양·별 클립아트가 함께하는 포근한 노랑.
+   글자는 진한 갈색으로 눌러 종이·배경 어디에 놓여도 또렷하게 읽히도록 한다. */
+html[data-theme="pastel"] {
+  --bg: #fdf7e6;
+  --paper: #fffdf6;
+  --paper-2: #fef9ec;
+  --ink: #3a2e1e;
+  --ink-2: #574528;
+  --muted: #7b6a4e;
+  --line: #e6d8b6;
+  --line-soft: #f2e8cd;
+  --green: #5f7c4e;
+  --green-deep: #40592f;
+  --green-tint: #eef6dc;
+  --blue: #dceaf6;
+  --blue-ink: #3f637c;
+  --pink: #fbe3d8;
+  --pink-ink: #8e4f34;
+  --lilac: #f0e9f8;
+  --lilac-ink: #6a5290;
+  --gold: #fdeaa9;
+  --gold-ink: #74560d;
+  --accent: #56631f;
+  --accent-ink: #fffdf2;
+  --danger: #9c3f28;
+  --danger-tint: #fbe4d8;
+  --ch-bg: #fffdf4;
+  --ch-line: #e9d9b4;
+  --ch-ink: #7b6845;
+  --ch-done-bg: #fbe9a9;
+  --ch-done-line: #efd888;
+  --ch-done-ink: #5c4409;
+  --shadow: 0 10px 26px rgba(120, 92, 30, 0.11);
+  --shadow-lg: 0 24px 70px rgba(104, 78, 20, 0.2);
+}
+
+/* ③ 파스텔 스카이 — 구름·비둘기·아기 양 클립아트, 맑은 하늘색 파스텔.
+   글자·카드 테두리·버튼은 진한 네이비/슬레이트로 대비를 크게 준다. */
+html[data-theme="sky"] {
+  --bg: #e9f3fb;
+  --paper: #ffffff;
+  --paper-2: #f3f9fe;
+  --ink: #14263a;
+  --ink-2: #2d4257;
+  --muted: #546b80;
+  --line: #bed7ea;
+  --line-soft: #dbeaf6;
+  --green: #2f6b56;
+  --green-deep: #1d4f3d;
+  --green-tint: #dcf0e7;
+  --blue: #d5e9fa;
+  --blue-ink: #1f4f78;
+  --pink: #fbe0e3;
+  --pink-ink: #8d3550;
+  --lilac: #e6e4f7;
+  --lilac-ink: #4c4382;
+  --gold: #fdf0bd;
+  --gold-ink: #6e5309;
+  --accent: #1d4e77;
+  --accent-ink: #ffffff;
+  --danger: #a33324;
+  --danger-tint: #fbe2dd;
+  --ch-bg: #ffffff;
+  --ch-line: #bed7ea;
+  --ch-ink: #4d6377;
+  --ch-done-bg: #cfe8f9;
+  --ch-done-line: #b3d8f1;
+  --ch-done-ink: #143a5c;
+  --shadow: 0 10px 28px rgba(20, 38, 58, 0.09);
+  --shadow-lg: 0 24px 70px rgba(20, 38, 58, 0.18);
 }
 
 /* ④ 정석 — 흰 배경 · 진한 글자 · 차분한 네이비 */
@@ -250,4 +262,21 @@ html[data-theme="dark"] {
   --ch-done-ink: #c6e7d7;
   --shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 24px 70px rgba(0, 0, 0, 0.55);
+}
+
+/* ── 성경 본문 글씨체 4종 — 설정의 고른 값을 html[data-reader-font] 로 받는다. ── */
+html[data-reader-font="myeongjo"] {
+  --font-read: var(--font-stack-myeongjo);
+}
+
+html[data-reader-font="nanumround"] {
+  --font-read: var(--font-stack-nanumround);
+}
+
+html[data-reader-font="pretendard"] {
+  --font-read: var(--font-stack-pretendard);
+}
+
+html[data-reader-font="malgun"] {
+  --font-read: var(--font-stack-malgun);
 }

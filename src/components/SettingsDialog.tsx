@@ -5,6 +5,7 @@ import { useToast } from "../components/Toast";
 import {
   APP_VERSION,
   NOTIFY_ITEMS,
+  READER_FONTS,
   READER_SIZES,
   THEMES,
   type NotifyId,
@@ -189,6 +190,37 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
                     {size.name}
                   </button>
                 ))}
+              </div>
+            </div>
+            <div className="settings-field">
+              <span className="settings-field-label">본문 글씨체</span>
+              <div className="font-grid" role="radiogroup" aria-label="본문 글씨체">
+                {READER_FONTS.map((font) => {
+                  const selected = settings.reader.font === font.id;
+                  return (
+                    <button
+                      key={font.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      className={`font-card${selected ? " selected" : ""}`}
+                      onClick={() => setReader({ font: font.id })}
+                    >
+                      <span className={`font-sample font-${font.id}`} aria-hidden="true">
+                        {font.sample}
+                      </span>
+                      <span className="font-text">
+                        <strong>{font.name}</strong>
+                        <small>{font.desc}</small>
+                      </span>
+                      {selected && (
+                        <span className="font-check" aria-hidden="true">
+                          ✓
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
             <Toggle

@@ -406,6 +406,10 @@ export interface MeditationPost {
   book_id: string | null;
   book_name: string | null;
   chapter_number: number | null;
+  /** 읽은 말씀 시작 절 — 장만 골랐으면 null */
+  verse_start: number | null;
+  /** 읽은 말씀 끝 절 — 한 절이면 verse_start 와 같다 */
+  verse_end: number | null;
   title: string;
   body: string;
   mine: boolean;
@@ -440,4 +444,24 @@ export interface MeditationInput {
   body: string;
   book_id?: string | null;
   chapter_number?: number | null;
+  verse_start?: number | null;
+  verse_end?: number | null;
+}
+
+/** 묵상 글에 함께 보여 줄 본문(개역개정) — 5절 이하면 자동으로 펼친다. */
+export interface PassageVerse {
+  verse: number;
+  text: string;
+  /** 합절 표기(예: "18-19") */
+  label: string | null;
+}
+
+export interface Passage {
+  book_name: string;
+  chapter_number: number;
+  verse_start: number;
+  verse_end: number;
+  verses: PassageVerse[];
+  /** 저작권 표기 (재)대한성서공회 */
+  copyright: string | null;
 }

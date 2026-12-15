@@ -12,6 +12,7 @@ import type {
   MeditationInput,
   MeditationPost,
   MeditationPostDetail,
+  Passage,
 } from "../api/types";
 import { useToast } from "../components/Toast";
 import { chapterHref, formatKoDateWithDay, formatRelativeTime } from "../lib/format";
@@ -21,10 +22,36 @@ const MAX_TITLE = 80;
 const MAX_BODY = 4000;
 const MAX_COMMENT = 1000;
 
-/** '창세기 1장' 처럼 말씀 위치를 짧게 적는다. */
-function verseLabel(post: { book_name: string | null; chapter_number: number | null }): string {
+type VerseRef = {
+  book_id?: string | null;
+  book_name: string | null;
+  chapter_number: number | null;
+  verse_start?: number | null;
+  verse_end?: number | null;
+};
+
+/** '창세기 1:1', '시편 23:1-6', '창세기 1장' 처럼 말씀 위치를 짧게 적는다. */
+function verseLabel(post: VerseRef): string {
   if (!post.book_name) return "";
-  return post.chapter_number ? `${post.book_name} ${post.chapter_number}장` : post.book_name;
+  if (!post.chapter_number) return post.book_name;
+  const start = post.verse_start ?? null;
+  const end = post.verse_end ?? start;
+  if (start && end && end > start) {
+    return `${post.book_name} ${post.chapter_number}:${start}-${end}`;
+  }
+  if (start) return `${post.book_name} ${post.chapter_number}:${start}`;
+  return `${post.book_name} ${post.chapter_number}장`;
+}
+
+/** 5절 이하로 고른 말씀은 클릭 없이 본문을 펼쳐 보여 준다. */
+const AUTO_PASSAGE_MAX = 5;
+
+function autoPassageRange(post: VerseRef): { start: number; end: number } | null {
+  const start = post.verse_start ?? null;
+  const end = post.verse_end ?? start;
+  if (!post.book_id || !post.chapter_number || !start || !end) return null;
+  if (end < start) return null;
+  return end - start + 1 <= AUTO_PASSAGE_MAX ? { start, end } : null;
 }
 
 /** 작성 시각 — 한국 시간 날짜와 시:분. */
@@ -45,6 +72,80 @@ function kstStamp(iso: string): string {
 function excerpt(body: string, limit = 170): string {
   const flat = body.replace(/\s+/g, " ").trim();
   return flat.length > limit ? `${flat.slice(0, limit)}…` : flat;
+}
+
+/** 고른 절 범위의 개역개정 본문 — 5절 이하면 자동으로 펼쳐 보여 준다. */
+function MeditationPassage({
+  bookId,
+  bookName,
+  chapterNumber,
+  verseStart,
+  verseEnd,
+}: {
+  bookId: string;
+  bookName: string | null;
+  chapterNumber: number;
+  verseStart: number;
+  verseEnd: number;
+}) {
+  const [passage, setPassage] = useState<Passage | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setPassage(null);
+    setError(null);
+    api
+      .getPassage(bookId, chapterNumber, verseStart, verseEnd)
+      .then((data) => {
+        if (!cancelled) setPassage(data);
+      })
+      .catch(() => {
+        if (!cancelled) setError("본문을 불러오지 못했어요.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [bookId, chapterNumber, verseStart, verseEnd]);
+
+  const ref = verseLabel({
+    book_name: bookName,
+    chapter_number: chapterNumber,
+    verse_start: verseStart,
+    verse_end: verseEnd,
+  });
+
+  return (
+    <section className="meditation-passage" aria-label={`읽은 말씀 본문 ${ref}`}>
+      <div className="meditation-passage-head">
+        <span className="meditation-passage-ref">{ref}</span>
+        <Link className="text-btn" to={chapterHref(bookId, chapterNumber)}>
+          이 장 전체 읽기 →
+        </Link>
+      </div>
+
+      {error && <p className="muted small">{error}</p>}
+      {!error && !passage && <p className="muted small">본문을 불러오는 중…</p>}
+
+      {passage && (
+        <>
+          <ol className="meditation-passage-list">
+            {passage.verses.map((verse) => (
+              <li key={verse.verse} className="meditation-passage-verse">
+                <span className="meditation-passage-num" aria-hidden="true">
+                  {verse.label ?? verse.verse}
+                </span>
+                <span>{verse.text}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="meditation-passage-copy">
+            {passage.copyright ?? "성경전서 개역개정 · 저작권 (재)대한성서공회"}
+          </p>
+        </>
+      )}
+    </section>
+  );
 }
 
 function initial(name: string): string {
@@ -229,12 +330,50 @@ function MeditationComposer({ initial, onDone, onCancel, submitLabel }: Composer
   const [chapter, setChapter] = useState<string>(
     initial?.chapter_number ? String(initial.chapter_number) : "",
   );
+  const [verseStart, setVerseStart] = useState<string>(
+    initial?.verse_start ? String(initial.verse_start) : "",
+  );
+  const [verseEnd, setVerseEnd] = useState<string>(
+    initial?.verse_end ? String(initial.verse_end) : "",
+  );
+  const [verseCount, setVerseCount] = useState<number | null>(null);
   const [title, setTitle] = useState(initial?.title ?? "");
   const [body, setBody] = useState(initial?.body ?? "");
   const [saving, setSaving] = useState(false);
 
   const book = BOOKS.find((item) => item.id === bookId) ?? null;
   const chapters = book ? Array.from({ length: book.chapter_count }, (_, i) => i + 1) : [];
+
+  // 고른 장의 절 개수를 알려면 본문을 한 번 읽어야 한다(정적 JSON 이라 빠르다).
+  useEffect(() => {
+    if (!book || !chapter) {
+      setVerseCount(null);
+      return;
+    }
+    let cancelled = false;
+    api
+      .getChapter(book.id, Number(chapter))
+      .then((data) => {
+        if (cancelled) return;
+        setVerseCount(data.content?.verses.length ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setVerseCount(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [book, chapter]);
+
+  const verseNumbers = Array.from({ length: verseCount ?? 0 }, (_, i) => i + 1);
+  const startNumber = verseStart ? Number(verseStart) : null;
+  const endNumber = verseEnd ? Number(verseEnd) : startNumber;
+  const previewRange =
+    book && chapter && startNumber && endNumber && endNumber >= startNumber
+      ? endNumber - startNumber + 1 <= AUTO_PASSAGE_MAX
+        ? { start: startNumber, end: endNumber }
+        : null
+      : null;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -244,6 +383,8 @@ function MeditationComposer({ initial, onDone, onCancel, submitLabel }: Composer
       body,
       book_id: bookId || null,
       chapter_number: chapter ? Number(chapter) : null,
+      verse_start: bookId && chapter && verseStart ? Number(verseStart) : null,
+      verse_end: bookId && chapter && verseStart ? Number(verseEnd || verseStart) : null,
     };
     setSaving(true);
     try {
@@ -255,6 +396,8 @@ function MeditationComposer({ initial, onDone, onCancel, submitLabel }: Composer
       if (!initial) {
         setBookId("");
         setChapter("");
+        setVerseStart("");
+        setVerseEnd("");
         setTitle("");
         setBody("");
       }
@@ -282,6 +425,8 @@ function MeditationComposer({ initial, onDone, onCancel, submitLabel }: Composer
             onChange={(event) => {
               setBookId(event.target.value);
               setChapter("");
+              setVerseStart("");
+              setVerseEnd("");
             }}
           >
             <option value="">말씀 고르지 않음</option>
@@ -308,7 +453,11 @@ function MeditationComposer({ initial, onDone, onCancel, submitLabel }: Composer
           <span>장</span>
           <select
             value={chapter}
-            onChange={(event) => setChapter(event.target.value)}
+            onChange={(event) => {
+              setChapter(event.target.value);
+              setVerseStart("");
+              setVerseEnd("");
+            }}
             disabled={!book}
           >
             <option value="">{book ? "장 선택" : "권 먼저"}</option>
@@ -319,7 +468,64 @@ function MeditationComposer({ initial, onDone, onCancel, submitLabel }: Composer
             ))}
           </select>
         </label>
+
+        <label className="meditation-field verse">
+          <span>시작 절</span>
+          <select
+            value={verseStart}
+            onChange={(event) => {
+              const next = event.target.value;
+              setVerseStart(next);
+              // 시작 절만 고르면 한 절로 본다.
+              if (!next) setVerseEnd("");
+              else if (!verseEnd || Number(verseEnd) < Number(next)) setVerseEnd(next);
+            }}
+            disabled={!chapter || verseNumbers.length === 0}
+          >
+            <option value="">{chapter ? "장 전체" : "장 먼저"}</option>
+            {verseNumbers.map((number) => (
+              <option key={number} value={number}>
+                {number}절
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="meditation-field verse">
+          <span>끝 절</span>
+          <select
+            value={verseEnd}
+            onChange={(event) => setVerseEnd(event.target.value)}
+            disabled={!startNumber}
+          >
+            <option value="">{startNumber ? "한 절" : "시작 절 먼저"}</option>
+            {verseNumbers
+              .filter((number) => !startNumber || number >= startNumber)
+              .map((number) => (
+                <option key={number} value={number}>
+                  {number}절
+                </option>
+              ))}
+          </select>
+        </label>
       </div>
+
+      {startNumber && endNumber && endNumber >= startNumber && endNumber - startNumber + 1 > AUTO_PASSAGE_MAX && (
+        <p className="muted small">
+          {endNumber - startNumber + 1}절은 분량이 많아 본문을 바로 펼치지 않아요. 상세 화면의 말씀 칩을
+          누르면 그 장 읽기로 이동해요.
+        </p>
+      )}
+
+      {previewRange && book && chapter && (
+        <MeditationPassage
+          bookId={book.id}
+          bookName={book.name_ko}
+          chapterNumber={Number(chapter)}
+          verseStart={previewRange.start}
+          verseEnd={previewRange.end}
+        />
+      )}
 
       <label className="meditation-field">
         <span>제목</span>
@@ -460,6 +666,9 @@ export function MeditationDetailPage() {
     }
   };
 
+  // 5절 이하로 고른 말씀은 클릭 없이 본문을 펼친다.
+  const autoRange = post ? autoPassageRange(post) : null;
+
   const removeComment = async (comment: MeditationComment) => {
     if (!post || deletingComment) return;
     setDeletingComment(comment.id);
@@ -531,19 +740,38 @@ export function MeditationDetailPage() {
                     </small>
                   </span>
                 </Link>
-                {post.book_name && (post.chapter_number ? (
-                  <Link
-                    className="chip meditation-verse"
-                    to={chapterHref(post.book_id ?? "", post.chapter_number)}
-                  >
-                    {verseLabel(post)} 읽기
-                  </Link>
-                ) : (
-                  <span className="chip meditation-verse">{verseLabel(post)}</span>
-                ))}
+                {post.book_name &&
+                  (autoRange ? (
+                    // 5절 이하는 아래에 본문이 바로 펼쳐지므로 칩은 표시만 한다.
+                    <span className="chip meditation-verse">{verseLabel(post)}</span>
+                  ) : post.chapter_number ? (
+                    <Link
+                      className="chip meditation-verse"
+                      to={chapterHref(post.book_id ?? "", post.chapter_number)}
+                    >
+                      {verseLabel(post)} 읽기
+                    </Link>
+                  ) : (
+                    <span className="chip meditation-verse">{verseLabel(post)}</span>
+                  ))}
               </header>
 
               <h2 className="meditation-detail-title">{post.title}</h2>
+
+              {autoRange &&
+                post.book_id &&
+                post.chapter_number &&
+                post.verse_start &&
+                post.verse_end && (
+                  <MeditationPassage
+                    bookId={post.book_id}
+                    bookName={post.book_name}
+                    chapterNumber={post.chapter_number}
+                    verseStart={post.verse_start}
+                    verseEnd={post.verse_end}
+                  />
+                )}
+
               <p className="meditation-detail-body">{post.body}</p>
 
               <div className="meditation-detail-meta">

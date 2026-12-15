@@ -6,6 +6,7 @@ import { AuthProvider } from './auth/AuthContext';
 import { ToastProvider } from './components/Toast';
 import { SettingsProvider } from './settings/SettingsContext';
 import { bootAppearance } from './lib/settings';
+import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/global.css';
 

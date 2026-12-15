@@ -2766,6 +2766,12 @@ html[data-theme="dark"] .brand-mark {
   font-weight: 700;
 }
 
+.gratitude-hint {
+  margin: -2px 2px 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
 .gratitude-compose-foot {
   display: flex;
   align-items: center;

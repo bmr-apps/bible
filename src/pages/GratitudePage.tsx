@@ -3,7 +3,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type FormEvent,
   type KeyboardEvent,
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -200,8 +199,7 @@ export function GratitudePage() {
   const items = day?.items ?? [];
   const nextIndex = items.length + 1;
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const submit = async () => {
     const body = draft.trim();
     if (!body || submitting) return;
     setSubmitting(true);
@@ -292,6 +290,37 @@ export function GratitudePage() {
           : current,
       );
     }
+  };
+
+  /**
+   * 작성 입력창 키보드 — Enter 로 바로 올리고, Shift/Ctrl/Cmd+Enter 는 줄바꿈.
+   * 한글 조합 중(IME)의 Enter 는 조합을 끝내는 키라 그대로 둔다.
+   */
+  const onComposerKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== "Enter") return;
+    // event.nativeEvent.isComposing 은 조합 중, keyCode 229 는 사파리·구형 브라우저의 조합 중 표시.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+
+    if (event.shiftKey || event.ctrlKey || event.metaKey) {
+      // 줄바꿈 — Ctrl/Cmd+Enter 는 브라우저가 줄바꿈을 넣지 않는 경우가 있어 직접 넣는다.
+      event.preventDefault();
+      if (draft.length >= MAX_LENGTH) return;
+      const target = event.currentTarget;
+      const start = target.selectionStart ?? draft.length;
+      const end = target.selectionEnd ?? start;
+      const next = `${draft.slice(0, start)}\n${draft.slice(end)}`.slice(0, MAX_LENGTH);
+      setDraft(next);
+      const caret = Math.min(start + 1, next.length);
+      requestAnimationFrame(() => {
+        target.selectionStart = caret;
+        target.selectionEnd = caret;
+      });
+      return;
+    }
+
+    // 그냥 Enter — 줄바꿈 대신 올린다.
+    event.preventDefault();
+    void submit();
   };
 
   const onEditKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>, entry: GratitudeEntry) => {
@@ -581,7 +610,13 @@ export function GratitudePage() {
             </ul>
           </section>
 
-          <form className="card gratitude-composer" onSubmit={(event) => void submit(event)}>
+          <form
+            className="card gratitude-composer"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submit();
+            }}
+          >
             <div className="gratitude-composer-head">
               <span className="gratitude-next">{nextIndex}번째 감사</span>
               <span className="muted small">모두에게 공개돼요</span>
@@ -596,7 +631,9 @@ export function GratitudePage() {
               rows={3}
               placeholder={INPUT_PLACEHOLDER}
               onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={onComposerKeyDown}
             />
+            <p className="gratitude-hint">Enter 올림 · Shift/Ctrl+Enter 줄바꿈</p>
             <div className="gratitude-compose-foot">
               <span className="gratitude-counter">
                 {draft.length} / {MAX_LENGTH}

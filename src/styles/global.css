@@ -3249,16 +3249,32 @@ html[data-theme="dark"] .brand-mark {
 /* ── 파스텔 테마 클립아트 (images 생성 · 투명 PNG) ───── */
 /* 양·책·별 그림이 잘리지 않도록 그림 전체가 들어가는 크기와 위치에 두고,
    은은한 워터마크가 되도록 반투명 PNG(art-soft)를 쓴다. */
-html[data-theme="pastel"] .content {
-  background-image: url("../assets/pastel/art-soft.png");
-  background-repeat: no-repeat;
-  background-position: right 12px top 6px;
-  background-size: min(330px, 66vw) auto;
+/* 넓은 화면: 카드 바깥 오른쪽 여백에 그림을 크게 앉힌다(카드·글자에 가리지 않는다). */
+@media (min-width: 1400px) {
+  html[data-theme="pastel"] .main {
+    background-image: url("../assets/pastel/art-soft.png");
+    background-repeat: no-repeat;
+    background-position: right 20px top 116px;
+    background-size: 268px auto;
+  }
+}
+
+/* 중간 화면: 카드가 화면을 다 채우므로 페이지 아래쪽 번 자리에 앉힌다. */
+@media (min-width: 761px) and (max-width: 1399px) {
+  html[data-theme="pastel"] .content {
+    background-image: url("../assets/pastel/art-soft.png");
+    background-repeat: no-repeat;
+    background-position: right 18px bottom 22px;
+    background-size: min(240px, 40vw) auto;
+    padding-bottom: 210px;
+  }
 }
 
 /* 휴대폰에서는 글자와 겹치지 않도록 그림을 페이지 아래(고정 메뉴 위)로 내린다. */
 @media (max-width: 760px) {
   html[data-theme="pastel"] .content {
+    background-image: url("../assets/pastel/art-soft.png");
+    background-repeat: no-repeat;
     background-position: right 8px bottom 96px;
     background-size: min(196px, 54vw) auto;
     padding-bottom: 226px;
@@ -3285,6 +3301,12 @@ html[data-theme="sky"] .content {
 
 /* 넓은 화면에서는 카드 바깥 좌우 여백에도 작은 그림을 흩어 놓는다(글자와 겹치지 않는 곳). */
 @media (min-width: 1400px) {
+  /* 큰 구름은 오른쪽 여백으로 내보내 카드에 가리지 않게 한다. */
+  html[data-theme="sky"] .content {
+    background-position: right -34px top 6px, right 196px top 60px, right 46px bottom 14px,
+      left 14px bottom 18px, left 46px bottom 40px, right 44% bottom 26px;
+  }
+
   html[data-theme="sky"] .main {
     background-image: url("../assets/sky/cloud-white.png"), url("../assets/sky/star.png"),
       url("../assets/sky/cloud-white.png"), url("../assets/sky/star.png"),

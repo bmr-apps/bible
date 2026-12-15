@@ -3447,38 +3447,114 @@ html[data-theme="pink"] .main {
   background-repeat: repeat;
 }
 
-/* 손그림 빨간 크레용 하트(사용자가 고른 1번 시안)를 편지지 위에 비대칭으로 흩뿌린다.
-   큰 하트 1 + 작은 하트 1은 본문 카드 오른쪽 위 모서리에 살짝 걸치고,
-   작은 하트는 왼쪽 기슭과 아래쪽에 하나씩 두어 글자와 겹치지 않게 한다.
-   카드가 살짝 반투명해서 걸친 하트가 카드 뒤로 은은하게 비친다. */
-html[data-theme="pink"] .content {
-  background-image: url("../assets/pink/heart-crayon.png"), url("../assets/pink/heart-crayon-tilt.png"),
-    url("../assets/pink/heart-crayon-tilt-r.png"), url("../assets/pink/heart-crayon-tilt.png"),
-    url("../assets/pink/heart-crayon-tilt-r.png");
-  background-repeat: no-repeat;
-  background-position: right -50px top 112px, right -96px top 96px, left -18px top 330px,
-    right 86px bottom 62px, left 24% bottom 6px;
-  background-size: 168px auto, 54px auto, 52px auto, 70px auto, 40px auto;
+/* 손그림 빨간 크레용 하트(사용자가 고른 1번 시안)를 편지지 가장자리에 비대칭으로 흩뿌린다.
+   카드 뒤(z-index: -1)에 깔아 글자를 가리지 않고, 큰 하트는 카드 오른쪽 위 모서리에,
+   작은 하트는 왼쪽·아래 가장자리에 살짝 걸치게 둔다. 카드가 살짝 반투명해서 걸친 부분이 은은히 비친다. */
+html[data-theme="pink"] :is(.content, .page) {
+  position: relative;
+  isolation: isolate;
 }
 
-/* 중간 화면 — 하트를 조금 줄이고 카드 폭에 맞춰 안쪽으로 물린다. */
+html[data-theme="pink"] :is(.content, .page)::before,
+html[data-theme="pink"] :is(.content, .page)::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+}
+
+/* 큰 하트 · 카드 오른쪽 위 모서리에 살짝 걸침 */
+html[data-theme="pink"] .content::before {
+  top: 104px;
+  right: -46px;
+  width: 172px;
+  height: 162px;
+  background-image: url("../assets/pink/heart-crayon.png");
+  transform: rotate(-5deg);
+}
+
+/* 작은 하트 · 큰 하트 오른쪽 위(편지지 오른쪽 위 귀퉁이) */
+html[data-theme="pink"] .content::after {
+  top: 58px;
+  right: 104px;
+  width: 56px;
+  height: 53px;
+  background-image: url("../assets/pink/heart-crayon-tilt.png");
+}
+
+/* 왼쪽 작은 하트 · 카드 왼쪽 가장자리에 걸침 */
+html[data-theme="pink"] .page::before {
+  top: 286px;
+  left: -34px;
+  width: 54px;
+  height: 51px;
+  background-image: url("../assets/pink/heart-crayon-tilt-r.png");
+}
+
+/* 아래 작은 하트 · 마지막 카드 아래 가장자리에 걸침 */
+html[data-theme="pink"] .page::after {
+  bottom: -4px;
+  right: 96px;
+  width: 72px;
+  height: 68px;
+  background-image: url("../assets/pink/heart-crayon-tilt.png");
+}
+
+/* 중간 화면 — 카드가 폭을 다 쓰므로 하트를 조금 줄이고 안쪽으로 물린다. */
 @media (max-width: 1399px) {
-  html[data-theme="pink"] .content {
-    background-position: right -34px top 96px, right -18px top 74px, left -14px top 280px,
-      right 54px bottom 58px, left 22% bottom 6px;
-    background-size: min(132px, 22vw) auto, min(50px, 12vw) auto, min(44px, 11vw) auto,
-      min(58px, 14vw) auto, min(34px, 8vw) auto;
+  html[data-theme="pink"] .content::before {
+    top: 96px;
+    right: -28px;
+    width: 140px;
+    height: 132px;
+  }
+  html[data-theme="pink"] .content::after {
+    top: 54px;
+    right: 74px;
+    width: 48px;
+    height: 45px;
+  }
+  html[data-theme="pink"] .page::before {
+    top: 250px;
+    left: -22px;
+    width: 46px;
+    height: 43px;
+  }
+  html[data-theme="pink"] .page::after {
+    right: 66px;
+    width: 60px;
+    height: 57px;
   }
 }
 
 /* 휴대폰 — 화면 밖으로 나가지 않게 더 줄이고, 아래 고정 메뉴 위로 올린다. */
 @media (max-width: 760px) {
-  html[data-theme="pink"] .content {
-    background-position: right -22px top 74px, right -6px top 54px, left -12px top 210px,
-      right 34px bottom 104px, left 18% bottom 96px;
-    background-size: min(104px, 27vw) auto, min(40px, 11vw) auto, min(34px, 9vw) auto,
-      min(48px, 13vw) auto, min(28px, 8vw) auto;
-    padding-bottom: 200px;
+  html[data-theme="pink"] .content::before {
+    top: 78px;
+    right: -18px;
+    width: 104px;
+    height: 98px;
+  }
+  html[data-theme="pink"] .content::after {
+    top: 44px;
+    right: 50px;
+    width: 38px;
+    height: 36px;
+  }
+  html[data-theme="pink"] .page::before {
+    top: 200px;
+    left: -16px;
+    width: 38px;
+    height: 36px;
+  }
+  html[data-theme="pink"] .page::after {
+    right: 40px;
+    bottom: 84px;
+    width: 48px;
+    height: 45px;
   }
 }
 
@@ -4703,11 +4779,12 @@ html[data-theme="night"] .nav-btn.active {
   color: var(--ink);
 }
 
-/* 밤하늘 로고 배지 — 노란 그림이 쉘에서 튀지 않도록 회색·다크 슬레이트 톤으로 가라앉힌다. */
+/* 밤하늘 로고 배지 — 어두운 밤하늘 위에서도 성경책&양 그림이 또렷하게 보이도록
+   은빛 화이트 배지에 원본 색 그대로(필터 없이) 올린다. */
 html[data-theme="night"] .brand-mark {
-  background-color: #232b3d;
-  border-color: #3a4359;
-  filter: grayscale(0.85) brightness(0.86) contrast(0.98);
+  background-color: #f5f7fc;
+  border-color: rgba(232, 201, 128, 0.42);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 4px 14px rgba(6, 10, 22, 0.45);
 }
 
 /* 밤하늘 사이드바 이름 — 별빛 골드 대신 은빛 밝은 회색. (상단 바 BMR SCHOOL 은 골드 그대로) */

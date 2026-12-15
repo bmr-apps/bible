@@ -28,6 +28,8 @@ export function HomePage() {
   const [friends, setFriends] = useState<UserCard[]>([]);
   const [cheers, setCheers] = useState<TodayCheers | null>(null);
   const [cheeringId, setCheeringId] = useState<string | null>(null);
+  // 인사말은 화면에 들어올 때 한 번만 뽑는다 — 다시 그려져도 문장이 바뀌지 않고, 새로고침하면 바뀐다.
+  const [hello] = useState(() => greeting());
 
   useEffect(() => {
     let cancelled = false;
@@ -92,7 +94,7 @@ export function HomePage() {
         <div>
           <p className="eyebrow">{formatKoDateWithDay(todayIso())}</p>
           <h1>
-            {user.display_name}님, {greeting()} 🌿
+            {user.display_name}님, {hello} 🌿
           </h1>
           <p className="page-copy">한 장씩 쌓이는 읽음이 3년 뒤 큰 숲이 돼요.</p>
         </div>

@@ -473,6 +473,14 @@ export const api = {
     return userOut(data as ProfileRow);
   },
 
+  /** 로그인한 구글 계정의 프로필 사진 주소 — 있으면 '기본 사진으로' 되돌릴 수 있다. */
+  async myGoogleAvatar(): Promise<string | null> {
+    const user = await authUser();
+    const meta = user.user_metadata ?? {};
+    const url = typeof meta.avatar_url === 'string' ? meta.avatar_url : typeof meta.picture === 'string' ? meta.picture : null;
+    return url && url.startsWith('https://') ? url : null;
+  },
+
   async logout(): Promise<{ ok: boolean }> {
     await db.auth.signOut({ scope: 'local' });
     return { ok: true };

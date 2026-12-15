@@ -17,6 +17,8 @@ export function AvatarDialog({ open, onClose }: { open: boolean; onClose: () => 
   const [value, setValue] = useState<string | null>(me?.user.avatar_url ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 로그인한 구글 계정의 사진 — 있으면 '구글 사진으로' 되돌리기를 함께 보여 준다.
+  const [googleUrl, setGoogleUrl] = useState<string | null>(null);
 
   const saved = me?.user.avatar_url ?? null;
   // 부모가 매번 새 함수를 넘겨도 고른 사진이 되돌아가지 않도록, 닫기 함수는 ref 로만 본다.
@@ -28,6 +30,10 @@ export function AvatarDialog({ open, onClose }: { open: boolean; onClose: () => 
     if (!open) return;
     setValue(me?.user.avatar_url ?? null);
     setError(null);
+    void api
+      .myGoogleAvatar()
+      .then((url) => setGoogleUrl(url))
+      .catch(() => setGoogleUrl(null));
     closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onCloseRef.current();
@@ -116,6 +122,16 @@ export function AvatarDialog({ open, onClose }: { open: boolean; onClose: () => 
           >
             기본 이니셜로
           </button>
+          {googleUrl && (
+            <button
+              type="button"
+              className="text-btn"
+              onClick={() => setValue(googleUrl)}
+              disabled={busy || value === googleUrl}
+            >
+              구글 사진으로
+            </button>
+          )}
           <input
             ref={fileRef}
             type="file"

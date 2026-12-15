@@ -3446,23 +3446,28 @@ html[data-theme="dark"] .brand-mark {
 /* 양·책·별 그림이 잘리지 않도록 그림 전체가 들어가는 크기와 위치에 두고,
    은은한 워터마크가 되도록 반투명 PNG(art-soft)를 쓴다. */
 /* 넓은 화면: 카드 바깥 오른쪽 여백에 그림을 크게 앉힌다(카드·글자에 가리지 않는다).
-   모서리에 붙지 않게 조금 왼쪽 위로 물려, 카드 오른쪽 위 모서리 뒤로 책등이 살짝 비치게 둔다. */
+   모서리에 붙지 않게 조금 왼쪽 위로 물려, 카드 오른쪽 위 모서리 뒤로 책등이 살짝 비치게 둔다.
+   화면 아래에는 왼쪽 나무 울타리 · 하단 풀밭 띠 · 오른쪽 풀밭에서 풀을 뜯는 작은 양을 함께 둔다.
+   (겹은 먼저 적은 것이 위 — art-soft → 작은 양 → 울타리 → 풀밭 띠) */
 @media (min-width: 1400px) {
   html[data-theme="pastel"] .main {
-    background-image: url("../assets/pastel/art-soft.png");
+    background-image: url("../assets/pastel/art-soft.png"), url("../assets/pastel/lamb-graze.png"),
+      url("../assets/pastel/opt2-a.png"), url("../assets/pastel/opt2-b.png");
     background-repeat: no-repeat;
-    background-position: right 46px top 92px;
-    background-size: 268px auto;
+    background-position: right 46px top 92px, right 60px bottom 30px, left 8px bottom 6px, left 296px bottom 0;
+    background-size: 268px auto, 62px auto, 300px auto, 1080px auto;
   }
 }
 
-/* 중간 화면: 카드가 화면을 다 채우므로 페이지 아래쪽 번 자리에 앉힌다. */
+/* 중간 화면: 카드가 화면을 다 채우므로 페이지 아래쪽 번 자리에 앉힌다.
+   오른쪽 아래에 성경책&양 그림이 크게 앉아 있어, 작은 양은 그 왼쪽 풀밭으로 비켜 세운다. */
 @media (min-width: 761px) and (max-width: 1399px) {
   html[data-theme="pastel"] .content {
-    background-image: url("../assets/pastel/art-soft.png");
+    background-image: url("../assets/pastel/art-soft.png"), url("../assets/pastel/lamb-graze.png"),
+      url("../assets/pastel/opt2-a.png"), url("../assets/pastel/opt2-b.png");
     background-repeat: no-repeat;
-    background-position: right 18px bottom 22px;
-    background-size: min(240px, 40vw) auto;
+    background-position: right 18px bottom 22px, right 300px bottom 26px, left 6px bottom 8px, left 258px bottom 0;
+    background-size: min(240px, 40vw) auto, 52px auto, 250px auto, 900px auto;
     padding-bottom: 210px;
   }
 }

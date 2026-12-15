@@ -3446,8 +3446,19 @@ html[data-theme="pink"] .main {
   }
 }
 
-/* 중간 화면: 카드가 폭을 다 쓰므로 페이지 아래쪽 번 자리에 들어간다(잘리지 않게 안쪽으로 모서리를 물린다). */
-@media (min-width: 761px) and (max-width: 1399px) {
+/* 중간 화면: 카드가 폭을 다 쓰므로 페이지 아래쪽 번 자리에 들어간다.
+   760px 이하에는 아래 고정 메뉴가 있어 메뉴 위로 띄우고, 그보다 넓으면 창 아래쪽에 둔다. */
+@media (min-width: 761px) and (max-width: 960px) {
+  html[data-theme="pink"] .content {
+    background-image: url("../assets/pink/hearts.svg");
+    background-repeat: no-repeat;
+    background-position: right 12px bottom 104px;
+    background-size: min(168px, 30vw) auto;
+    padding-bottom: 210px;
+  }
+}
+
+@media (min-width: 961px) and (max-width: 1399px) {
   html[data-theme="pink"] .content {
     background-image: url("../assets/pink/hearts.svg");
     background-repeat: no-repeat;
@@ -3478,8 +3489,8 @@ html[data-theme="pink"] .reader-card::before {
   position: absolute;
   top: 6px;
   left: 50%;
-  width: 32px;
-  height: 21px;
+  width: 36px;
+  height: 23px;
   transform: translateX(-50%) rotate(-4deg);
   background: url("../assets/pink/hearts.svg") no-repeat center / contain;
   pointer-events: none;

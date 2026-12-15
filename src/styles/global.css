@@ -4918,6 +4918,15 @@ html[data-theme="night"] .topbar-brand {
   text-shadow: 0 0 14px rgba(232, 201, 128, 0.35);
 }
 
+/* 상단 중앙 학교 이름 — 테마 포인트 색을 따라간다(밝은 바 위에서도 또렷하게). */
+html[data-theme="pastel"] .topbar-brand {
+  color: #a8720e;
+}
+
+html[data-theme="pink"] .topbar-brand {
+  color: #c83754;
+}
+
 html[data-theme="night"] .reader-card,
 html[data-theme="night"] .content {
   background-color: transparent;

@@ -178,6 +178,7 @@ type ProfileRow = {
   avatar_url: string | null;
   role: string;
   checklist_visibility: string;
+  hide_follow_counts: boolean;
   is_active: boolean;
   created_at: string;
   last_login_at: string | null;
@@ -262,6 +263,7 @@ function userOut(row: ProfileRow): User {
     avatar_url: row.avatar_url,
     role: row.role,
     checklist_visibility: row.checklist_visibility,
+    hide_follow_counts: Boolean(row.hide_follow_counts),
     is_active: row.is_active,
     created_at: row.created_at,
     last_login_at: row.last_login_at,
@@ -391,6 +393,7 @@ function cardOf(
   const card: UserCard & { progress?: ProgressBucket | null } = {
     ...publicUser(row),
     checklist_visibility: row.checklist_visibility,
+    hide_follow_counts: Boolean(row.hide_follow_counts),
     is_following: follows.some((f) => f.follower_id === meId && f.followed_id === row.user_id),
     is_followed_by: follows.some((f) => f.follower_id === row.user_id && f.followed_id === meId),
   };
@@ -465,11 +468,14 @@ export const api = {
     checklist_visibility?: 'school' | 'private';
     /** 프로필 사진 — null 이면 이름 첫 글자(이니셜)로 되돌린다. */
     avatar_url?: string | null;
+    /** 다른 사람에게 팔로우·팔로잉 숫자를 감춘다. */
+    hide_follow_counts?: boolean;
   }): Promise<User> {
     const user = await authUser();
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (body.display_name !== undefined) patch.display_name = body.display_name.trim().slice(0, 40);
     if (body.checklist_visibility !== undefined) patch.checklist_visibility = body.checklist_visibility;
+    if (body.hide_follow_counts !== undefined) patch.hide_follow_counts = body.hide_follow_counts;
     if (body.avatar_url !== undefined) {
       const avatar = body.avatar_url;
       if (avatar !== null && (typeof avatar !== 'string' || avatar.length > 200_000)) {
@@ -821,10 +827,13 @@ export const api = {
     const canView = true;
     let progress: Progress | null = null;
     if (canView) progress = buildProgress(await myCompletions(userId));
+    // 팔로우 수 감추기를 켜 둔 사람은 다른 사람에게 숫자 대신 '비공개'로만 보인다.
+    const countsHidden = Boolean(row.hide_follow_counts) && row.user_id !== user.id;
     return {
       user: cardOf(row, user.id, follows),
-      follower_count: follows.filter((f) => f.followed_id === userId).length,
-      following_count: follows.filter((f) => f.follower_id === userId).length,
+      follower_count: countsHidden ? null : follows.filter((f) => f.followed_id === userId).length,
+      following_count: countsHidden ? null : follows.filter((f) => f.follower_id === userId).length,
+      follow_counts_hidden: countsHidden,
       progress,
       can_view_checklist: canView,
     };

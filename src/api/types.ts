@@ -7,6 +7,8 @@ export interface User {
   avatar_url: string | null;
   role: "student" | "teacher" | "admin" | string;
   checklist_visibility: "school" | "private" | string;
+  /** 참이면 다른 사람에게 팔로워·팔로잉 숫자를 감춘다(본인에게는 그대로). */
+  hide_follow_counts: boolean;
   is_active: boolean;
   created_at: string;
   last_login_at: string | null;
@@ -191,6 +193,8 @@ export interface PublicUser {
 
 export interface UserCard extends PublicUser {
   checklist_visibility: "school" | "private" | string;
+  /** 이 사람이 팔로우 수 감추기를 켜 두었는지. */
+  hide_follow_counts: boolean;
   is_following: boolean;
   is_followed_by: boolean;
 }
@@ -217,8 +221,10 @@ export interface FollowList {
 
 export interface PublicProfile {
   user: UserCard;
-  follower_count: number;
-  following_count: number;
+  /** 상대가 팔로우 수 감추기를 켜 두었으면 null(내 프로필에서는 항상 숫자). */
+  follower_count: number | null;
+  following_count: number | null;
+  follow_counts_hidden: boolean;
   progress: Progress | null;
   can_view_checklist: boolean;
 }

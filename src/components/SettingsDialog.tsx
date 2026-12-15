@@ -63,11 +63,12 @@ export function SettingsDialog({
   onEditAvatar?: () => void;
 }) {
   const { settings, setTheme, setReader, setNotify, setReminderTime, resetSettings } = useSettings();
-  const { me, logout } = useAuth();
+  const { me, refreshMe, logout } = useAuth();
   const { showToast } = useToast();
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const [permission, setPermission] = useState<Permission>(currentPermission);
   const [exporting, setExporting] = useState(false);
+  const [savingHide, setSavingHide] = useState(false);
   // 부모가 매번 새 함수를 넘겨도 창이 다시 그려질 때마다 초점이 튀지 않게 ref 로 본다.
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -102,8 +103,7 @@ export function SettingsDialog({
     }
   };
 
-  const exportData = async () => {
-    if (exporting) return;
+  const exportData = async () => {    if (exporting) return;
     setExporting(true);
     try {
       const data = await api.exportMyData();
@@ -125,6 +125,27 @@ export function SettingsDialog({
       });
     } finally {
       setExporting(false);
+    }
+  };
+
+  /** 팔로우·팔로잉 수 감추기 — 바로 DB 에 저장하고 내 정보를 다시 읽어 화면에 맞춘다. */
+  const toggleHideFollowCounts = async (next: boolean) => {
+    if (savingHide) return;
+    setSavingHide(true);
+    try {
+      await api.patchMe({ hide_follow_counts: next });
+      await refreshMe();
+      showToast(
+        next
+          ? "팔로우·팔로잉 수를 비공개로 바꿨어요. 다른 사람에게는 숫자 대신 '비공개'로 보여요."
+          : "팔로우·팔로잉 수를 다시 보여 줘요.",
+      );
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : "설정을 저장하지 못했어요.", {
+        tone: "error",
+      });
+    } finally {
+      setSavingHide(false);
     }
   };
 
@@ -350,6 +371,12 @@ export function SettingsDialog({
                 사진 바꾸기
               </button>
             </div>
+            <Toggle
+              checked={Boolean(me?.user.hide_follow_counts)}
+              onChange={(next) => void toggleHideFollowCounts(next)}
+              label="팔로우·팔로잉 수 숨기기"
+              desc="켜면 다른 사람에게 숫자 대신 '비공개'로 보여요 (내 화면은 그대로)"
+            />
           </section>
 
           <section className="settings-section" aria-labelledby="settings-about">

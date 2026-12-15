@@ -201,7 +201,9 @@ export function PersonPage() {
             <h1>{profile.user.display_name}</h1>
           </div>
           <p className="page-copy">
-            팔로워 {profile.follower_count}명 · 팔로잉 {profile.following_count}명 · 읽기표 공개
+            {profile.follow_counts_hidden
+              ? "팔로워 · 팔로잉 수 비공개 · 읽기표 공개"
+              : `팔로워 ${profile.follower_count ?? 0}명 · 팔로잉 ${profile.following_count ?? 0}명 · 읽기표 공개`}
           </p>
         </div>
         <div className="action-row">

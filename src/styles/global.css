@@ -3542,9 +3542,12 @@ html[data-theme="pastel"] :is(.settings-modal, .gratitude-modal, .profile-menu, 
 
 /* ── 파스텔 스카이 테마 클립아트 — 하얀 구름과 작은 별만 ────────────────── */
 /* 크고 은은한 하얀 구름 하나와 작은 구름·별 2~3개만 여백에 잔잔하게 둔다.
-   모두 반투명 PNG 라 글자·카드 위에 놓여도 읽기를 방해하지 않는다. */
+   구름은 서로 다른 뭉게 실루엣 4종(cloud-a 넓은 기본형 · cloud-b 동그란 뭉치형 ·
+   cloud-c 납작하게 긴형 · cloud-d 좌우 비대칭형)이며, 모두 반투명 SVG 다.
+   화면에 놓이는 크기마다 stroke-width 를 따로 계산한 파일(cloud-*-m 은 좁은 화면용 작은판)을
+   써서 큰 구름과 작은 구름의 화면상 외곽선 두께를 똑같이 맞췄다. */
 html[data-theme="sky"] .content {
-  background-image: url("../assets/sky/cloud-white.png"), url("../assets/sky/cloud-white.png"),
+  background-image: url("../assets/sky/cloud-a.svg"), url("../assets/sky/cloud-b.svg"),
     url("../assets/sky/star.png");
   background-repeat: no-repeat;
   /* 큰 구름은 화면 오른쪽에 붙여 두되, 잘리지 않도록 안쪽으로 12px 물린다. */
@@ -3555,8 +3558,8 @@ html[data-theme="sky"] .content {
 /* 넓은 화면에서는 카드 바깥 좌우 여백에 작은 구름과 별을 하나씩 더 둔다. */
 @media (min-width: 1400px) {
   html[data-theme="sky"] .main {
-    background-image: url("../assets/sky/cloud-white.png"), url("../assets/sky/star.png"),
-      url("../assets/sky/cloud-white.png");
+    background-image: url("../assets/sky/cloud-c.svg"), url("../assets/sky/star.png"),
+      url("../assets/sky/cloud-d.svg");
     background-repeat: no-repeat;
     background-position: left 26px top 190px, left 96px top 300px, right 24px top 46%;
     background-size: 150px auto, 20px auto, 118px auto;

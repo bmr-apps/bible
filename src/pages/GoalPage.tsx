@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { RefObject } from "react";
 import { api, ApiError } from "../api/client";
 import type {
   Book,
@@ -53,6 +54,46 @@ const CHAT_TAIL = 30;
 
 /** 목표 이름을 비우면 붙는 기본 이름. */
 const DEFAULT_NEW_TITLE = "";
+
+/** 브라우저가 완성된 날짜로 읽어 주는 값의 모양(YYYY-MM-DD). */
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * 날짜 입력칸 — React 의 value 로 묶지 않는 비제어 입력으로 둔다.
+ *
+ * 크롬에서 <input type="date"> 에 키보드로 연·월·일을 칠 때는 날짜가 다 채워지기 전까지
+ * input.value 가 "" 로 비어 있다. 그때마다 제어 입력(value + onChange)이 다시 그려지면
+ * 입력 중이던 칸이 이전 값으로 되돌아가 연도 자리에 숫자가 몰린다(202612-12-16 처럼).
+ * 그래서 타이핑 중에는 DOM 이 입력칸을 그대로 들고 있게 두고(완성된 날짜일 때만 state 에 알린다),
+ * 저장할 때는 ref 로 실제 값을 읽는다. 날짜를 밖에서 새로 채울 때는 부모가 key 로 입력칸을 새로 만든다.
+ */
+function DateField({
+  label,
+  inputRef,
+  defaultValue,
+  onValidChange,
+}: {
+  label: string;
+  inputRef: RefObject<HTMLInputElement>;
+  defaultValue: string;
+  onValidChange: (value: string) => void;
+}) {
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <input
+        type="date"
+        ref={inputRef}
+        defaultValue={defaultValue}
+        onChange={(event) => {
+          const value = event.currentTarget.value;
+          // 아직 덜 친 날짜("")로 다시 그리지 않는다 — 완성된 날짜만 state 에 반영한다.
+          if (ISO_DATE_RE.test(value)) onValidChange(value);
+        }}
+      />
+    </label>
+  );
+}
 
 type RangePoint = { book_id: string; chapter: number };
 type Range = { start: RangePoint; end: RangePoint } | null;
@@ -170,6 +211,10 @@ export function GoalPage() {
   const [title, setTitle] = useState(DEFAULT_NEW_TITLE);
   const [startDate, setStartDate] = useState(todayIso());
   const [endDate, setEndDate] = useState(addYearsIso(1));
+  // 날짜 입력칸은 비제어 — 실제 값은 저장할 때 ref 에서 읽고, 밖에서 날짜를 새로 채울 때만 key 로 새로 만든다.
+  const startDateRef = useRef<HTMLInputElement>(null);
+  const endDateRef = useRef<HTMLInputElement>(null);
+  const [dateRev, setDateRev] = useState(0);
 
   // 목표 범위 — 새 목표는 '직접 선택'만 쓰고, 기존 목표를 고칠 때만 프리셋을 쓴다.
   const [books, setBooks] = useState<Book[]>([]);
@@ -261,6 +306,7 @@ export function GoalPage() {
     setTitle(goal.title);
     setStartDate(goal.start_date);
     setEndDate(goal.end_date);
+    setDateRev((rev) => rev + 1);
     setPreset((scope?.preset ?? "all") as Preset);
     setSelectedBooks(new Set(scope?.book_ids ?? []));
     if (scope?.start && scope?.end) {
@@ -390,6 +436,7 @@ export function GoalPage() {
     setTitle(DEFAULT_NEW_TITLE);
     setStartDate(todayIso());
     setEndDate(addYearsIso(1));
+    setDateRev((rev) => rev + 1);
     setPreset("custom");
     setSelectedBooks(new Set());
     setUseRange(false);
@@ -464,7 +511,14 @@ export function GoalPage() {
     setSaving(true);
     setFormError(null);
     try {
-      if (endDate < startDate) {
+      // 날짜 입력칸은 비제어라 화면(DOM)에 실제로 들어 있는 값을 읽는다 — 아직 덜 쳤으면 "" 이다.
+      const startValue = startDateRef.current?.value ?? startDate;
+      const endValue = endDateRef.current?.value ?? endDate;
+      if (!startValue || !endValue) {
+        setFormError("시작일과 종료일을 모두 입력해 주세요.");
+        return;
+      }
+      if (endValue < startValue) {
         setFormError("종료일은 시작일보다 빠를 수 없어요.");
         return;
       }
@@ -474,8 +528,8 @@ export function GoalPage() {
       }
       const payload = {
         title: title.trim() || undefined,
-        start_date: startDate,
-        end_date: endDate,
+        start_date: startValue,
+        end_date: endValue,
         scope: scopePayload(),
       };
       if (editingId) {
@@ -1039,22 +1093,20 @@ export function GoalPage() {
                 placeholder="이번 달 사복음서 읽기"
               />
             </label>
-            <label className="field">
-              <span>시작일</span>
-              <input
-                type="date"
-                value={startDate}
-                onChange={(event) => setStartDate(event.target.value)}
-              />
-            </label>
-            <label className="field">
-              <span>종료일</span>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(event) => setEndDate(event.target.value)}
-              />
-            </label>
+            <DateField
+              key={`start-${dateRev}`}
+              label="시작일"
+              inputRef={startDateRef}
+              defaultValue={startDate}
+              onValidChange={setStartDate}
+            />
+            <DateField
+              key={`end-${dateRev}`}
+              label="종료일"
+              inputRef={endDateRef}
+              defaultValue={endDate}
+              onValidChange={setEndDate}
+            />
           </div>
 
           <div className="scope-editor" aria-label="읽을 범위 정하기">

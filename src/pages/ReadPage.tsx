@@ -169,7 +169,7 @@ export function ReadPage() {
         <div>
           <p className="eyebrow">말씀 한 장</p>
           <h1>성경 읽기</h1>
-          <p className="page-copy">성경과 장을 고르고, 읽은 뒤 한 번에 체크해요.</p>
+          <p className="page-copy">성경 본문을 읽고 기록해요.</p>
         </div>
         <Link className="secondary-btn" to={ROUTES.checklist}>
           읽기표 보기

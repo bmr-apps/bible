@@ -187,71 +187,59 @@ export function MessagesPage() {
           </ul>
         </section>
 
-        <section className="card panel thread-panel" aria-label="대화 내용">
-          {!conversationId && (
-            <div className="empty">
-              <div className="coming-mark" aria-hidden="true">
-                ✉
+        {conversationId && (
+          <section className="card panel thread-panel" aria-label="대화 내용">
+            <div className="thread-head">
+              <Link className="icon-btn" to={ROUTES.messages} aria-label="대화 목록으로">
+                ←
+              </Link>
+              <div>
+                <strong>{thread?.partner.display_name ?? active?.partner.display_name ?? "대화"}</strong>
+                {active && <p className="muted small">읽지 않은 메시지 {active.unread_count}개</p>}
               </div>
-              <h2>대화를 골라 주세요</h2>
-              <p className="muted">왼쪽 목록에서 친구를 누르면 대화가 열려요.</p>
+              <Link
+                className="text-link"
+                to={personPath(thread?.partner.id ?? active?.partner.id ?? "")}
+              >
+                읽기표
+              </Link>
             </div>
-          )}
 
-          {conversationId && (
-            <>
-              <div className="thread-head">
-                <Link className="icon-btn" to={ROUTES.messages} aria-label="대화 목록으로">
-                  ←
-                </Link>
-                <div>
-                  <strong>{thread?.partner.display_name ?? active?.partner.display_name ?? "대화"}</strong>
-                  {active && <p className="muted small">읽지 않은 메시지 {active.unread_count}개</p>}
-                </div>
-                <Link
-                  className="text-link"
-                  to={personPath(thread?.partner.id ?? active?.partner.id ?? "")}
-                >
-                  읽기표
-                </Link>
-              </div>
-
-              <div className="thread-body" aria-live="polite">
-                {loadingThread && <p className="muted">대화를 불러오는 중…</p>}
-                {!loadingThread && thread && thread.items.length === 0 && (
-                  <p className="muted">첫 메시지를 보내 보세요. 한 줄이면 충분해요.</p>
-                )}
-                {(thread?.items ?? []).map((message) => (
-                  <div key={message.id} className={`bubble-row${message.mine ? " mine" : ""}`}>
-                    <div className={`bubble${message.mine ? " mine" : ""}`}>
-                      <p>{message.body}</p>
-                      <span className="bubble-time">{formatRelativeTime(message.created_at)}</span>
-                    </div>
+            <div className="thread-body" aria-live="polite">
+              {loadingThread && <p className="muted">대화를 불러오는 중…</p>}
+              {!loadingThread && thread && thread.items.length === 0 && (
+                <p className="muted">첫 메시지를 보내 보세요. 한 줄이면 충분해요.</p>
+              )}
+              {(thread?.items ?? []).map((message) => (
+                <div key={message.id} className={`bubble-row${message.mine ? " mine" : ""}`}>
+                  <div className={`bubble${message.mine ? " mine" : ""}`}>
+                    <p>{message.body}</p>
+                    <span className="bubble-time">{formatRelativeTime(message.created_at)}</span>
                   </div>
-                ))}
-                <div ref={endRef} />
-              </div>
+                </div>
+              ))}
+              <div ref={endRef} />
+            </div>
 
-              <form className="composer" onSubmit={(event) => void send(event)}>
-                <label className="sr-only" htmlFor="message-input">
-                  메시지 입력
-                </label>
-                <input
-                  id="message-input"
-                  type="text"
-                  value={draft}
-                  maxLength={2000}
-                  onChange={(event) => setDraft(event.target.value)}
-                  placeholder="짧은 응원을 남겨 보세요"
-                  autoComplete="off"
-                />
-                <button type="submit" className="primary-btn" disabled={sending || !draft.trim()}>
-                  {sending ? "보내는 중…" : "보내기"}
-                </button>
-              </form>
-            </>
-          )}
-        </section>
+            <form className="composer" onSubmit={(event) => void send(event)}>
+              <label className="sr-only" htmlFor="message-input">
+                메시지 입력
+              </label>
+              <input
+                id="message-input"
+                type="text"
+                value={draft}
+                maxLength={2000}
+                onChange={(event) => setDraft(event.target.value)}
+                placeholder="짧은 응원을 남겨 보세요"
+                autoComplete="off"
+              />
+              <button type="submit" className="primary-btn" disabled={sending || !draft.trim()}>
+                {sending ? "보내는 중…" : "보내기"}
+              </button>
+            </form>
+          </section>
+        )}
       </div>
     </div>
   );

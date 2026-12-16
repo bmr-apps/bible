@@ -191,9 +191,7 @@ export function PeoplePage() {
         <div>
           <p className="eyebrow">함께 읽는 사람들</p>
           <h1>멤버</h1>
-          <p className="page-copy">
-            학교 식구를 찾아 팔로우하고, 함께 읽은 읽기표를 구경하며 한 줄 응원을 나눠 보세요.
-          </p>
+          <p className="page-copy">별무리 공동체 일원</p>
         </div>
         <Link className="secondary-btn" to={ROUTES.messages}>
           메시지함

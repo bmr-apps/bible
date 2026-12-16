@@ -1093,6 +1093,7 @@ html[data-theme="dark"] .brand-mark {
   color: var(--muted);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .testament-dot {
@@ -2134,7 +2135,13 @@ html[data-theme="dark"] .brand-mark {
   }
 
   .book-progress {
-    display: none;
+    flex: 0 0 auto;
+    font-size: 11px;
+  }
+
+  /* 좀은 화면에서도 성서별 '읽은 장/전체 장 · 퍼센트'가 이름 옆에 한 줄로 보이게 둔다. */
+  .book-head {
+    gap: 8px;
   }
 }
 
@@ -2314,6 +2321,19 @@ html[data-theme="dark"] .brand-mark {
   grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
   gap: 16px;
   align-items: stretch;
+}
+
+/* 대화를 고르기 전에는 빈 대화 카드 없이 목록만 한 칸으로 자연스럽게 보여 준다. */
+.messages-layout:not(.has-thread) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.messages-layout:not(.has-thread) .conv-panel {
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+  min-height: 0;
+  max-height: none;
 }
 
 .conv-panel,

@@ -355,9 +355,7 @@ export function GratitudePage() {
         <div>
           <p className="eyebrow">하루 한 줄</p>
           <h1>오늘의 한줄감사</h1>
-          <p className="page-copy">
-            오늘 주신 감사를 한 줄로 남겨 보세요. 쓴 감사는 모두에게 공개돼요.
-          </p>
+          <p className="page-copy">오늘의 감사를 한 줄로 나눠요.</p>
         </div>
         <div className="seg" role="tablist" aria-label="오늘의 한줄감사 보기">
           <button

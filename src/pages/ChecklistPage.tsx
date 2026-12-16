@@ -216,9 +216,7 @@ export function ChecklistPage() {
         <div>
           <p className="eyebrow">나의 읽기표</p>
           <h1>창세기부터 요한계시록까지</h1>
-          <p className="page-copy">
-            읽은 장은 테마 색으로 채워져요. 장 칸을 누르면 읽음 표시가 바뀌고, 알림에서 바로 되돌릴 수 있어요.
-          </p>
+          <p className="page-copy">성경 전체 읽기 기록을 한눈에 확인해요.</p>
         </div>
         <Link className="primary-btn" to={progress.next_chapter ? chapterHref(progress.next_chapter.book_id, progress.next_chapter.chapter_number) : "/read"}>
           이어 읽기 →
@@ -357,7 +355,7 @@ export function ChecklistPage() {
             const confirming = bulkConfirm === book.id;
             const bulkLabel = allRead ? "전체 해제" : "이 권 전체 읽음";
             const percent = book.chapter_count
-              ? Math.round((book.completed_count / book.chapter_count) * 1000) / 10
+              ? Math.round((book.completed_count / book.chapter_count) * 100)
               : 0;
             return (
               <section key={book.id} className={`book-row${isOpen ? " open" : ""}`} aria-labelledby={`book-${book.id}`}>

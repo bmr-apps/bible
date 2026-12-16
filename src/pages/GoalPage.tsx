@@ -952,10 +952,7 @@ export function GoalPage() {
         <div>
           <p className="eyebrow">함께 읽기</p>
           <h1>함께 읽기</h1>
-          <p className="page-copy">
-            읽을 범위와 기간을 목표로 세우고, 함께 읽는 사람과 진행률을 나눠 봐요. 목표는 여러 개를
-            동시에 둘 수 있어요.
-          </p>
+          <p className="page-copy">함께 목표를 세우고 성경을 읽어요.</p>
         </div>
         <button type="button" className="primary-btn" onClick={startNewGoal}>
           ＋ 새 목표

@@ -142,7 +142,7 @@ export function PersonPage() {
         {books.map((book) => {
           const isOpen = !collapsed.has(book.id);
           const percent = book.chapter_count
-            ? Math.round((book.completed_count / book.chapter_count) * 1000) / 10
+            ? Math.round((book.completed_count / book.chapter_count) * 100)
             : 0;
           return (
             <section
@@ -285,7 +285,6 @@ export function PersonPage() {
                 >
                   {allCollapsed ? "모두 펼치기" : "모두 접기"}
                 </button>
-                <span className="muted">읽기 전용 — 이 읽기표는 수정할 수 없어요</span>
               </div>
               {renderSection("구약", sections.old, "old")}
               {renderSection("신약", sections.new, "new")}

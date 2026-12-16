@@ -52,12 +52,28 @@ import type {
   PublicChecklist,
   PublicProfile,
   PublicUser,
+  PrayerInput,
+  PrayerList,
+  PrayerRequest,
+  QnaAnswer,
+  QnaQuestion,
+  QnaQuestionDetail,
+  QnaQuestionInput,
+  QnaQuestionList,
+  QuizQuestionInput,
+  QuizStats,
+  QuizSubmitResult,
+  QuizTeacherQuestion,
+  QuizToday,
   User,
   UserCard,
   UserList,
   UserSearch,
   UserSearchItem,
+  VerseDraw,
+  VerseDrawState,
 } from './types';
+import { VERSE_DECK } from './verse-deck';
 
 const db = supabase;
 const SCHOOL_DOMAIN = '@bmrschool.org';
@@ -66,6 +82,10 @@ const MAX_GRATITUDE = 50;
 const MAX_MEDITATION_TITLE = 80;
 const MAX_MEDITATION_BODY = 4000;
 const MAX_MEDITATION_COMMENT = 1000;
+const MAX_PRAYER_TITLE = 80;
+const MAX_PRAYER_BODY = 1500;
+const MAX_QNA_TITLE = 120;
+const MAX_QNA_BODY = 3000;
 const DEFAULT_GOAL_TITLE = '나의 읽기 목표';
 
 export class ApiError extends Error {
@@ -1538,6 +1558,357 @@ export const api = {
     return { deleted: true, id: commentId };
   },
 
+  // ── 기도 나눔 ────────────────────────────────────────────────
+
+  async listPrayers(): Promise<PrayerList> {
+    // 작성자 정보를 가려 주는 DB 함수(bible.prayer_feed)로 읽는다 — 익명 글의 실제 작성자는 내려오지 않는다.
+    const { data, error } = await db
+      .rpc('prayer_feed')
+      .order('created_at', { ascending: false })
+      .limit(300);
+    if (error) fail(error, '기도 나눔을 불러오지 못했어요.');
+    const items = ((data ?? []) as PrayerRow[]).map(prayerOut);
+    return { total: items.length, items };
+  },
+
+  async writePrayer(input: PrayerInput): Promise<PrayerRequest> {
+    const user = await authUser();
+    const clean = cleanPrayer(input);
+    const { data, error } = await db
+      .from('prayer_requests')
+      .insert({ user_id: user.id, ...clean })
+      .select('id')
+      .single();
+    if (error) fail(error, '기도 제목을 올리지 못했어요.');
+    return prayerOut(await prayerRow((data as { id: string }).id));
+  },
+
+  async updatePrayer(prayerId: string, input: PrayerInput): Promise<PrayerRequest> {
+    const clean = cleanPrayer(input);
+    const current = await prayerRow(prayerId);
+    if (!current.mine) {
+      throw new ApiError(404, 'prayer_not_found', '기도 제목을 찾을 수 없어요.');
+    }
+    // 고치기·지우기는 RLS(내 글만)가 막아 준다.
+    const { error } = await db
+      .from('prayer_requests')
+      .update({
+        ...clean,
+        edited_count: Number(current.edited_count ?? 0) + 1,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', prayerId);
+    if (error) fail(error, '기도 제목을 고치지 못했어요.');
+    return prayerOut(await prayerRow(prayerId));
+  },
+
+  /** 응답받은 기도 표시만 바꾼다(글쓴이). */
+  async setPrayerAnswered(prayerId: string, answered: boolean): Promise<PrayerRequest> {
+    await authUser();
+    const { error } = await db
+      .from('prayer_requests')
+      .update({ is_answered: answered, updated_at: new Date().toISOString() })
+      .eq('id', prayerId);
+    if (error) fail(error, '기도 제목을 고치지 못했어요.');
+    return prayerOut(await prayerRow(prayerId));
+  },
+
+  async deletePrayer(prayerId: string): Promise<{ deleted: boolean; id: string }> {
+    await authUser();
+    const { error } = await db.from('prayer_requests').delete().eq('id', prayerId);
+    if (error) fail(error, '기도 제목을 지우지 못했어요.');
+    return { deleted: true, id: prayerId };
+  },
+
+  /** 🙏 함께 기도했어요 — 누르면 참여, 다시 누르면 취소. */
+  async togglePrayerSupport(prayerId: string): Promise<{ supported: boolean; support_count: number }> {
+    await authUser();
+    const { data, error } = await db.rpc('toggle_prayer_support', { p_request: prayerId });
+    if (error) fail(error, '함께 기도함을 남기지 못했어요.');
+    const row = ((data ?? []) as { supported: boolean; support_count: number }[])[0];
+    return row ?? { supported: false, support_count: 0 };
+  },
+
+  // ── 오늘의 말씀 뽑기 ─────────────────────────────────────────
+
+  async getTodayVerse(): Promise<VerseDrawState> {
+    return todayVerse();
+  },
+
+  /**
+   * 오늘의 말씀 뽑기 — 하루에 한 번. 이미 뽑았으면 그 말씀을 그대로 돌려준다.
+   * (하루 1번은 DB 기본키 (user_id, draw_date)가 지킨다.)
+   */
+  async drawTodayVerse(): Promise<VerseDraw> {
+    const user = await authUser();
+    const before = await todayVerse();
+    if (before.draw) return before.draw;
+
+    const day = before.date;
+    const verse = VERSE_DECK[Math.floor(Math.random() * VERSE_DECK.length)];
+    const { data, error } = await db
+      .from('verse_draws')
+      .insert({
+        user_id: user.id,
+        draw_date: day,
+        verse_key: verse.key,
+        book_id: verse.book_id,
+        chapter_number: verse.chapter,
+        verse_start: verse.start,
+        verse_end: verse.end,
+        verse_ref: verse.ref,
+        verse_text: verse.text,
+        theme: verseTheme(verse.key, day),
+      })
+      .select('*')
+      .maybeSingle();
+    if (error) {
+      // 같은 날 두 번째 뽑기(이미 기록이 있음) — 먼저 뽑은 말씀을 그대로 보여 준다.
+      if (error.code === '23505') {
+        const again = await todayVerse();
+        if (again.draw) return again.draw;
+      }
+      fail(error, '오늘의 말씀을 뽑지 못했어요.');
+    }
+    return verseDrawOut(data as VerseDrawRow);
+  },
+
+  // ── 성경 Q&A ────────────────────────────────────────────────
+
+  async listQuestions(): Promise<QnaQuestionList> {
+    const { data, error } = await db
+      .rpc('qna_question_feed')
+      .order('created_at', { ascending: false })
+      .limit(300);
+    if (error) fail(error, '성경 Q&A를 불러오지 못했어요.');
+    const items = ((data ?? []) as QnaQuestionRow[]).map(qnaQuestionOut);
+    return { total: items.length, items };
+  },
+
+  async getQuestion(questionId: string): Promise<QnaQuestionDetail> {
+    const [questionResult, answers] = await Promise.all([
+      db.rpc('qna_question_feed').select('*').eq('id', questionId).maybeSingle(),
+      db.rpc('qna_answer_feed', { p_question: questionId }).order('created_at', { ascending: true }),
+    ]);
+    if (questionResult.error) fail(questionResult.error, '질문을 불러오지 못했어요.');
+    if (answers.error) fail(answers.error, '답변을 불러오지 못했어요.');
+    if (!questionResult.data) {
+      throw new ApiError(404, 'question_not_found', '질문을 찾을 수 없어요.');
+    }
+    return {
+      question: qnaQuestionOut(questionResult.data as QnaQuestionRow),
+      answers: ((answers.data ?? []) as QnaAnswerRow[]).map(qnaAnswerOut),
+    };
+  },
+
+  async writeQuestion(input: QnaQuestionInput): Promise<QnaQuestion> {
+    const user = await authUser();
+    const clean = cleanQuestion(input);
+    const { data, error } = await db
+      .from('qna_questions')
+      .insert({ user_id: user.id, ...clean })
+      .select('id')
+      .single();
+    if (error) fail(error, '질문을 올리지 못했어요.');
+    return qnaQuestionOut(await qnaQuestionRow((data as { id: string }).id));
+  },
+
+  async updateQuestion(questionId: string, input: QnaQuestionInput): Promise<QnaQuestion> {
+    const clean = cleanQuestion(input);
+    const current = await qnaQuestionRow(questionId);
+    if (!current.mine) throw new ApiError(404, 'question_not_found', '질문을 찾을 수 없어요.');
+    const { error } = await db
+      .from('qna_questions')
+      .update({
+        ...clean,
+        edited_count: Number(current.edited_count ?? 0) + 1,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', questionId);
+    if (error) fail(error, '질문을 고치지 못했어요.');
+    return qnaQuestionOut(await qnaQuestionRow(questionId));
+  },
+
+  /** 질문을 '해결됨'으로 표시한다(글쓴이 또는 관리자). */
+  async setQuestionResolved(questionId: string, resolved: boolean): Promise<QnaQuestion> {
+    await authUser();
+    const { error } = await db
+      .from('qna_questions')
+      .update({ is_resolved: resolved, updated_at: new Date().toISOString() })
+      .eq('id', questionId);
+    if (error) fail(error, '질문을 고치지 못했어요.');
+    return qnaQuestionOut(await qnaQuestionRow(questionId));
+  },
+
+  async deleteQuestion(questionId: string): Promise<{ deleted: boolean; id: string }> {
+    await authUser();
+    const { error } = await db.from('qna_questions').delete().eq('id', questionId);
+    if (error) fail(error, '질문을 지우지 못했어요.');
+    return { deleted: true, id: questionId };
+  },
+
+  async writeAnswer(
+    questionId: string,
+    body: string,
+    isAnonymous = false,
+  ): Promise<QnaAnswer> {
+    const user = await authUser();
+    const text = body.trim();
+    if (!text) throw new ApiError(400, 'empty_answer', '답변 내용을 입력해 주세요.');
+    if (text.length > MAX_QNA_BODY) {
+      throw new ApiError(400, 'answer_too_long', `답변은 ${MAX_QNA_BODY}자까지 쓸 수 있어요.`);
+    }
+    const { data, error } = await db
+      .from('qna_answers')
+      .insert({ question_id: questionId, user_id: user.id, body: text, is_anonymous: isAnonymous })
+      .select('id')
+      .single();
+    if (error) fail(error, '답변을 남기지 못했어요.');
+    const { data: row, error: readError } = await db
+      .rpc('qna_answer_feed', { p_question: questionId })
+      .select('*')
+      .eq('id', (data as { id: string }).id)
+      .maybeSingle();
+    if (readError) fail(readError, '답변을 불러오지 못했어요.');
+    return qnaAnswerOut(row as QnaAnswerRow);
+  },
+
+  async deleteAnswer(answerId: string): Promise<{ deleted: boolean; id: string }> {
+    await authUser();
+    const { error } = await db.from('qna_answers').delete().eq('id', answerId);
+    if (error) fail(error, '답변을 지우지 못했어요.');
+    return { deleted: true, id: answerId };
+  },
+
+  // ── 1분 성경 퀴즈 ───────────────────────────────────────────
+
+  async getQuizToday(): Promise<QuizToday> {
+    const { data, error } = await db.rpc('quiz_today');
+    if (error) fail(error, '오늘의 퀴즈를 불러오지 못했어요.');
+    const items = ((data ?? []) as QuizRow[]).map((row) => ({
+      id: Number(row.id),
+      question: row.question,
+      choices: (row.choices ?? []) as string[],
+      testament: (row.testament as 'old' | 'new' | null) ?? null,
+      reference: row.reference,
+      position: Number(row.position ?? 1),
+      scheduled: Boolean(row.scheduled),
+      answered_index: row.answered_index ?? null,
+      answer_index: row.answer_index ?? null,
+      explanation: row.explanation ?? null,
+    }));
+    return { date: kstDay(), items };
+  },
+
+  /** 답을 보낸다 — 정답·해설이 함께 돌아온다. */
+  async submitQuiz(questionId: number, selectedIndex: number): Promise<QuizSubmitResult> {
+    const { data, error } = await db.rpc('quiz_submit', {
+      p_question: questionId,
+      p_selected: selectedIndex,
+    });
+    if (error) fail(error, '퀴즈 답을 보내지 못했어요.');
+    const row = ((data ?? []) as QuizSubmitRow[])[0];
+    if (!row) throw new ApiError(400, 'quiz_failed', '퀴즈 답을 보내지 못했어요.');
+    return {
+      is_correct: Boolean(row.is_correct),
+      answer_index: Number(row.answer_index),
+      explanation: row.explanation ?? null,
+      reference: row.reference ?? null,
+      already: Boolean(row.already),
+    };
+  },
+
+  async getQuizStats(): Promise<QuizStats> {
+    const { data, error } = await db.rpc('quiz_stats');
+    if (error) fail(error, '내 퀴즈 기록을 불러오지 못했어요.');
+    const row = ((data ?? []) as QuizStatsRow[])[0];
+    const zero: QuizStats = {
+      streak: 0,
+      best_streak: 0,
+      total_answered: 0,
+      total_correct: 0,
+      accuracy: 0,
+      today_answered: 0,
+      today_correct: 0,
+    };
+    if (!row) return zero;
+    return {
+      streak: Number(row.streak ?? 0),
+      best_streak: Number(row.best_streak ?? 0),
+      total_answered: Number(row.total_answered ?? 0),
+      total_correct: Number(row.total_correct ?? 0),
+      accuracy: Number(row.accuracy ?? 0),
+      today_answered: Number(row.today_answered ?? 0),
+      today_correct: Number(row.today_correct ?? 0),
+    };
+  },
+
+  // 교사·관리자만 — 문제 출제 / 관리
+
+  /** 교사용 문제 목록(정답·해설 포함). 교사가 아니면 42501 오류가 난다. */
+  async listQuizQuestions(): Promise<QuizTeacherQuestion[]> {
+    const { data, error } = await db.rpc('quiz_teacher_questions');
+    if (error) fail(error, '문제 목록을 불러오지 못했어요.');
+    return ((data ?? []) as QuizTeacherRow[]).map((row) => ({
+      id: Number(row.id),
+      question: row.question,
+      choices: (row.choices ?? []) as string[],
+      answer_index: Number(row.answer_index),
+      explanation: row.explanation ?? null,
+      reference: row.reference ?? null,
+      testament: (row.testament as 'old' | 'new' | null) ?? null,
+      scheduled_date: row.scheduled_date ?? null,
+      is_active: Boolean(row.is_active),
+      created_at: row.created_at,
+    }));
+  },
+
+  async createQuizQuestion(input: QuizQuestionInput): Promise<{ id: number }> {
+    const user = await authUser();
+    const question = input.question.trim();
+    const choices = input.choices.map((choice) => choice.trim());
+    if (!question) throw new ApiError(400, 'empty_question', '문제를 적어 주세요.');
+    if (choices.length !== 4 || choices.some((choice) => !choice)) {
+      throw new ApiError(400, 'choices_required', '보기 4개를 모두 채워 주세요.');
+    }
+    if (input.answer_index < 0 || input.answer_index > 3) {
+      throw new ApiError(400, 'answer_required', '정답 보기를 골라 주세요.');
+    }
+    const { data, error } = await db
+      .from('quiz_questions')
+      .insert({
+        question,
+        choices,
+        answer_index: input.answer_index,
+        explanation: input.explanation?.trim() || null,
+        reference: input.reference?.trim() || null,
+        testament: input.testament ?? null,
+        scheduled_date: input.scheduled_date || null,
+        created_by: user.id,
+      })
+      .select('id')
+      .single();
+    if (error) fail(error, '문제를 넣지 못했어요.');
+    return { id: Number((data as { id: number }).id) };
+  },
+
+  /** 문제를 켜거나 끈다(끄면 오늘의 퀴즈 후보에서 빠진다). */
+  async setQuizQuestionActive(questionId: number, active: boolean): Promise<void> {
+    await authUser();
+    const { error } = await db
+      .from('quiz_questions')
+      .update({ is_active: active })
+      .eq('id', questionId);
+    if (error) fail(error, '문제를 고치지 못했어요.');
+  },
+
+  async deleteQuizQuestion(questionId: number): Promise<{ deleted: boolean; id: number }> {
+    await authUser();
+    const { error } = await db.from('quiz_questions').delete().eq('id', questionId);
+    if (error) fail(error, '문제를 지우지 못했어요.');
+    return { deleted: true, id: questionId };
+  },
+
   async health(): Promise<{ status: string; bible: { books: number; chapters: number } | null }> {
     return { status: 'ok', bible: { books: BOOKS.length, chapters: TOTAL_CHAPTERS } };
   },
@@ -2399,3 +2770,283 @@ export async function isStaff(): Promise<boolean> {
   if (error) return false;
   return Boolean(data);
 }
+
+// ── 기도 나눔 ──────────────────────────────────────────────────────────
+
+/** 기도제목 한 줄 — 서버의 함수(bible.prayer_feed)가 작성자 정보를 가려서 돌려준다. */
+type PrayerRow = {
+  id: string;
+  /** 익명 글은 다른 사람에게 null 로 온다(본인·시스템 관리자에게만 채워진다). */
+  author_id: string | null;
+  author_name: string;
+  author_avatar_url: string | null;
+  author_role: string;
+  mine: boolean;
+  title: string;
+  body: string;
+  is_anonymous: boolean;
+  is_answered: boolean;
+  support_count: number;
+  supported: boolean;
+  created_at: string;
+  updated_at: string;
+  edited_count: number;
+};
+
+function prayerOut(row: PrayerRow): PrayerRequest {
+  return {
+    id: row.id,
+    author: {
+      id: row.author_id ?? '',
+      display_name: row.author_name,
+      nickname: null,
+      avatar_url: row.author_avatar_url,
+      role: row.author_role,
+    },
+    title: row.title,
+    body: row.body,
+    is_anonymous: row.is_anonymous,
+    is_answered: row.is_answered,
+    support_count: Number(row.support_count ?? 0),
+    supported: Boolean(row.supported),
+    mine: Boolean(row.mine),
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    edited: Number(row.edited_count ?? 0) > 0,
+  };
+}
+
+async function prayerRow(prayerId: string): Promise<PrayerRow> {
+  const { data, error } = await db.rpc('prayer_feed').select('*').eq('id', prayerId).maybeSingle();
+  if (error) fail(error, '기도 제목을 불러오지 못했어요.');
+  if (!data) throw new ApiError(404, 'prayer_not_found', '기도 제목을 찾을 수 없어요.');
+  return data as PrayerRow;
+}
+
+function cleanPrayer(input: PrayerInput) {
+  const title = input.title.trim();
+  const body = input.body.trim();
+  if (!title) throw new ApiError(400, 'empty_title', '기도 제목을 짧게 적어 주세요.');
+  if (title.length > MAX_PRAYER_TITLE) {
+    throw new ApiError(400, 'title_too_long', `제목은 ${MAX_PRAYER_TITLE}자까지 쓸 수 있어요.`);
+  }
+  if (!body) throw new ApiError(400, 'empty_body', '기도 내용을 적어 주세요.');
+  if (body.length > MAX_PRAYER_BODY) {
+    throw new ApiError(400, 'body_too_long', `기도 내용은 ${MAX_PRAYER_BODY}자까지 쓸 수 있어요.`);
+  }
+  return {
+    title,
+    body,
+    is_anonymous: Boolean(input.is_anonymous),
+    ...(input.is_answered === undefined ? {} : { is_answered: Boolean(input.is_answered) }),
+  };
+}
+
+// ── 오늘의 말씀 뽑기 ────────────────────────────────────────────────────
+
+type VerseDrawRow = {
+  draw_date: string;
+  verse_key: string;
+  book_id: string | null;
+  chapter_number: number | null;
+  verse_start: number | null;
+  verse_end: number | null;
+  verse_ref: string;
+  verse_text: string;
+  theme: number;
+  created_at: string;
+};
+
+function verseDrawOut(row: VerseDrawRow): VerseDraw {
+  return {
+    draw_date: row.draw_date,
+    verse_key: row.verse_key,
+    book_id: row.book_id,
+    chapter_number: row.chapter_number,
+    verse_start: row.verse_start,
+    verse_end: row.verse_end,
+    verse_ref: row.verse_ref,
+    verse_text: row.verse_text,
+    theme: Number(row.theme ?? 1),
+    created_at: row.created_at,
+  };
+}
+
+/** 카드 배경 테마(1~5) — 말씀과 날짜로 정해, 같은 날 다시 열어도 같은 카드가 나온다. */
+function verseTheme(key: string, day: string): number {
+  let hash = 0;
+  for (const ch of `${key}#${day}`) hash = (hash * 31 + ch.codePointAt(0)!) % 100_000;
+  return (hash % 5) + 1;
+}
+
+/** 오늘(한국 시간) 뽑은 말씀 — 없으면 draw 가 null. */
+async function todayVerse(): Promise<VerseDrawState> {
+  const user = await authUser();
+  const day = kstDay();
+  const { data, error } = await db
+    .from('verse_draws')
+    .select('*')
+    .eq('user_id', user.id)
+    .eq('draw_date', day)
+    .maybeSingle();
+  if (error) fail(error, '오늘의 말씀을 불러오지 못했어요.');
+  return { date: day, draw: data ? verseDrawOut(data as VerseDrawRow) : null };
+}
+
+// ── 성경 Q&A ────────────────────────────────────────────────────────────
+
+type QnaQuestionRow = {
+  id: string;
+  author_id: string | null;
+  author_name: string;
+  author_avatar_url: string | null;
+  author_role: string;
+  mine: boolean;
+  title: string;
+  body: string;
+  verse_ref: string | null;
+  is_anonymous: boolean;
+  is_resolved: boolean;
+  answer_count: number;
+  created_at: string;
+  updated_at: string;
+  edited_count: number;
+};
+
+type QnaAnswerRow = {
+  id: string;
+  question_id: string;
+  author_id: string | null;
+  author_name: string;
+  author_avatar_url: string | null;
+  author_role: string;
+  is_teacher_answer: boolean;
+  mine: boolean;
+  body: string;
+  is_anonymous: boolean;
+  created_at: string;
+  updated_at: string;
+  edited_count: number;
+};
+
+function qnaQuestionOut(row: QnaQuestionRow): QnaQuestion {
+  return {
+    id: row.id,
+    author: {
+      id: row.author_id ?? '',
+      display_name: row.author_name,
+      nickname: null,
+      avatar_url: row.author_avatar_url,
+      role: row.author_role,
+    },
+    title: row.title,
+    body: row.body,
+    verse_ref: row.verse_ref,
+    is_anonymous: row.is_anonymous,
+    is_resolved: row.is_resolved,
+    answer_count: Number(row.answer_count ?? 0),
+    mine: Boolean(row.mine),
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    edited: Number(row.edited_count ?? 0) > 0,
+  };
+}
+
+function qnaAnswerOut(row: QnaAnswerRow): QnaAnswer {
+  return {
+    id: row.id,
+    question_id: row.question_id,
+    author: {
+      id: row.author_id ?? '',
+      display_name: row.author_name,
+      nickname: null,
+      avatar_url: row.author_avatar_url,
+      role: row.author_role,
+    },
+    is_teacher_answer: Boolean(row.is_teacher_answer),
+    is_anonymous: row.is_anonymous,
+    body: row.body,
+    mine: Boolean(row.mine),
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    edited: Number(row.edited_count ?? 0) > 0,
+  };
+}
+
+async function qnaQuestionRow(questionId: string): Promise<QnaQuestionRow> {
+  const { data, error } = await db
+    .rpc('qna_question_feed')
+    .select('*')
+    .eq('id', questionId)
+    .maybeSingle();
+  if (error) fail(error, '질문을 불러오지 못했어요.');
+  if (!data) throw new ApiError(404, 'question_not_found', '질문을 찾을 수 없어요.');
+  return data as QnaQuestionRow;
+}
+
+function cleanQuestion(input: QnaQuestionInput) {
+  const title = input.title.trim();
+  const body = input.body.trim();
+  if (!title) throw new ApiError(400, 'empty_title', '질문 제목을 적어 주세요.');
+  if (title.length > MAX_QNA_TITLE) {
+    throw new ApiError(400, 'title_too_long', `제목은 ${MAX_QNA_TITLE}자까지 쓸 수 있어요.`);
+  }
+  if (!body) throw new ApiError(400, 'empty_body', '질문 내용을 적어 주세요.');
+  if (body.length > MAX_QNA_BODY) {
+    throw new ApiError(400, 'body_too_long', `질문 내용은 ${MAX_QNA_BODY}자까지 쓸 수 있어요.`);
+  }
+  const verseRef = (input.verse_ref ?? '').trim();
+  return {
+    title,
+    body,
+    verse_ref: verseRef ? verseRef.slice(0, 60) : null,
+    // 질문은 익명이 기본 — 실명을 고르면 false 로 온다.
+    is_anonymous: input.is_anonymous ?? true,
+  };
+}
+
+// ── 1분 성경 퀴즈 ───────────────────────────────────────────────────────
+
+type QuizRow = {
+  id: number | string;
+  question: string;
+  choices: string[] | null;
+  testament: string | null;
+  reference: string | null;
+  position: number | string | null;
+  scheduled: boolean | null;
+  answered_index: number | null;
+  answer_index: number | null;
+  explanation: string | null;
+};
+
+type QuizSubmitRow = {
+  is_correct: boolean;
+  answer_index: number;
+  explanation: string | null;
+  reference: string | null;
+  already: boolean;
+};
+
+type QuizStatsRow = {
+  streak: number;
+  best_streak: number;
+  total_answered: number;
+  total_correct: number;
+  accuracy: number;
+  today_answered: number;
+  today_correct: number;
+};
+
+type QuizTeacherRow = {
+  id: number | string;
+  question: string;
+  choices: string[] | null;
+  answer_index: number;
+  explanation: string | null;
+  reference: string | null;
+  testament: string | null;
+  scheduled_date: string | null;
+  is_active: boolean;
+  created_at: string;
+};

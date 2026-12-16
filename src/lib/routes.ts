@@ -9,6 +9,10 @@ export const ROUTES = {
   gratitude: '/gratitude',
   gratitudeChallenge: '/gratitude/challenge',
   meditation: '/meditation',
+  prayer: '/prayers',
+  verseDraw: '/verse-draw',
+  qna: '/qna',
+  quiz: '/quiz',
   people: '/people',
   messages: '/messages',
   import: '/admin/import',
@@ -25,6 +29,10 @@ export function messagePath(conversationId: string): string {
 
 export function meditationPath(postId: string): string {
   return `${ROUTES.meditation}/${postId}`;
+}
+
+export function qnaPath(questionId: string): string {
+  return `${ROUTES.qna}/${questionId}`;
 }
 
 export function readPath(bookId: string, chapter: number): string {

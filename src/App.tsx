@@ -11,7 +11,11 @@ import { MessagesPage } from './pages/MessagesPage';
 import { MeditationDetailPage, MeditationPage } from './pages/MeditationPage';
 import { PeoplePage } from './pages/PeoplePage';
 import { PersonPage } from './pages/PersonPage';
+import { PrayerPage } from './pages/PrayerPage';
+import { QnaDetailPage, QnaPage } from './pages/QnaPage';
+import { QuizPage } from './pages/QuizPage';
 import { ReadPage } from './pages/ReadPage';
+import { VerseDrawPage } from './pages/VerseDrawPage';
 import { ROUTES } from './lib/routes';
 
 function NotFound() {
@@ -65,6 +69,11 @@ export default function App() {
           <Route path="gratitude/challenge" element={<GratitudePage />} />
           <Route path="meditation" element={<MeditationPage />} />
           <Route path="meditation/:postId" element={<MeditationDetailPage />} />
+          <Route path="prayers" element={<PrayerPage />} />
+          <Route path="verse-draw" element={<VerseDrawPage />} />
+          <Route path="qna" element={<QnaPage />} />
+          <Route path="qna/:questionId" element={<QnaDetailPage />} />
+          <Route path="quiz" element={<QuizPage />} />
           <Route path="people" element={<PeoplePage />} />
           <Route path="people/:userId" element={<PersonPage />} />
           <Route path="messages" element={<MessagesPage />} />

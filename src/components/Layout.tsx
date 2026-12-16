@@ -15,8 +15,12 @@ import {
   MeditateIcon,
   PencilIcon,
   PowerIcon,
+  PrayIcon,
+  QnaIcon,
+  QuizIcon,
   TogetherIcon,
   UsersIcon,
+  VerseCardIcon,
 } from "./Icons";
 import { isLegacyDefaultGoal } from "../lib/goals";
 import { formatPercent } from "../lib/format";
@@ -25,14 +29,18 @@ import { useSettings } from "../settings/SettingsContext";
 import { local } from "../store.js";
 
 const NAV = [
-  { to: ROUTES.home, label: "홈", icon: HomeIcon, end: true },
-  { to: ROUTES.read, label: "성경 읽기", icon: BookIcon },
-  { to: ROUTES.checklist, label: "읽기표", icon: GridCheckIcon },
-  { to: ROUTES.goal, label: "함께 읽기", icon: TogetherIcon },
-  { to: ROUTES.gratitude, label: "한줄감사", icon: PencilIcon },
-  { to: ROUTES.meditation, label: "묵상 나눔", icon: MeditateIcon },
-  { to: ROUTES.people, label: "멤버", icon: UsersIcon },
-  { to: ROUTES.messages, label: "메시지", icon: MailIcon },
+  { to: ROUTES.home, label: "홈", short: "홈", icon: HomeIcon, end: true },
+  { to: ROUTES.read, label: "성경 읽기", short: "성경읽기", icon: BookIcon },
+  { to: ROUTES.checklist, label: "읽기표", short: "읽기표", icon: GridCheckIcon },
+  { to: ROUTES.goal, label: "함께 읽기", short: "목표", icon: TogetherIcon },
+  { to: ROUTES.gratitude, label: "한줄감사", short: "한줄감사", icon: PencilIcon },
+  { to: ROUTES.meditation, label: "묵상 나눔", short: "묵상", icon: MeditateIcon },
+  { to: ROUTES.prayer, label: "기도 나눔", short: "기도", icon: PrayIcon },
+  { to: ROUTES.verseDraw, label: "말씀 뽑기", short: "말씀뽑기", icon: VerseCardIcon },
+  { to: ROUTES.qna, label: "성경 Q&A", short: "Q&A", icon: QnaIcon },
+  { to: ROUTES.quiz, label: "성경 퀴즈", short: "퀴즈", icon: QuizIcon },
+  { to: ROUTES.people, label: "멤버", short: "멤버", icon: UsersIcon },
+  { to: ROUTES.messages, label: "메시지", short: "메시지", icon: MailIcon },
 ];
 
 const MOBILE_NAV = NAV;
@@ -44,6 +52,10 @@ const TITLES: Record<string, string> = {
   "/goal": "함께 읽기",
   "/gratitude": "오늘의 한줄감사",
   "/meditation": "묵상 나눔",
+  "/prayers": "기도 나눔",
+  "/verse-draw": "말씀 뽑기",
+  "/qna": "성경 Q&A",
+  "/quiz": "성경 퀴즈",
   "/people": "멤버",
   "/messages": "메시지",
 };
@@ -52,6 +64,10 @@ function currentTitle(pathname: string): string {
   if (pathname.startsWith("/read")) return "성경 읽기";
   if (pathname.startsWith("/gratitude")) return "오늘의 한줄감사";
   if (pathname.startsWith("/meditation")) return "묵상 나눔";
+  if (pathname.startsWith("/prayers")) return "기도 나눔";
+  if (pathname.startsWith("/verse-draw")) return "말씀 뽑기";
+  if (pathname.startsWith("/qna")) return "성경 Q&A";
+  if (pathname.startsWith("/quiz")) return "성경 퀴즈";
   if (pathname.startsWith("/people")) return "멤버";
   if (pathname.startsWith("/messages")) return "메시지";
   return TITLES[pathname] ?? "별무리 성경읽기";
@@ -100,6 +116,7 @@ export function Layout() {
   const [unread, setUnread] = useState(0);
   const [badges, setBadges] = useState({ meditation: 0, following: 0, gratitude: 0, goal: 0 });
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const mobileNavRef = useRef<HTMLElement | null>(null);
   const previousBadges = useRef<{
     meditation: number;
     following: number;
@@ -111,6 +128,14 @@ export function Layout() {
 
   useEffect(() => {
     setMenuOpen(false);
+  }, [location.pathname]);
+
+  // 하단 탭이 12개로 늘어 가로로 넘친다 — 지금 화면의 탭이 가운데로 오게 옮겨 준다.
+  useEffect(() => {
+    const active = mobileNavRef.current?.querySelector("a.active");
+    if (active instanceof HTMLElement) {
+      active.scrollIntoView({ inline: "center", block: "nearest" });
+    }
   }, [location.pathname]);
 
   // 알림 배지 — 켜 둔 카테고리만 센다.
@@ -449,7 +474,7 @@ export function Layout() {
         </div>
       </main>
 
-      <nav className="mobile-nav" aria-label="하단 메뉴">
+      <nav className="mobile-nav" aria-label="하단 메뉴" ref={mobileNavRef}>
         {MOBILE_NAV.map((item) => (
           <NavLink
             key={item.to}
@@ -463,13 +488,7 @@ export function Layout() {
                 <span className="mobile-badge">{badgeText(badgeFor(item.to))}</span>
               )}
             </i>
-            {item.label === "성경 읽기"
-              ? "성경읽기"
-              : item.label === "묵상 나눔"
-                ? "묵상"
-                : item.label === "함께 읽기"
-                  ? "목표"
-                  : item.label}
+            {item.short}
           </NavLink>
         ))}
       </nav>

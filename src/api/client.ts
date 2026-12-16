@@ -85,7 +85,7 @@ function fail(error: { message?: string; code?: string; details?: string } | nul
   if (error?.code === '42501' || /permission denied|row-level security/i.test(message)) {
     // 화면에는 짧게 알리고, 원인은 콘솔에 남긴다.
     console.error('[bible] 권한 오류', error?.code, message);
-    throw new ApiError(403, 'not_allowed', '이 작업을 할 수 없어요. @bmrschool.org 계정으로 로그인했는지 확인해 주세요.');
+    throw new ApiError(403, 'not_allowed', `이 작업을 할 수 없어요. @bmrschool.org 계정으로 로그인했는지 확인해 주세요. [debug ${error?.code}: ${message}]`);
   }
   if (error?.code === '23505') {
     throw new ApiError(409, 'duplicate', '이미 있는 기록이에요.');

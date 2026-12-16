@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>mobile shot wrapper (temporary)</title>
+<style>
+  html, body { margin: 0; background: #ffffff; }
+  .wrap { display: flex; gap: 28px; padding: 14px; align-items: flex-start; }
+  figure { margin: 0; }
+  figcaption { font: 600 12px/1.4 sans-serif; color: #333; padding: 4px 0 6px; }
+  iframe { border: 1px solid #888; width: 390px; height: 844px; background: #fff; display: block; overflow: hidden; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <figure>
+    <figcaption>checklist 390×844</figcaption>
+    <iframe id="checklist" src="./checklist"></iframe>
+  </figure>
+  <figure>
+    <figcaption>person 390×844</figcaption>
+    <iframe id="person" src="./people/4ccbb713-c08b-4e04-8964-9760d5a45796"></iframe>
+  </figure>
+  <figure>
+    <figcaption>messages 390×844</figcaption>
+    <iframe id="messages" src="./messages"></iframe>
+  </figure>
+</div>
+</body>
+</html>

@@ -425,6 +425,10 @@ export interface MeditationPost {
   title: string;
   body: string;
   mine: boolean;
+  /** 나만 보기 — 글쓴이에게만 보인다(관리자 포함 다른 사람에게는 내려가지 않는다). */
+  is_private: boolean;
+  /** 익명으로 올린 글 — 작성자 이름이 '익명'으로 가려진다(관리자에게는 '익명 (실명)'). */
+  is_anonymous: boolean;
   like_count: number;
   /** 내가 공감(하트)을 눌렀는지 */
   liked: boolean;
@@ -458,6 +462,10 @@ export interface MeditationInput {
   chapter_number?: number | null;
   verse_start?: number | null;
   verse_end?: number | null;
+  /** 나만 보기로 올릴지(기본값 거짓 = 전체 공개) */
+  is_private?: boolean;
+  /** 익명으로 올릴지(기본값 거짓) */
+  is_anonymous?: boolean;
 }
 
 /** 묵상 글에 함께 보여 줄 본문(개역개정) — 5절 이하면 자동으로 펼친다. */
@@ -501,9 +509,15 @@ export interface GratitudeFeedItem {
   user: PublicUser;
   body: string;
   created_at: string;
+  /** 오늘(한국 시간) 전체 멤버 가운데 몇 번째 감사인지 — 오래된 것이 1번째. */
+  index: number;
+  /** 내가 쓴 감사인지 */
+  mine: boolean;
 }
 
 export interface GratitudeFeed {
   date: string;
+  /** 오늘 전체 멤버가 남긴 감사 수(내 것 포함) */
+  total: number;
   items: GratitudeFeedItem[];
 }

@@ -124,7 +124,7 @@ export function PersonPage() {
           </button>
         </div>
         <Link className="secondary-btn" to={ROUTES.people}>
-          친구들로 돌아가기
+          멤버로 돌아가기
         </Link>
       </div>
     );
@@ -194,7 +194,7 @@ export function PersonPage() {
       <div className="page-head compact">
         <div>
           <p className="eyebrow">
-            <Link to={ROUTES.people}>친구들</Link> · {roleLabel(profile.user.role)}
+            <Link to={ROUTES.people}>멤버</Link> · {roleLabel(profile.user.role)}
           </p>
           <div className="person-title">
             <Avatar name={profile.user.display_name} url={profile.user.avatar_url} />
@@ -202,8 +202,8 @@ export function PersonPage() {
           </div>
           <p className="page-copy">
             {profile.follow_counts_hidden
-              ? "팔로워 · 팔로잉 수 비공개 · 읽기표 공개"
-              : `팔로워 ${profile.follower_count ?? 0}명 · 팔로잉 ${profile.following_count ?? 0}명 · 읽기표 공개`}
+              ? "팔로워 · 팔로잉 수 비공개"
+              : `팔로워 ${profile.follower_count ?? 0}명 · 팔로잉 ${profile.following_count ?? 0}명`}
           </p>
         </div>
         <div className="action-row">

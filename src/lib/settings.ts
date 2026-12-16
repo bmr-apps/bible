@@ -8,7 +8,7 @@ export const THEMES = [
   { id: "classic", name: "Navy", desc: "흰 배경 · 차분한 네이비" },
   { id: "dark", name: "Dark", desc: "어두운 배경, 눈이 편하게" },
   { id: "night", name: "Night", desc: "별이 반짝이는 우주, 별빛 골드" },
-  { id: "pastel", name: "Yellow", desc: "아기 양과 별, 포근한 노랑" },
+  { id: "pastel", name: "Yellow", desc: "흰 꽃과 별, 포근한 노랑" },
   { id: "sky", name: "Sky", desc: "하얀 구름과 별, 맑은 하늘색" },
   { id: "pink", name: "Pink", desc: "연분홍 편지지, 손그림 크레용 하트" },
 ] as const;
@@ -59,7 +59,7 @@ export const NOTIFY_ITEMS = [
   { id: "following", name: "팔로잉 새 묵상", desc: "내가 팔로우한 사람의 새 묵상" },
   { id: "gratitude", name: "오늘의 한줄감사", desc: "오늘의 감사 TOP, 새 감사" },
   { id: "goal", name: "함께 읽기·초대", desc: "목표 초대와 참여 소식" },
-  { id: "message", name: "친구·메시지", desc: "받은 메시지와 친구 소식" },
+  { id: "message", name: "메시지·멤버", desc: "받은 메시지와 멤버 소식" },
   { id: "reminder", name: "매일 성경읽기 리마인더", desc: "하루 한 번 읽기 알림" },
 ] as const;
 

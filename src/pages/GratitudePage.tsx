@@ -43,6 +43,7 @@ function clockText(iso: string): string {
 }
 
 type RankDialog = {
+  userId: string;
   name: string;
   count: number;
   date: string;
@@ -166,8 +167,10 @@ export function GratitudePage() {
     };
   }, [challengeView, loadFeed]);
 
+  // 다른 사람이 오늘 남긴 감사 전부 — 30개 제한 없이 다 보여 주고, 팔로잉은 화면에서만 거른다.
+  // 순번(index)은 전체 멤버 기준이라 팔로잉으로 걸러도 그대로 유지된다.
   const feedItems = (feed?.items ?? []).filter(
-    (item) => scope === "all" || followingIds.has(item.user.id),
+    (item) => !item.mine && (scope === "all" || followingIds.has(item.user.id)),
   );
   const rankItems = (challenge?.items ?? []).filter(
     (row) => scope === "all" || followingIds.has(row.user.id) || row.user.id === me?.user.id,
@@ -265,6 +268,7 @@ export function GratitudePage() {
   const openPerson = async (row: GratitudeRankItem) => {
     const date = challenge?.date ?? "";
     setDialog({
+      userId: row.user.id,
       name: row.user.display_name,
       count: row.count,
       date,
@@ -275,7 +279,7 @@ export function GratitudePage() {
     try {
       const result = await api.getUserGratitude(row.user.id, date || undefined);
       setDialog((current) =>
-        current && current.name === row.user.display_name
+        current && current.userId === row.user.id
           ? { ...current, items: result.items, count: result.total, loading: false }
           : current,
       );
@@ -374,7 +378,7 @@ export function GratitudePage() {
                 {challenge ? `${formatKoDateWithDay(challenge.date)} 오늘의 감사 TOP` : "오늘의 감사 TOP"}
               </h2>
               <p className="muted small">
-                오늘 감사를 많이 남긴 순서예요. 이름을 누르면 그 사람의 오늘 감사를 볼 수 있어요.
+                오늘 감사를 많이 남긴 순서예요. 이름(또는 [오늘 감사 보기])을 누르면 그 사람의 오늘 감사를 한 번에 볼 수 있어요.
               </p>
             </div>
             <button type="button" className="secondary-btn" onClick={() => void loadChallenge()}>
@@ -453,11 +457,16 @@ export function GratitudePage() {
                     type="button"
                     className="rank-person"
                     onClick={() => void openPerson(row)}
+                    title={`${row.user.display_name}님이 오늘 남긴 감사 보기`}
+                    aria-label={`${row.user.display_name}님이 오늘 남긴 감사 보기`}
                   >
                     <Avatar name={row.user.display_name} url={row.user.avatar_url} />
                     <span className="rank-name">
                       {row.user.display_name}
                       {row.user.id === me?.user.id && <span className="rank-me">나</span>}
+                    </span>
+                    <span className="rank-open" aria-hidden="true">
+                      오늘 감사 보기 ›
                     </span>
                   </button>
                   <span className="rank-count">
@@ -482,10 +491,118 @@ export function GratitudePage() {
             <p className="gratitude-verse-ref">{VERSE_REF}</p>
           </section>
 
+          <form
+            className="card gratitude-composer"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submit();
+            }}
+          >
+            <div className="gratitude-composer-head">
+              <span className="gratitude-next">오늘 나의 {nextIndex}번째 감사</span>
+              <span className="muted small">모두에게 공개돼요</span>
+            </div>
+            <label className="sr-only" htmlFor="gratitude-input">
+              한줄감사 입력
+            </label>
+            <textarea
+              id="gratitude-input"
+              value={draft}
+              maxLength={MAX_LENGTH}
+              rows={3}
+              placeholder={INPUT_PLACEHOLDER}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={onComposerKeyDown}
+            />
+            <p className="gratitude-hint">Enter 올림 · Shift/Ctrl+Enter 줄바꿈</p>
+            <div className="gratitude-compose-foot">
+              <span className="gratitude-counter">
+                {draft.length} / {MAX_LENGTH}
+              </span>
+              <div className="gratitude-compose-actions">
+                <button
+                  type="button"
+                  className="text-btn"
+                  onClick={() => setDraft("")}
+                  disabled={submitting || !draft}
+                >
+                  취소
+                </button>
+                <button type="submit" className="primary-btn" disabled={submitting || !draft.trim()}>
+                  {submitting ? "올리는 중…" : "올림"}
+                </button>
+              </div>
+            </div>
+          </form>
+
+          <section className="card panel" aria-label="오늘 함께 나눈 한줄감사">
+            <div className="panel-head">
+              <div>
+                <h2>오늘 함께 나눈 감사</h2>
+                <p className="muted small">
+                  오늘 학교 식구들이 남긴 한줄감사 전부예요. 순번은 오늘 전체 멤버 가운데 몇 번째인지이고,
+                  팔로잉을 골라도 그대로 유지돼요.
+                </p>
+              </div>
+              <div className="panel-head-actions">
+                <div className="seg" role="tablist" aria-label="한줄감사 보기 범위">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={scope === "all"}
+                    className={`seg-btn${scope === "all" ? " active" : ""}`}
+                    onClick={() => setScope("all")}
+                  >
+                    전체
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={scope === "following"}
+                    className={`seg-btn${scope === "following" ? " active" : ""}`}
+                    onClick={() => setScope("following")}
+                  >
+                    팔로잉
+                  </button>
+                </div>
+                <span className="chip subtle">오늘 {feed?.total ?? 0}개</span>
+              </div>
+            </div>
+
+            {loadingFeed && <p className="muted">불러오는 중…</p>}
+
+            {!loadingFeed && feedItems.length === 0 && (
+              <p className="muted small">
+                {scope === "following"
+                  ? "팔로우한 사람이 오늘 남긴 감사가 아직 없어요. 멤버 화면에서 팔로우를 늘려 보세요."
+                  : "오늘 다른 사람이 남긴 감사가 아직 없어요."}
+              </p>
+            )}
+
+            <div className="gratitude-feed">
+              {feedItems.map((item) => (
+                <article key={item.id} className="gratitude-feed-item">
+                  <div className="gratitude-feed-head">
+                    <Avatar small name={item.user.display_name} url={item.user.avatar_url} />
+                    <strong>{item.user.display_name}</strong>
+                    <span className="gratitude-feed-index">오늘 {item.index}번째 감사</span>
+                    <time dateTime={item.created_at}>{clockText(item.created_at)}</time>
+                  </div>
+                  <p className="gratitude-feed-body">{item.body}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+
           <section className="card panel" aria-label="오늘 내가 쓴 한줄감사">
             <div className="panel-head">
-              <h2>오늘 내 감사</h2>
-              <span className="chip">{items.length}개</span>
+              <div>
+                <h2>오늘 내 감사</h2>
+                <p className="muted small">
+                  내가 오늘 남긴 감사예요. 다음에 쓰면 나의 {nextIndex}번째 감사가 돼요.
+                </p>
+              </div>
+              <span className="chip">오늘 나의 {items.length}개</span>
             </div>
 
             {loadingDay && <p className="muted">불러오는 중…</p>}
@@ -496,7 +613,7 @@ export function GratitudePage() {
                   ✧
                 </div>
                 <h3>오늘의 첫 감사를 기다리고 있어요</h3>
-                <p className="muted">아래에 한 줄만 적어도 충분해요.</p>
+                <p className="muted">위 입력칸에 한 줄만 적어도 충분해요.</p>
               </div>
             )}
 
@@ -608,107 +725,6 @@ export function GratitudePage() {
                 </li>
               ))}
             </ul>
-          </section>
-
-          <form
-            className="card gratitude-composer"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void submit();
-            }}
-          >
-            <div className="gratitude-composer-head">
-              <span className="gratitude-next">{nextIndex}번째 감사</span>
-              <span className="muted small">모두에게 공개돼요</span>
-            </div>
-            <label className="sr-only" htmlFor="gratitude-input">
-              한줄감사 입력
-            </label>
-            <textarea
-              id="gratitude-input"
-              value={draft}
-              maxLength={MAX_LENGTH}
-              rows={3}
-              placeholder={INPUT_PLACEHOLDER}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={onComposerKeyDown}
-            />
-            <p className="gratitude-hint">Enter 올림 · Shift/Ctrl+Enter 줄바꿈</p>
-            <div className="gratitude-compose-foot">
-              <span className="gratitude-counter">
-                {draft.length} / {MAX_LENGTH}
-              </span>
-              <div className="gratitude-compose-actions">
-                <button
-                  type="button"
-                  className="text-btn"
-                  onClick={() => setDraft("")}
-                  disabled={submitting || !draft}
-                >
-                  취소
-                </button>
-                <button type="submit" className="primary-btn" disabled={submitting || !draft.trim()}>
-                  {submitting ? "올리는 중…" : "올림"}
-                </button>
-              </div>
-            </div>
-          </form>
-
-          <section className="card panel" aria-label="오늘 함께 나눈 한줄감사">
-            <div className="panel-head">
-              <div>
-                <h2>오늘 함께 나눈 감사</h2>
-                <p className="muted small">
-                  학교 식구들이 오늘 남긴 한줄감사예요. 팔로잉을 고르면 내가 팔로우한 사람만 모여요.
-                </p>
-              </div>
-              <div className="panel-head-actions">
-                <div className="seg" role="tablist" aria-label="한줄감사 보기 범위">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={scope === "all"}
-                    className={`seg-btn${scope === "all" ? " active" : ""}`}
-                    onClick={() => setScope("all")}
-                  >
-                    전체
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={scope === "following"}
-                    className={`seg-btn${scope === "following" ? " active" : ""}`}
-                    onClick={() => setScope("following")}
-                  >
-                    팔로잉
-                  </button>
-                </div>
-                <span className="chip subtle">{feedItems.length}개</span>
-              </div>
-            </div>
-
-            {loadingFeed && <p className="muted">불러오는 중…</p>}
-
-            {!loadingFeed && feedItems.length === 0 && (
-              <p className="muted small">
-                {scope === "following"
-                  ? "팔로우한 친구가 오늘 남긴 감사가 아직 없어요. 친구들 화면에서 팔로우를 늘려 보세요."
-                  : "오늘 다른 사람이 남긴 감사가 아직 없어요."}
-              </p>
-            )}
-
-            <div className="gratitude-feed">
-              {feedItems.slice(0, 30).map((item) => (
-                <article key={item.id} className="gratitude-feed-item">
-                  <div className="gratitude-feed-head">
-                    <Avatar small name={item.user.display_name} url={item.user.avatar_url} />
-                    <strong>{item.user.display_name}</strong>
-                    <time dateTime={item.created_at}>{clockText(item.created_at)}</time>
-                  </div>
-                  <p className="gratitude-feed-body">{item.body}</p>
-                </article>
-              ))}
-            </div>
           </section>
 
           <section className="card panel gratitude-history" aria-label="내 감사 기록">

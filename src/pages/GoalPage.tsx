@@ -233,17 +233,13 @@ export function GoalPage() {
       });
   }, []);
 
-  // 첫 로드 뒤에는 가장 최근 목표를 골라 두고, 목표가 없으면 새 목표 만들기로 시작한다.
+  // 첫 로드 뒤에는 가장 최근 목표를 골라 둔다.
+  // 목표 수정 폼은 카드 안 [목표 수정]이나 위 [＋ 새 목표]를 눌렀을 때만 연다 —
+  // 화면 아래에 늘 떠 있던 '목표 수정' 카드는 2026-12-16 요청으로 없앴다.
   useEffect(() => {
-    if (editingId !== undefined || loading) return;
-    if (goals.length > 0) {
-      setEditingId(goals[0].id);
-      setSelectedId((current) => current ?? goals[0].id);
-    } else {
-      setEditingId(null);
-      setSelectedId((current) => current ?? joinedGoals[0]?.goal.id ?? null);
-    }
-  }, [editingId, goals, joinedGoals, loading]);
+    if (loading) return;
+    setSelectedId((current) => current ?? goals[0]?.id ?? joinedGoals[0]?.goal.id ?? null);
+  }, [goals, joinedGoals, loading]);
 
   // 목록에서 사라진 목표를 가리키고 있으면 첫 목표로 옮긴다.
   useEffect(() => {
@@ -275,6 +271,14 @@ export function GoalPage() {
       setUseRange(false);
     }
   }, [editingId, goals]);
+
+  // [목표 수정]·[＋ 새 목표]로 폼을 열면 그 폼이 화면에 올라온 뒤에 그쪽으로 스크롤한다.
+  useEffect(() => {
+    if (editingId === undefined) return;
+    if (typeof formRef.current?.scrollIntoView === "function") {
+      formRef.current.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+  }, [editingId]);
 
   // 새 목표는 프리셋 선택지 없이 항상 '직접 선택'으로 시작한다.
   useEffect(() => {
@@ -409,6 +413,9 @@ export function GoalPage() {
     if (card.mine) {
       setEditingId(card.id);
       setConfirmDelete(false);
+      if (typeof formRef.current?.scrollIntoView === "function") {
+        formRef.current.scrollIntoView({ block: "start", behavior: "smooth" });
+      }
     }
   };
 
@@ -828,7 +835,7 @@ export function GoalPage() {
               <div className="goal-invite-box">
                 {inviteCandidates.length === 0 ? (
                   <p className="muted small">
-                    아직 함께 읽을 친구가 없어요. [친구들] 화면에서 서로 팔로우하면(내가 팔로우한
+                    아직 함께 읽을 친구가 없어요. [멤버] 화면에서 서로 팔로우하면(내가 팔로우한
                     사람도, 나를 팔로우한 사람도) 초대할 수 있어요.
                   </p>
                 ) : (
@@ -889,8 +896,8 @@ export function GoalPage() {
     <div className="page">
       <div className="page-head compact">
         <div>
-          <p className="eyebrow">나의 목표</p>
-          <h1>성경 읽기 목표</h1>
+          <p className="eyebrow">함께 읽기</p>
+          <h1>함께 읽기</h1>
           <p className="page-copy">
             읽을 범위와 기간을 목표로 세우고, 함께 읽는 사람과 진행률을 나눠 봐요. 목표는 여러 개를
             동시에 둘 수 있어요.
@@ -910,11 +917,66 @@ export function GoalPage() {
         </div>
       )}
 
+      {/* 받은 함께 읽기 제안 — 1건이라도 있으면 맨 위에 두고, 없으면 아예 보이지 않는다. */}
+      {invitations.length > 0 && (
+        <section className="card panel" aria-labelledby="goal-invitations">
+          <div className="panel-head">
+            <h2 id="goal-invitations">받은 함께 읽기 제안</h2>
+            {pendingInvitations.length > 0 && (
+              <span className="chip">{pendingInvitations.length}개 기다림</span>
+            )}
+          </div>
+
+          <ul className="invite-list">
+            {[...pendingInvitations, ...answeredInvitations].map((invitation) => (
+              <li key={invitation.id} className={`invite-row status-${invitation.status}`}>
+                <div className="invite-main">
+                  <p>
+                    <b>{invitation.inviter.display_name}</b>
+                    <span className="muted small"> · {formatRelativeTime(invitation.created_at)}</span>
+                  </p>
+                  <p className="invite-goal">
+                    {invitation.goal.title} · {formatKoDate(invitation.goal.start_date)} —{" "}
+                    {formatKoDate(invitation.goal.end_date)}
+                  </p>
+                  {invitation.message && <p className="invite-note">“{invitation.message}”</p>}
+                </div>
+                {invitation.status === "pending" ? (
+                  <div className="invite-actions">
+                    <button
+                      type="button"
+                      className="primary-btn small-btn"
+                      onClick={() => void respond(invitation, "accept")}
+                      disabled={inviteBusy === invitation.id}
+                    >
+                      수락
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-btn small-btn"
+                      onClick={() => void respond(invitation, "decline")}
+                      disabled={inviteBusy === invitation.id}
+                    >
+                      거절
+                    </button>
+                  </div>
+                ) : (
+                  <span className="chip subtle">{STATUS_LABEL[invitation.status] ?? invitation.status}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="muted small">
+            제안을 수락해도 서로의 읽기 기록은 바뀌지 않아요. 각자 자기 읽기표로 진행합니다.
+          </p>
+        </section>
+      )}
+
       <section className="card panel" aria-labelledby="goal-list">
         <div className="panel-head">
-          <h2 id="goal-list">나의 목표</h2>
+          <h2 id="goal-list">함께 읽기</h2>
           <span className="chip subtle">
-            내 목표 {goals.length} · 함께 읽기 {joinedGoals.length}
+            내 목표 {goals.length} · 함께 읽는 목표 {joinedGoals.length}
           </span>
         </div>
         <p className="muted small">
@@ -926,7 +988,7 @@ export function GoalPage() {
           <p className="muted">목표를 불러오는 중…</p>
         ) : cards.length === 0 ? (
           <div className="empty">
-            <p>아직 목표가 없어요. 아래 폼에서 첫 목표를 만들어 보세요.</p>
+            <p>아직 목표가 없어요. [＋ 새 목표]를 눌러 첫 목표를 만들어 보세요.</p>
           </div>
         ) : (
           <div className="goal-board">
@@ -944,14 +1006,21 @@ export function GoalPage() {
         )}
       </section>
 
-      <section className="card panel" aria-labelledby="goal-form" ref={formRef}>
+      {/* 목표 수정·새 목표 폼 — 카드의 [목표 수정]이나 [＋ 새 목표]를 눌렀을 때만 연다. */}
+      {editingId !== undefined && (
+        <section className="card panel" aria-labelledby="goal-form" ref={formRef}>
           <div className="panel-head">
             <h2 id="goal-form">{editingId ? "목표 수정" : "새 목표 만들기"}</h2>
-            {editingId && (
-              <button type="button" className="text-btn" onClick={startNewGoal}>
-                새 목표로 바꾸기
+            <div className="panel-head-actions">
+              {editingId && (
+                <button type="button" className="text-btn" onClick={startNewGoal}>
+                  새 목표로 바꾸기
+                </button>
+              )}
+              <button type="button" className="text-btn" onClick={() => setEditingId(undefined)}>
+                닫기
               </button>
-            )}
+            </div>
           </div>
           <div className="goal-fields">
             <label className="field">
@@ -1175,62 +1244,8 @@ export function GoalPage() {
               ))}
           </div>
         </section>
+      )}
 
-      <section className="card panel" aria-labelledby="goal-invitations">
-        <div className="panel-head">
-          <h2 id="goal-invitations">받은 함께 읽기 제안</h2>
-          {pendingInvitations.length > 0 && <span className="chip">{pendingInvitations.length}개 기다림</span>}
-        </div>
-
-        {invitations.length === 0 ? (
-          <p className="muted">
-            아직 받은 제안이 없어요. 친구가 함께 읽기를 제안하면 이곳에 나타납니다.
-          </p>
-        ) : (
-          <ul className="invite-list">
-            {[...pendingInvitations, ...answeredInvitations].map((invitation) => (
-              <li key={invitation.id} className={`invite-row status-${invitation.status}`}>
-                <div className="invite-main">
-                  <p>
-                    <b>{invitation.inviter.display_name}</b>
-                    <span className="muted small"> · {formatRelativeTime(invitation.created_at)}</span>
-                  </p>
-                  <p className="invite-goal">
-                    {invitation.goal.title} · {formatKoDate(invitation.goal.start_date)} —{" "}
-                    {formatKoDate(invitation.goal.end_date)}
-                  </p>
-                  {invitation.message && <p className="invite-note">“{invitation.message}”</p>}
-                </div>
-                {invitation.status === "pending" ? (
-                  <div className="invite-actions">
-                    <button
-                      type="button"
-                      className="primary-btn small-btn"
-                      onClick={() => void respond(invitation, "accept")}
-                      disabled={inviteBusy === invitation.id}
-                    >
-                      수락
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary-btn small-btn"
-                      onClick={() => void respond(invitation, "decline")}
-                      disabled={inviteBusy === invitation.id}
-                    >
-                      거절
-                    </button>
-                  </div>
-                ) : (
-                  <span className="chip subtle">{STATUS_LABEL[invitation.status] ?? invitation.status}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="muted small">
-          제안을 수락해도 서로의 읽기 기록은 바뀌지 않아요. 각자 자기 읽기표로 진행합니다.
-        </p>
-      </section>
     </div>
   );
 }

@@ -143,10 +143,12 @@ export function PeoplePage() {
             {user.cohort && <span className="chip cohort-chip">{user.cohort}</span>}
           </div>
           <p className="muted small">
-            {isMe ? "내 읽기표" : "읽기표 공개"}
+            {/* 읽기표는 모든 멤버에게 늘 공개라 '읽기표 공개' 같은 문구는 쓰지 않는다. */}
             {progress
-              ? ` · 완독 ${progress.completed.toLocaleString("ko-KR")}장 (${formatPercent(progress.percent)})`
-              : ""}
+              ? `${isMe ? "내 읽기표 · " : ""}완독 ${progress.completed.toLocaleString("ko-KR")}장 (${formatPercent(progress.percent)})`
+              : isMe
+                ? "내 읽기표"
+                : ""}
           </p>
         </div>
         <div className="user-row-actions">
@@ -188,9 +190,9 @@ export function PeoplePage() {
       <div className="page-head compact">
         <div>
           <p className="eyebrow">함께 읽는 사람들</p>
-          <h1>친구들</h1>
+          <h1>멤버</h1>
           <p className="page-copy">
-            학교 친구를 찾아 팔로우하고, 함께 읽은 읽기표를 구경하며 한 줄 응원을 나눠 보세요.
+            학교 식구를 찾아 팔로우하고, 함께 읽은 읽기표를 구경하며 한 줄 응원을 나눠 보세요.
           </p>
         </div>
         <Link className="secondary-btn" to={ROUTES.messages}>
@@ -200,7 +202,7 @@ export function PeoplePage() {
 
       <section className="card panel" aria-label="사람 찾기">
         <div className="toolbar">
-          <div className="tabs" role="group" aria-label="친구 화면 구분">
+          <div className="tabs" role="group" aria-label="멤버 화면 구분">
             {(Object.keys(TAB_LABEL) as Tab[]).map((key) => (
               <button
                 key={key}

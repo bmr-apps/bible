@@ -199,7 +199,7 @@ export function HomePage() {
 
         <section className="card panel" aria-labelledby="home-goal">
           <div className="panel-head">
-            <h2 id="home-goal">🌱 나의 목표</h2>
+            <h2 id="home-goal">🌱 함께 읽기</h2>
             <Link className="text-link" to={ROUTES.goal}>
               자세히 →
             </Link>
@@ -234,9 +234,9 @@ export function HomePage() {
           )}
 
           <div className="panel-head sub-head">
-            <h3>🌷 친구 소식</h3>
+            <h3>🌷 멤버 소식</h3>
             <Link className="text-link" to={ROUTES.people}>
-              친구들 →
+              멤버 →
             </Link>
           </div>
 
@@ -255,8 +255,8 @@ export function HomePage() {
 
           {friends.length === 0 ? (
             <p className="muted small">
-              친구들 화면에서 친구를 찾아 팔로우하고, 읽기표를 구경하거나 메시지를 보낼 수 있어요.
-              나의 목표에서는 함께 읽을 친구를 초대해요.
+              멤버 화면에서 학교 식구를 찾아 팔로우하고, 읽기표를 구경하거나 메시지를 보낼 수 있어요.
+              함께 읽기에서는 함께 읽을 사람을 초대해요.
             </p>
           ) : (
             <>
@@ -284,7 +284,7 @@ export function HomePage() {
                 })}
               </ul>
               <p className="muted small">
-                같은 친구에게는 하루 한 번 응원할 수 있어요. 친구들 화면에서 더 많은 친구를 만나요.
+                같은 사람에게는 하루 한 번 응원할 수 있어요. 멤버 화면에서 더 많은 사람을 만나요.
               </p>
             </>
           )}

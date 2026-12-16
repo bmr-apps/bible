@@ -3123,16 +3123,57 @@ html[data-theme="dark"] .brand-mark {
   color: var(--gold-ink);
 }
 
+/* 순위 행의 이름 — 누르면 그 사람의 오늘 감사를 모아 본다. 눌리는 곳임이 보이도록 손가락 커서와 밑줄을 준다. */
 .rank-person {
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0;
+  padding: 4px 6px;
+  margin: -4px -6px;
   border: 0;
+  border-radius: 8px;
   background: none;
   text-align: left;
+  cursor: pointer;
+}
+
+.rank-person:hover {
+  background: var(--green-tint);
+}
+
+.rank-person:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+
+/* 이름에 밑줄을 그어 '누를 수 있는 이름'임을 알아보게 한다. */
+.rank-person .rank-name {
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+
+.rank-person:hover .rank-name {
+  text-decoration-color: var(--green-deep);
+}
+
+.rank-open {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--green-deep);
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+@media (max-width: 560px) {
+  /* 좁은 화면에서는 안내 글자를 줄여 이름이 잘리지 않게 한다. */
+  .rank-open {
+    font-size: 10px;
+  }
 }
 
 .rank-name {
@@ -3352,11 +3393,46 @@ html[data-theme="dark"] .brand-mark {
   text-underline-offset: 3px;
 }
 
-.meditation-excerpt {
+/* 목록에서도 본문을 자르지 않고 그대로 — 적어 둔 줄바꿈을 살린다. */
+.meditation-body-full {
   font-size: 14px;
-  line-height: 1.65;
+  line-height: 1.7;
   color: var(--ink-2);
   word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.meditation-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.chip.meditation-private {
+  background: var(--paper);
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+}
+
+/* 6절 이상 말씀 — 목록이 길어지지 않게 접었다 편다. */
+.meditation-verse-toggle {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.meditation-verse-toggle > .meditation-passage {
+  width: 100%;
+}
+
+/* 공개 범위·익명 고르기 */
+.meditation-visibility {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
 }
 
 .meditation-foot {
@@ -4936,6 +5012,18 @@ button.nav-btn {
 
 .gratitude-feed-head strong {
   font-size: 12.5px;
+}
+
+/* 오늘 전체 멤버 가운데 몇 번째 감사인지 — 이름 옆에 작게 붙인다. */
+.gratitude-feed-index {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--green-tint);
+  color: var(--green-deep);
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .gratitude-feed-head time {

@@ -1409,8 +1409,9 @@ export const api = {
   // ── 묵상 나눔 ────────────────────────────────────────────────
 
   async listMeditations(): Promise<MeditationList> {
+    // 작성자 정보를 가린 보기(bible.meditation_feed)로 읽는다 — 익명 글의 실제 작성자는 내려오지 않는다.
     const { data, error } = await db
-      .from('meditation_posts')
+      .from('meditation_feed')
       .select('*')
       .order('created_at', { ascending: false })
       .limit(200);
@@ -1436,16 +1437,18 @@ export const api = {
   },
 
   async updateMeditation(postId: string, input: MeditationInput): Promise<MeditationPostDetail> {
-    const user = await authUser();
     const clean = cleanMeditation(input);
+    // 고칠 수 있는 글인지(내 글인지)는 보기에서 확인한다 — 원본 표에서는 작성자 id 를 읽을 수 없다.
     const { data: current, error: readError } = await db
-      .from('meditation_posts')
-      .select('edited_count')
+      .from('meditation_feed')
+      .select('edited_count, mine')
       .eq('id', postId)
-      .eq('user_id', user.id)
       .maybeSingle();
     if (readError) fail(readError, '묵상을 고치지 못했어요.');
-    if (!current) throw new ApiError(404, 'meditation_not_found', '묵상 글을 찾을 수 없습니다.');
+    if (!current || !(current as { mine: boolean }).mine) {
+      throw new ApiError(404, 'meditation_not_found', '묵상 글을 찾을 수 없습니다.');
+    }
+    // 고치기·지우기는 RLS(내 글만)가 막아 주므로 표에서는 id 로만 고른다.
     const { error } = await db
       .from('meditation_posts')
       .update({
@@ -1453,19 +1456,15 @@ export const api = {
         edited_count: Number((current as { edited_count: number }).edited_count ?? 0) + 1,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', postId)
-      .eq('user_id', user.id);
+      .eq('id', postId);
     if (error) fail(error, '묵상을 고치지 못했어요.');
     return meditationDetail(postId);
   },
 
   async deleteMeditation(postId: string): Promise<{ deleted: boolean; id: string }> {
-    const user = await authUser();
-    const { error } = await db
-      .from('meditation_posts')
-      .delete()
-      .eq('id', postId)
-      .eq('user_id', user.id);
+    await authUser();
+    // 지우기는 RLS(내 글만)가 막아 준다.
+    const { error } = await db.from('meditation_posts').delete().eq('id', postId);
     if (error) fail(error, '묵상을 지우지 못했어요.');
     return { deleted: true, id: postId };
   },
@@ -1552,10 +1551,11 @@ export const api = {
     const follows = await allFollows();
     const followingIds = follows.filter((f) => f.follower_id === user.id).map((f) => f.followed_id);
     if (followingIds.length === 0) return 0;
+    // 익명 글은 작성자 id 가 가려져 오므로(관리자·본인 제외) 이 수에 들어가지 않는다.
     const { count, error } = await db
-      .from('meditation_posts')
+      .from('meditation_feed')
       .select('id', { count: 'exact', head: true })
-      .in('user_id', followingIds)
+      .in('author_id', followingIds)
       .gt('created_at', since);
     if (error) fail(error, '팔로잉 새 묵상을 확인하지 못했어요.');
     return count ?? 0;
@@ -1616,39 +1616,51 @@ export const api = {
 
   // ── 오늘 함께 나눈 한줄감사 ─────────────────────────────────
 
-  /** 오늘 학교 식구들이 남긴 한줄감사(내 것은 빼고). 화면에서 전체/팔로잉으로 거른다. */
-  async getGratitudeFeed(date?: string): Promise<GratitudeFeed> {
-    const user = await authUser();
-    const { start, end, day } = dayBounds(date);
-    const { data, error } = await db
-      .from('gratitude_entries')
-      .select('*')
-      .gte('created_at', start)
-      .lt('created_at', end)
-      .order('created_at', { ascending: false })
-      .limit(300);
+  /**
+   * 오늘 학교 식구들이 남긴 한줄감사 전부(내 것 포함).
+   * 각 글에 '오늘 전체 멤버 가운데 몇 번째 감사'인지(entry_index)를 붙여 최신 순으로 준다.
+   * 화면에서 전체/팔로잉으로 거르고, 내 글은 따로 모아 [오늘의 내 감사]에 보여 준다.
+   */
+  async getGratitudeFeed(): Promise<GratitudeFeed> {
+    const { day } = dayBounds();
+    const { data, error } = await db.rpc('gratitude_today');
     if (error) fail(error, '오늘의 감사를 불러오지 못했어요.');
-    const rows = ((data ?? []) as GratitudeRow[]).filter((row) => row.user_id !== user.id);
-    const map = await profilesByIds(rows.map((row) => row.user_id));
-    const items: GratitudeFeedItem[] = rows.map((row) => {
-      const owner = map.get(row.user_id);
-      return {
-        id: row.id,
-        user: owner ? publicUser(owner) : fallbackUser(row.user_id),
-        body: row.body,
-        created_at: row.created_at,
-      };
-    });
-    return { date: day, items };
+    const rows = (data ?? []) as {
+      id: string;
+      user_id: string;
+      display_name: string;
+      nickname: string | null;
+      avatar_url: string | null;
+      role: string;
+      body: string;
+      created_at: string;
+      entry_index: number;
+      mine: boolean;
+    }[];
+    const items: GratitudeFeedItem[] = rows.map((row) => ({
+      id: row.id,
+      user: {
+        id: row.user_id,
+        display_name: row.display_name,
+        nickname: row.nickname ?? null,
+        avatar_url: row.avatar_url,
+        role: row.role,
+      },
+      body: row.body,
+      created_at: row.created_at,
+      index: Number(row.entry_index),
+      mine: Boolean(row.mine),
+    }));
+    return { date: day, total: items.length, items };
   },
 
   async countMeditationSince(since: string): Promise<number> {
     const user = await authUser();
     const [posts, comments] = await Promise.all([
       db
-        .from('meditation_posts')
+        .from('meditation_feed')
         .select('id', { count: 'exact', head: true })
-        .neq('user_id', user.id)
+        .eq('mine', false)
         .gt('created_at', since),
       db
         .from('meditation_comments')
@@ -1923,15 +1935,23 @@ function kstDayOf(iso: string): string {
 
 // ── 묵상 나눔 ──────────────────────────────────────────────────────────
 
+/** 묵상 글 한 줄 — 서버의 보기(bible.meditation_feed)가 작성자 정보를 가려서 돌려준다. */
 type MeditationRow = {
   id: string;
-  user_id: string;
+  /** 익명 글은 다른 사람에게 null 로 온다(관리자·본인에게만 채워진다). */
+  author_id: string | null;
+  author_name: string;
+  author_avatar_url: string | null;
+  author_role: string;
+  mine: boolean;
   book_id: string | null;
   chapter_number: number | null;
   verse_start: number | null;
   verse_end: number | null;
   title: string;
   body: string;
+  is_private: boolean;
+  is_anonymous: boolean;
   created_at: string;
   updated_at: string;
   edited_count: number;
@@ -1954,10 +1974,9 @@ async function meditationOut(rows: MeditationRow[]): Promise<MeditationPost[]> {
   if (rows.length === 0) return [];
   const ids = rows.map((row) => row.id);
   const me = (await authUser()).id;
-  const [likes, comments, profiles] = await Promise.all([
+  const [likes, comments] = await Promise.all([
     db.from('meditation_likes').select('post_id, user_id').in('post_id', ids),
     db.from('meditation_comments').select('post_id').in('post_id', ids),
-    profilesByIds(rows.map((row) => row.user_id)),
   ]);
   if (likes.error) fail(likes.error, '공감을 불러오지 못했어요.');
   if (comments.error) fail(comments.error, '댓글을 불러오지 못했어요.');
@@ -1974,10 +1993,16 @@ async function meditationOut(rows: MeditationRow[]): Promise<MeditationPost[]> {
   }
 
   return rows.map((row) => {
-    const author = profiles.get(row.user_id);
     return {
       id: row.id,
-      author: author ? publicUser(author) : fallbackUser(row.user_id),
+      // 익명 글은 id 가 비어 있다 — 화면에서 이름을 누를 수 없게 하려는 표시다.
+      author: {
+        id: row.author_id ?? '',
+        display_name: row.author_name,
+        nickname: null,
+        avatar_url: row.author_avatar_url,
+        role: row.author_role,
+      },
       book_id: row.book_id,
       book_name: row.book_id ? bookName(row.book_id) : null,
       chapter_number: row.chapter_number,
@@ -1985,7 +2010,9 @@ async function meditationOut(rows: MeditationRow[]): Promise<MeditationPost[]> {
       verse_end: row.verse_end ?? null,
       title: row.title,
       body: row.body,
-      mine: row.user_id === me,
+      mine: row.mine,
+      is_private: Boolean(row.is_private),
+      is_anonymous: Boolean(row.is_anonymous),
       like_count: likeCount.get(row.id) ?? 0,
       liked: likedByMe.has(row.id),
       comment_count: commentCount.get(row.id) ?? 0,
@@ -1998,7 +2025,7 @@ async function meditationOut(rows: MeditationRow[]): Promise<MeditationPost[]> {
 
 async function meditationDetail(postId: string): Promise<MeditationPostDetail> {
   const { data, error } = await db
-    .from('meditation_posts')
+    .from('meditation_feed')
     .select('*')
     .eq('id', postId)
     .maybeSingle();
@@ -2047,6 +2074,8 @@ function cleanMeditation(input: MeditationInput) {
     body,
     book_id: bookId,
     chapter_number: chapterNumber,
+    is_private: Boolean(input.is_private),
+    is_anonymous: Boolean(input.is_anonymous),
     ...cleanVerseRange(input, chapterNumber),
   };
 }

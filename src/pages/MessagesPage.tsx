@@ -143,7 +143,7 @@ export function MessagesPage() {
             <div className="empty">
               <p>아직 대화가 없어요.</p>
               <p className="muted small">
-                친구들 화면에서 마음이 맞는 친구에게 첫 응원을 보내 보세요.
+                멤버 화면에서 마음이 맞는 사람에게 첫 응원을 보내 보세요.
               </p>
               <Link className="primary-btn" to={ROUTES.people}>
                 친구 찾기

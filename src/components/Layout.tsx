@@ -28,10 +28,10 @@ const NAV = [
   { to: ROUTES.home, label: "홈", icon: HomeIcon, end: true },
   { to: ROUTES.read, label: "성경 읽기", icon: BookIcon },
   { to: ROUTES.checklist, label: "읽기표", icon: GridCheckIcon },
-  { to: ROUTES.goal, label: "나의 목표", icon: TargetIcon },
+  { to: ROUTES.goal, label: "함께 읽기", icon: TargetIcon },
   { to: ROUTES.gratitude, label: "한줄감사", icon: PencilIcon },
   { to: ROUTES.meditation, label: "묵상 나눔", icon: MeditateIcon },
-  { to: ROUTES.people, label: "친구들", icon: UsersIcon },
+  { to: ROUTES.people, label: "멤버", icon: UsersIcon },
   { to: ROUTES.messages, label: "메시지", icon: MailIcon },
 ];
 
@@ -41,10 +41,10 @@ const TITLES: Record<string, string> = {
   "/": "홈",
   "/read": "성경 읽기",
   "/checklist": "읽기표",
-  "/goal": "나의 목표",
+  "/goal": "함께 읽기",
   "/gratitude": "오늘의 한줄감사",
   "/meditation": "묵상 나눔",
-  "/people": "친구들",
+  "/people": "멤버",
   "/messages": "메시지",
 };
 
@@ -52,7 +52,7 @@ function currentTitle(pathname: string): string {
   if (pathname.startsWith("/read")) return "성경 읽기";
   if (pathname.startsWith("/gratitude")) return "오늘의 한줄감사";
   if (pathname.startsWith("/meditation")) return "묵상 나눔";
-  if (pathname.startsWith("/people")) return "친구들";
+  if (pathname.startsWith("/people")) return "멤버";
   if (pathname.startsWith("/messages")) return "메시지";
   return TITLES[pathname] ?? "별무리 성경읽기";
 }
@@ -467,7 +467,9 @@ export function Layout() {
               ? "성경읽기"
               : item.label === "묵상 나눔"
                 ? "묵상"
-                : item.label.replace("나의 ", "").replace("친구들", "친구")}
+                : item.label === "함께 읽기"
+                  ? "목표"
+                  : item.label}
           </NavLink>
         ))}
       </nav>

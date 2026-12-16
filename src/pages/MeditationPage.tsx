@@ -17,7 +17,7 @@ import type {
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
 import { chapterHref, formatKoDateWithDay, formatRelativeTime } from "../lib/format";
-import { ROUTES, meditationPath } from "../lib/routes";
+import { ROUTES, meditationPath, personPath } from "../lib/routes";
 
 const MAX_TITLE = 80;
 const MAX_BODY = 4000;
@@ -47,14 +47,6 @@ function verseLabel(post: VerseRef): string {
 /** 5절 이하로 고른 말씀은 클릭 없이 본문을 펼쳐 보여 준다. */
 const AUTO_PASSAGE_MAX = 5;
 
-function autoPassageRange(post: VerseRef): { start: number; end: number } | null {
-  const start = post.verse_start ?? null;
-  const end = post.verse_end ?? start;
-  if (!post.book_id || !post.chapter_number || !start || !end) return null;
-  if (end < start) return null;
-  return end - start + 1 <= AUTO_PASSAGE_MAX ? { start, end } : null;
-}
-
 /** 작성 시각 — 한국 시간 날짜와 시:분. */
 function kstStamp(iso: string): string {
   const date = new Date(iso);
@@ -69,12 +61,6 @@ function kstStamp(iso: string): string {
   return `${formatKoDateWithDay(day)} ${time}`;
 }
 
-/** 목록에 보여 줄 본문 앞부분. */
-function excerpt(body: string, limit = 170): string {
-  const flat = body.replace(/\s+/g, " ").trim();
-  return flat.length > limit ? `${flat.slice(0, limit)}…` : flat;
-}
-
 /** 고른 절 범위의 개역개정 본문 — 5절 이하면 자동으로 펼쳐 보여 준다. */
 function MeditationPassage({
   bookId,
@@ -82,12 +68,15 @@ function MeditationPassage({
   chapterNumber,
   verseStart,
   verseEnd,
+  label,
 }: {
   bookId: string;
   bookName: string | null;
   chapterNumber: number;
   verseStart: number;
   verseEnd: number;
+  /** 장 전체처럼 절 범위로 적기 어려울 때 보여 줄 이름(없으면 절 범위로 만든다). */
+  label?: string;
 }) {
   const [passage, setPassage] = useState<Passage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -109,12 +98,14 @@ function MeditationPassage({
     };
   }, [bookId, chapterNumber, verseStart, verseEnd]);
 
-  const ref = verseLabel({
-    book_name: bookName,
-    chapter_number: chapterNumber,
-    verse_start: verseStart,
-    verse_end: verseEnd,
-  });
+  const ref =
+    label ??
+    verseLabel({
+      book_name: bookName,
+      chapter_number: chapterNumber,
+      verse_start: verseStart,
+      verse_end: verseEnd,
+    });
 
   return (
     <section className="meditation-passage" aria-label={`읽은 말씀 본문 ${ref}`}>
@@ -146,6 +137,87 @@ function MeditationPassage({
         </>
       )}
     </section>
+  );
+}
+
+/**
+ * 목록에 함께 보여 주는 읽은 말씀 본문.
+ * 5절 이하는 그대로 펼쳐 두고, 6절 이상이거나 장 전체를 고른 글은
+ * [말씀 펼치기] 버튼으로 접었다 펼 수 있게 해 목록이 지나치게 길어지지 않게 한다.
+ */
+function MeditationVerseSection({ post }: { post: VerseRef }) {
+  const [open, setOpen] = useState(false);
+  const bookId = post.book_id ?? "";
+  const chapter = post.chapter_number ?? 0;
+  const start = post.verse_start ?? null;
+  const end = post.verse_end ?? start;
+  if (!bookId || !chapter) return null;
+
+  const chapterOnly = !start || !end;
+  const span = chapterOnly ? 0 : end! - start! + 1;
+  const label = chapterOnly ? verseLabel(post) : undefined;
+
+  if (!chapterOnly && span <= AUTO_PASSAGE_MAX) {
+    return (
+      <MeditationPassage
+        bookId={bookId}
+        bookName={post.book_name}
+        chapterNumber={chapter}
+        verseStart={start!}
+        verseEnd={end!}
+      />
+    );
+  }
+
+  return (
+    <div className="meditation-verse-toggle">
+      <button
+        type="button"
+        className="secondary-btn small-btn"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+      >
+        {open ? "말씀 접기" : chapterOnly ? "말씀 펼치기 (이 장 전체)" : `말씀 펼치기 (${span}절)`}
+      </button>
+      {open && (
+        <MeditationPassage
+          bookId={bookId}
+          bookName={post.book_name}
+          chapterNumber={chapter}
+          verseStart={start ?? 1}
+          verseEnd={end ?? 999}
+          label={label}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * 글쓴이 줄 — 익명 글은 이름을 눌러 그 사람의 읽기표로 갈 수 없다(작성자가 드러나지 않게).
+ * 관리자에게는 '익명 (실명)'으로 오므로 이름은 그대로 보여 주되 링크는 걸지 않는다.
+ */
+function MeditationAuthor({ post, detail = false }: { post: MeditationPost; detail?: boolean }) {
+  const inner = (
+    <>
+      <Avatar name={post.author.display_name} url={post.author.avatar_url} />
+      <span className="meditation-author-text">
+        <strong>{post.author.display_name}</strong>
+        <small className="muted">
+          {detail
+            ? `${kstStamp(post.created_at)} · ${formatRelativeTime(post.created_at)}`
+            : formatRelativeTime(post.created_at)}
+        </small>
+      </span>
+    </>
+  );
+  if (post.is_anonymous || !post.author.id) {
+    return <div className="meditation-author">{inner}</div>;
+  }
+  return (
+    <Link className="meditation-author" to={personPath(post.author.id)}>
+      {inner}
+    </Link>
   );
 }
 
@@ -268,7 +340,9 @@ export function MeditationPage() {
         <div className="panel-head">
           <div>
             <h2>나눔 목록</h2>
-            <p className="muted small">새 글부터 보여요. 이름을 누르면 그 사람의 읽기표로 가요.</p>
+            <p className="muted small">
+              새 글부터 보여요. 이름을 누르면 그 사람의 읽기표로 가고, 익명 글은 이름이 '익명'으로 보여요.
+            </p>
           </div>
           <div className="panel-head-actions">
             <div className="seg" role="tablist" aria-label="묵상 나눔 보기 범위">
@@ -313,7 +387,7 @@ export function MeditationPage() {
               ♧
             </div>
             <h3>팔로우한 친구의 묵상이 아직 없어요</h3>
-            <p className="muted">친구들 화면에서 친구를 팔로우하면 그 사람의 묵상을 여기 모아 볼 수 있어요.</p>
+            <p className="muted">멤버 화면에서 팔로우하면 그 사람의 묵상을 여기 모아 볼 수 있어요.</p>
           </div>
         )}
 
@@ -322,22 +396,21 @@ export function MeditationPage() {
             <li key={post.id}>
               <article className="meditation-card">
                 <header className="meditation-head">
-                  <Link className="meditation-author" to={`${ROUTES.people}/${post.author.id}`}>
-                    <Avatar name={post.author.display_name} url={post.author.avatar_url} />
-                    <span className="meditation-author-text">
-                      <strong>{post.author.display_name}</strong>
-                      <small className="muted">{formatRelativeTime(post.created_at)}</small>
-                    </span>
-                  </Link>
-                  {post.book_name && (
-                    <span className="chip meditation-verse">{verseLabel(post)}</span>
-                  )}
+                  <MeditationAuthor post={post} />
+                  <div className="meditation-badges">
+                    {post.is_private && <span className="chip meditation-private">🔒 나만 보기</span>}
+                    {post.book_name && (
+                      <span className="chip meditation-verse">{verseLabel(post)}</span>
+                    )}
+                  </div>
                 </header>
 
                 <Link className="meditation-title" to={meditationPath(post.id)}>
                   {post.title}
                 </Link>
-                <p className="meditation-excerpt">{excerpt(post.body)}</p>
+                {/* 목록에서도 본문을 자르지 않고 그대로 다 보여 준다(줄바꿈 유지). */}
+                <p className="meditation-body-full">{post.body}</p>
+                <MeditationVerseSection post={post} />
 
                 <footer className="meditation-foot">
                   <button
@@ -387,6 +460,9 @@ function MeditationComposer({ initial, onDone, onCancel, submitLabel }: Composer
   const [verseCount, setVerseCount] = useState<number | null>(null);
   const [title, setTitle] = useState(initial?.title ?? "");
   const [body, setBody] = useState(initial?.body ?? "");
+  // 공개 범위(나만 보기)와 익명 — 새 글·고치기 모두에서 고를 수 있다.
+  const [isPrivate, setIsPrivate] = useState(initial?.is_private ?? false);
+  const [isAnonymous, setIsAnonymous] = useState(initial?.is_anonymous ?? false);
   const [saving, setSaving] = useState(false);
 
   const book = BOOKS.find((item) => item.id === bookId) ?? null;
@@ -433,6 +509,8 @@ function MeditationComposer({ initial, onDone, onCancel, submitLabel }: Composer
       chapter_number: chapter ? Number(chapter) : null,
       verse_start: bookId && chapter && verseStart ? Number(verseStart) : null,
       verse_end: bookId && chapter && verseStart ? Number(verseEnd || verseStart) : null,
+      is_private: isPrivate,
+      is_anonymous: isPrivate ? false : isAnonymous,
     };
     setSaving(true);
     try {
@@ -448,6 +526,8 @@ function MeditationComposer({ initial, onDone, onCancel, submitLabel }: Composer
         setVerseEnd("");
         setTitle("");
         setBody("");
+        setIsPrivate(false);
+        setIsAnonymous(false);
       }
     } catch (caught) {
       showToast(caught instanceof ApiError ? caught.message : "묵상을 저장하지 못했어요.", {
@@ -462,8 +542,52 @@ function MeditationComposer({ initial, onDone, onCancel, submitLabel }: Composer
     <form className="card meditation-composer" onSubmit={(event) => void submit(event)}>
       <div className="meditation-composer-head">
         <strong>{initial ? "묵상 고치기" : "새 묵상"}</strong>
-        <span className="muted small">별무리 학교 로그인한 모두에게 공개돼요</span>
+        <span className="muted small">
+          {isPrivate ? "나만 볼 수 있는 글이에요" : "별무리 학교 로그인한 모두에게 공개돼요"}
+        </span>
       </div>
+
+      <div className="meditation-visibility">
+        <div className="seg" role="group" aria-label="공개 범위">
+          <button
+            type="button"
+            className={`seg-btn${isPrivate ? "" : " active"}`}
+            aria-pressed={!isPrivate}
+            onClick={() => {
+              setIsPrivate(false);
+            }}
+          >
+            전체 공개
+          </button>
+          <button
+            type="button"
+            className={`seg-btn${isPrivate ? " active" : ""}`}
+            aria-pressed={isPrivate}
+            onClick={() => {
+              setIsPrivate(true);
+              setIsAnonymous(false);
+            }}
+          >
+            🔒 나만 보기
+          </button>
+        </div>
+        <label className="checkline">
+          <input
+            type="checkbox"
+            checked={isPrivate ? false : isAnonymous}
+            disabled={isPrivate}
+            onChange={(event) => setIsAnonymous(event.target.checked)}
+          />
+          <span>익명으로 올리기</span>
+        </label>
+      </div>
+      <p className="muted small">
+        {isPrivate
+          ? "나만 보기 글은 내 화면에만 보이고, 관리자를 포함한 다른 사람에게는 보이지 않아요."
+          : isAnonymous
+            ? "익명 글은 작성자 이름 대신 '익명'으로 보여요. 실제 이름은 시스템 관리자에게만 보여요."
+            : "전체 공개 글은 별무리 학교 식구 모두가 읽을 수 있어요."}
+      </p>
 
       <div className="meditation-verse-row">
         <label className="meditation-field">
@@ -560,8 +684,7 @@ function MeditationComposer({ initial, onDone, onCancel, submitLabel }: Composer
 
       {startNumber && endNumber && endNumber >= startNumber && endNumber - startNumber + 1 > AUTO_PASSAGE_MAX && (
         <p className="muted small">
-          {endNumber - startNumber + 1}절은 분량이 많아 본문을 바로 펼치지 않아요. 상세 화면의 말씀 칩을
-          누르면 그 장 읽기로 이동해요.
+          {endNumber - startNumber + 1}절은 분량이 많아 목록에서는 [말씀 펼치기]를 눌러야 본문이 보여요.
         </p>
       )}
 
@@ -714,9 +837,6 @@ export function MeditationDetailPage() {
     }
   };
 
-  // 5절 이하로 고른 말씀은 클릭 없이 본문을 펼친다.
-  const autoRange = post ? autoPassageRange(post) : null;
-
   const removeComment = async (comment: MeditationComment) => {
     if (!post || deletingComment) return;
     setDeletingComment(comment.id);
@@ -777,46 +897,17 @@ export function MeditationDetailPage() {
           ) : (
             <article className="card panel meditation-post">
               <header className="meditation-head">
-                <Link className="meditation-author" to={`${ROUTES.people}/${post.author.id}`}>
-                  <Avatar name={post.author.display_name} url={post.author.avatar_url} />
-                  <span className="meditation-author-text">
-                    <strong>{post.author.display_name}</strong>
-                    <small className="muted">
-                      {kstStamp(post.created_at)} · {formatRelativeTime(post.created_at)}
-                    </small>
-                  </span>
-                </Link>
-                {post.book_name &&
-                  (autoRange ? (
-                    // 5절 이하는 아래에 본문이 바로 펼쳐지므로 칩은 표시만 한다.
-                    <span className="chip meditation-verse">{verseLabel(post)}</span>
-                  ) : post.chapter_number ? (
-                    <Link
-                      className="chip meditation-verse"
-                      to={chapterHref(post.book_id ?? "", post.chapter_number)}
-                    >
-                      {verseLabel(post)} 읽기
-                    </Link>
-                  ) : (
-                    <span className="chip meditation-verse">{verseLabel(post)}</span>
-                  ))}
+                <MeditationAuthor post={post} detail />
+                {post.is_private && <span className="chip meditation-private">🔒 나만 보기</span>}
+                {post.book_name && (
+                  <span className="chip meditation-verse">{verseLabel(post)}</span>
+                )}
               </header>
 
               <h2 className="meditation-detail-title">{post.title}</h2>
 
-              {autoRange &&
-                post.book_id &&
-                post.chapter_number &&
-                post.verse_start &&
-                post.verse_end && (
-                  <MeditationPassage
-                    bookId={post.book_id}
-                    bookName={post.book_name}
-                    chapterNumber={post.chapter_number}
-                    verseStart={post.verse_start}
-                    verseEnd={post.verse_end}
-                  />
-                )}
+              {/* 5절 이하는 바로, 6절 이상·장 전체는 [말씀 펼치기]로 — 글 목록과 같은 규칙. */}
+              <MeditationVerseSection post={post} />
 
               <p className="meditation-detail-body">{post.body}</p>
 

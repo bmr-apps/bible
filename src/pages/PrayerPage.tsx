@@ -192,13 +192,13 @@ export function PrayerPage() {
         />
       )}
 
-      {!editing && (composerOpen || (!loading && items.length === 0)) && (
+      {!editing && composerOpen && (
         <PrayerComposer
           onDone={(created) => {
             setItems((current) => [created, ...current]);
             setComposerOpen(false);
           }}
-          onCancel={items.length === 0 ? undefined : () => setComposerOpen(false)}
+          onCancel={() => setComposerOpen(false)}
         />
       )}
 

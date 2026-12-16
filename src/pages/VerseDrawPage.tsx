@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../api/client";
+import { VERSE_DECK } from "../api/verse-deck";
 import type { VerseDraw } from "../api/types";
 import { useToast } from "../components/Toast";
 import { formatKoDateWithDay } from "../lib/format";
@@ -211,7 +212,28 @@ export function VerseDrawPage() {
   };
 
   const saveImage = async () => {
-    const draw = state.draw;
+    // TEMP(확인용): ?preview=1&theme=N&verse=psa-23-1 로 카드 디자인을 미리 본다. 확인 뒤 지운다.
+  const previewParams = new URLSearchParams(window.location.search);
+  const previewKey = previewParams.get("verse") ?? "psa-23-1";
+  const previewTheme = Number(previewParams.get("theme") ?? "1");
+  const previewVerse = VERSE_DECK.find((item) => item.key === previewKey) ?? VERSE_DECK[0];
+  const previewDraw: VerseDraw | null =
+    previewParams.get("preview") === "1"
+      ? {
+          draw_date: "2026-12-17",
+          verse_key: previewVerse.key,
+          book_id: previewVerse.book_id,
+          chapter_number: previewVerse.chapter,
+          verse_start: previewVerse.start,
+          verse_end: previewVerse.end,
+          verse_ref: previewVerse.ref,
+          verse_text: previewVerse.text,
+          theme: previewTheme,
+          created_at: new Date().toISOString(),
+        }
+      : null;
+
+  const draw = previewDraw ?? state.draw;
     if (!draw || saving) return;
     setSaving(true);
     try {
@@ -238,7 +260,28 @@ export function VerseDrawPage() {
     }
   };
 
-  const draw = state.draw;
+  // TEMP(확인용): ?preview=1&theme=N&verse=psa-23-1 로 카드 디자인을 미리 본다. 확인 뒤 지운다.
+  const previewParams = new URLSearchParams(window.location.search);
+  const previewKey = previewParams.get("verse") ?? "psa-23-1";
+  const previewTheme = Number(previewParams.get("theme") ?? "1");
+  const previewVerse = VERSE_DECK.find((item) => item.key === previewKey) ?? VERSE_DECK[0];
+  const previewDraw: VerseDraw | null =
+    previewParams.get("preview") === "1"
+      ? {
+          draw_date: "2026-12-17",
+          verse_key: previewVerse.key,
+          book_id: previewVerse.book_id,
+          chapter_number: previewVerse.chapter,
+          verse_start: previewVerse.start,
+          verse_end: previewVerse.end,
+          verse_ref: previewVerse.ref,
+          verse_text: previewVerse.text,
+          theme: previewTheme,
+          created_at: new Date().toISOString(),
+        }
+      : null;
+
+  const draw = previewDraw ?? state.draw;
 
   return (
     <div className="page">
@@ -285,10 +328,15 @@ export function VerseDrawPage() {
                 </span>
                 <div className="verse-card-inner">
                   <p className="verse-card-kicker">오늘의 말씀</p>
-                  <p className="verse-back-title">말씀 뽑기</p>
-                  <p className="verse-back-copy">
-                    {drawing ? "말씀을 고르는 중…" : "카드를 눌러 오늘의 말씀을 받아 보세요"}
+                  <p className="verse-back-star" aria-hidden="true">
+                    ✧
                   </p>
+                  <div className="verse-back-center">
+                    <p className="verse-back-title">말씀 뽑기</p>
+                    <p className="verse-back-copy">
+                      {drawing ? "말씀을 고르는 중…" : "카드를 눌러 오늘의 말씀을 받아 보세요"}
+                    </p>
+                  </div>
                   <p className="verse-card-mark">하루 한 번 · 다시 뽑기 없음</p>
                 </div>
                 {!drawing && (

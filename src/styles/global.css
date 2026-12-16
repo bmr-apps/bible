@@ -6117,3 +6117,35 @@ html[data-theme="night"] .content {
   align-items: center;
   gap: 10px;
 }
+
+/* 새 메뉴의 한글 줄바꿈 — 낱말 중간에서 끊기지 않게 한다. */
+.prayer-card .meditation-body-full,
+.qna-body-preview,
+.qna-answer .meditation-comment-body,
+.quiz-question p,
+.quiz-choice-text,
+.quiz-explain-body,
+.verse-card-text {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 좁은 화면에서는 퀴즈 기록 카드 글씨를 한 단계 줄여 세 칸이 겹치지 않게 한다. */
+@media (max-width: 480px) {
+  .quiz-stat {
+    padding: 10px 10px 11px;
+  }
+
+  .quiz-stat-label {
+    font-size: 10px;
+  }
+
+  .quiz-stat strong {
+    font-size: 19px;
+  }
+
+  .quiz-stat-sub {
+    font-size: 10px;
+    line-height: 1.35;
+  }
+}

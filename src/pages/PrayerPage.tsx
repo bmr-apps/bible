@@ -267,6 +267,8 @@ export function PrayerPage() {
                 <h3 className="meditation-title prayer-title">{prayer.title}</h3>
                 <p className="meditation-body-full">{prayer.body}</p>
 
+                {prayer.edited && <span className="gratitude-edited">수정함</span>}
+
                 <div className="prayer-foot">
                   <button
                     type="button"

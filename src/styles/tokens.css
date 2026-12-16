@@ -31,6 +31,10 @@
   --ch-done-ink: #14452f;
   --shadow: 0 10px 28px rgba(24, 39, 32, 0.1);
   --shadow-lg: 0 24px 70px rgba(24, 39, 32, 0.2);
+  /* 기본 버튼(--accent) 아래에 깔리는 그림자 색 — 테마의 포인트 색에 맞춰 아래 테마들이 바꾼다. */
+  --accent-shadow: rgba(72, 121, 106, 0.18);
+  /* 진행 막대의 빈 바탕 — 테마별로 종이·배경에 맞춘 값을 쓴다. */
+  --track: var(--line-soft);
   --radius: 16px;
   --radius-sm: 10px;
   --font-ui: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, -apple-system,
@@ -135,9 +139,10 @@ html[data-theme="pastel"] {
   --muted: #7b6a4e;
   --line: #e6d8b6;
   --line-soft: #f2e8cd;
-  --green: #5f7c4e;
-  --green-deep: #40592f;
-  --green-tint: #eef6dc;
+  /* 포인트 색 — 허니 골드 & 웜 브라운. 크림 종이 위에서 도넛·진행 바·체크 칸이 금빛으로 물든다. */
+  --green: #b07a12;
+  --green-deep: #7a4f0e;
+  --green-tint: #fbeec8;
   --blue: #dceaf6;
   --blue-ink: #3f637c;
   --pink: #fbe3d8;
@@ -146,18 +151,20 @@ html[data-theme="pastel"] {
   --lilac-ink: #6a5290;
   --gold: #fdeaa9;
   --gold-ink: #74560d;
-  --accent: #56631f;
-  --accent-ink: #fffdf2;
+  --accent: #8a5a10;
+  --accent-ink: #fffaf0;
   --danger: #9c3f28;
   --danger-tint: #fbe4d8;
   --ch-bg: rgba(255, 253, 244, 0.9);
   --ch-line: #e9d9b4;
   --ch-ink: #7b6845;
-  --ch-done-bg: #fbe9a9;
-  --ch-done-line: #efd888;
-  --ch-done-ink: #5c4409;
+  --ch-done-bg: #f7df99;
+  --ch-done-line: #e3c060;
+  --ch-done-ink: #57390a;
   --shadow: 0 10px 26px rgba(120, 92, 30, 0.11);
   --shadow-lg: 0 24px 70px rgba(104, 78, 20, 0.2);
+  --accent-shadow: rgba(150, 110, 35, 0.22);
+  --track: #f6e7c2;
 }
 
 /* ③ 파스텔 스카이 — 구름·비둘기·아기 양 클립아트, 맑은 하늘색 파스텔.
@@ -172,9 +179,10 @@ html[data-theme="sky"] {
   --muted: #546b80;
   --line: #bed7ea;
   --line-soft: #dbeaf6;
-  --green: #2f6b56;
-  --green-deep: #1d4f3d;
-  --green-tint: #dcf0e7;
+  /* 포인트 색 — 코발트 · 세룰리안 블루. 하얀 구름 바탕 위에서 초록 대신 맑은 파랑이 돈다. */
+  --green: #1e78d6;
+  --green-deep: #124a8f;
+  --green-tint: #d7e8fd;
   --blue: #d5e9fa;
   --blue-ink: #1f4f78;
   --pink: #fbe0e3;
@@ -183,18 +191,20 @@ html[data-theme="sky"] {
   --lilac-ink: #4c4382;
   --gold: #fdf0bd;
   --gold-ink: #6e5309;
-  --accent: #1d4e77;
+  --accent: #1b55ab;
   --accent-ink: #ffffff;
   --danger: #a33324;
   --danger-tint: #fbe2dd;
   --ch-bg: #ffffff;
   --ch-line: #bed7ea;
   --ch-ink: #4d6377;
-  --ch-done-bg: #cfe8f9;
-  --ch-done-line: #b3d8f1;
-  --ch-done-ink: #143a5c;
+  --ch-done-bg: #cfe2fb;
+  --ch-done-line: #a3c4f0;
+  --ch-done-ink: #113e7a;
   --shadow: 0 10px 28px rgba(20, 38, 58, 0.09);
   --shadow-lg: 0 24px 70px rgba(20, 38, 58, 0.18);
+  --accent-shadow: rgba(30, 90, 170, 0.2);
+  --track: #dbeafb;
 }
 
 /* ④ 정석 — 흰 배경 · 진한 글자 · 차분한 네이비 */
@@ -242,9 +252,10 @@ html[data-theme="dark"] {
   --muted: #8493a0;
   --line: #2a353c;
   --line-soft: #222c33;
-  --green: #86c5ab;
-  --green-deep: #b1e2cd;
-  --green-tint: #1f3329;
+  /* 포인트 색 — 문라이트 스틸 블루. 어두운 바탕 위 민트빛 초록을 차분한 하늘-청색으로 바꿨다. */
+  --green: #8fb9e0;
+  --green-deep: #cfe3f6;
+  --green-tint: #1d3044;
   --blue: #1e2c36;
   --blue-ink: #9dc2d9;
   --pink: #35231e;
@@ -253,18 +264,20 @@ html[data-theme="dark"] {
   --lilac-ink: #bfb0dd;
   --gold: #34301f;
   --gold-ink: #e4c987;
-  --accent: #7fc0a6;
-  --accent-ink: #0c1512;
+  --accent: #8fb9e0;
+  --accent-ink: #0c1622;
   --danger: #e79b87;
   --danger-tint: #33231e;
   --ch-bg: #1b242a;
   --ch-line: #2c373e;
   --ch-ink: #93a1aa;
-  --ch-done-bg: #244234;
-  --ch-done-line: #2e5343;
-  --ch-done-ink: #c6e7d7;
+  --ch-done-bg: #233b54;
+  --ch-done-line: #315377;
+  --ch-done-ink: #d6e7f8;
   --shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 24px 70px rgba(0, 0, 0, 0.55);
+  --accent-shadow: rgba(0, 0, 0, 0.45);
+  --track: #22364a;
 }
 
 /* ⑥ 밤하늘 — 별이 반짝이는 우주. 어두운 반투명 카드 위에 밝은 글자, 별빛 골드 포인트 */

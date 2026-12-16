@@ -217,7 +217,7 @@ export function ChecklistPage() {
           <p className="eyebrow">나의 읽기표</p>
           <h1>창세기부터 요한계시록까지</h1>
           <p className="page-copy">
-            읽은 장은 초록으로 채워져요. 장 칸을 누르면 읽음 표시가 바뀌고, 알림에서 바로 되돌릴 수 있어요.
+            읽은 장은 테마 색으로 채워져요. 장 칸을 누르면 읽음 표시가 바뀌고, 알림에서 바로 되돌릴 수 있어요.
           </p>
         </div>
         <Link className="primary-btn" to={progress.next_chapter ? chapterHref(progress.next_chapter.book_id, progress.next_chapter.chapter_number) : "/read"}>

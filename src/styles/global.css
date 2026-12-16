@@ -106,7 +106,7 @@ button:disabled {
 .primary-btn {
   background: var(--accent);
   color: var(--accent-ink);
-  box-shadow: 0 6px 16px rgba(72, 121, 106, 0.18);
+  box-shadow: 0 6px 16px var(--accent-shadow);
 }
 
 .primary-btn:hover:not(:disabled) {
@@ -433,7 +433,7 @@ html[data-theme="dark"] .brand-mark {
 .mini-track {
   height: 6px;
   border-radius: 999px;
-  background: var(--line-soft);
+  background: var(--track);
   overflow: hidden;
 }
 
@@ -4489,11 +4489,11 @@ html[data-theme="pink"] :is(.settings-modal, .gratitude-modal, .profile-menu, .l
 }
 
 .theme-preview.pastel i:nth-child(1) {
-  background: #f7d976;
+  background: #7a4f0e;
 }
 
 .theme-preview.pastel i:nth-child(2) {
-  background: #8fae83;
+  background: #b07a12;
 }
 
 .theme-preview.pastel i:nth-child(3) {
@@ -4505,11 +4505,11 @@ html[data-theme="pink"] :is(.settings-modal, .gratitude-modal, .profile-menu, .l
 }
 
 .theme-preview.sky i:nth-child(1) {
-  background: #1d4e77;
+  background: #124a8f;
 }
 
 .theme-preview.sky i:nth-child(2) {
-  background: #bed7ea;
+  background: #1e78d6;
 }
 
 .theme-preview.sky i:nth-child(3) {
@@ -4538,7 +4538,7 @@ html[data-theme="pink"] :is(.settings-modal, .gratitude-modal, .profile-menu, .l
 }
 
 .theme-preview.dark i:nth-child(1) {
-  background: #86c5ab;
+  background: #8fb9e0;
 }
 
 .theme-preview.dark i:nth-child(2) {

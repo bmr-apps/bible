@@ -174,10 +174,7 @@ export function QuizPage() {
       {!loading && items.length > 0 && (
         <section className="card panel" aria-label="오늘의 퀴즈">
           <div className="panel-head">
-            <h2>
-              {bi("오늘의 퀴즈 ", "Today's quiz · ")}
-              {countText(items.length, "questions")}
-            </h2>
+            <h2>{bi(`오늘의 퀴즈 ${items.length}문제`, `Today's quiz · ${items.length} questions`)}</h2>
             <span className="chip subtle">
               {today ? formatKoDateWithDay(today.date) : ""}
             </span>

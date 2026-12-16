@@ -1791,7 +1791,7 @@ export const api = {
       choices: (row.choices ?? []) as string[],
       testament: (row.testament as 'old' | 'new' | null) ?? null,
       reference: row.reference,
-      position: Number(row.position ?? 1),
+      position: Number(row.slot ?? 1),
       scheduled: Boolean(row.scheduled),
       answered_index: row.answered_index ?? null,
       answer_index: row.answer_index ?? null,
@@ -3013,7 +3013,7 @@ type QuizRow = {
   choices: string[] | null;
   testament: string | null;
   reference: string | null;
-  position: number | string | null;
+  slot: number | string | null;
   scheduled: boolean | null;
   answered_index: number | null;
   answer_index: number | null;

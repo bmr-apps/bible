@@ -136,7 +136,7 @@ returns table (
   choices jsonb,
   testament text,
   reference text,
-  position integer,
+  slot integer,
   scheduled boolean,
   answered_index integer,
   answer_index integer,
@@ -165,7 +165,7 @@ begin
     q.choices,
     q.testament,
     q.reference,
-    t.ord::int as position,
+    t.ord::int as slot,
     (q.scheduled_date = v_day) as scheduled,
     a.selected_index as answered_index,
     -- 이미 푼 문제에만 정답·해설을 함께 준다(풀기 전에는 내려가지 않는다).

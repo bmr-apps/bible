@@ -760,23 +760,18 @@ export const api = {
     }
     // INSERT … RETURNING 은 새 행에 목표 SELECT 정책(bible.is_goal_member)을 다시 적용하는데,
     // 같은 문장 안에서는 방금 넣은 행이 보이지 않아 'row-level security policy for table goals'(42501)로
-    // 거절된다. 그래서 id 를 미리 정해 넣고, 다음 문장에서 읽어 온다(SELECT 정책은 이번엔 통과한다).
-    const goalId = crypto.randomUUID();
-    const { error } = await db.from('goals').insert({
-      id: goalId,
-      user_id: user.id,
-      title: (body.title ?? '').trim() || DEFAULT_GOAL_TITLE,
-      goal_type: 'whole_bible_once',
-      start_date: body.start_date,
-      end_date: body.end_date,
-      status: 'active',
-      scope_preset: preset,
-      scope_spec: spec,
+    // 거절된다. 그래서 표 주인 권한으로 도는 DB 함수가 넣고 그 행을 그대로 돌려준다.
+    const { data, error } = await db.rpc('create_goal', {
+      p_title: (body.title ?? '').trim() || DEFAULT_GOAL_TITLE,
+      p_start_date: body.start_date,
+      p_end_date: body.end_date,
+      p_scope_preset: preset,
+      p_scope_spec: spec,
     });
     if (error) fail(error, '목표를 저장하지 못했어요.');
-    const { data, error: readError } = await db.from('goals').select('*').eq('id', goalId).single();
-    if (readError) fail(readError, '목표를 저장하지 못했어요.');
-    return goalOut(data as GoalRow, groupByBook(await myCompletions(user.id)));
+    const row = Array.isArray(data) ? (data as GoalRow[])[0] : (data as GoalRow | null);
+    if (!row) throw new ApiError(400, 'goal_not_created', '목표를 저장하지 못했어요.');
+    return goalOut(row, groupByBook(await myCompletions(user.id)));
   },
 
   async updateGoal(

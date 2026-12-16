@@ -285,6 +285,9 @@ export interface GoalSummary {
   start_date: string;
   end_date: string;
   status: string;
+  /** 읽을 범위 — 예: '시편 1장 ~ 잠언 31장 · 2권 182장' */
+  scope_label: string;
+  chapters_total: number;
 }
 
 export interface Invitation {

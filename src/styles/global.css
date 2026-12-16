@@ -3031,6 +3031,20 @@ html[data-theme="dark"] .brand-mark {
   font-weight: 700;
 }
 
+/* 입력칸 위 두 순번 — '오늘 나의 N번째'와 '오늘 별무리의 M번째'를 나란히 둔다. */
+.gratitude-next-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gratitude-next.shared {
+  background: var(--paper);
+  color: var(--ink-2);
+  border: 1px solid var(--line-soft);
+}
+
 .gratitude-hint {
   margin: -2px 2px 0;
   font-size: 11px;
@@ -5030,6 +5044,22 @@ button.nav-btn {
   margin-left: auto;
   font-size: 11px;
   color: var(--muted);
+}
+
+/* 내가 쓴 감사 — 피드 안에서 (나)로 구분한다. */
+.gratitude-feed-me {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--green-deep);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.gratitude-feed-item.mine {
+  background: var(--green-tint);
+  border-color: var(--green-tint);
 }
 
 .gratitude-feed-body {

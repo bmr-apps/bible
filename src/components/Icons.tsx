@@ -61,6 +61,17 @@ export function GridCheckIcon(props: IconProps) {
   );
 }
 
+/** 함께 읽기 — 펼친 책 + 작은 하트 */
+export function TogetherIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M11 11.6C9.9 10.7 8.5 10.2 6.8 10.2H4.7a.9.9 0 0 0-.9.9v7.9a.9.9 0 0 0 .9.9h2.1c1.7 0 3.1.5 4.2 1.4 1.1-.9 2.5-1.4 4.2-1.4h2.1a.9.9 0 0 0 .9-.9v-7.9a.9.9 0 0 0-.9-.9h-2.1c-1.7 0-3.1.5-4.2 1.4Z" />
+      <path d="M11 11.6v9.4" />
+      <path d="M18.8 9.4c-1.6-1.2-2.4-2-2.4-2.9a1.65 1.65 0 0 1 2.4-1.4 1.65 1.65 0 0 1 2.4 1.4c0 .9-.8 1.7-2.4 2.9Z" />
+    </Svg>
+  );
+}
+
 /** 나의 목표 — 과녁 */
 export function TargetIcon(props: IconProps) {
   return (

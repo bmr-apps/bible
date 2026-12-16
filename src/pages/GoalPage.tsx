@@ -936,7 +936,13 @@ export function GoalPage() {
                     <span className="muted small"> · {formatRelativeTime(invitation.created_at)}</span>
                   </p>
                   <p className="invite-goal">
-                    {invitation.goal.title} · {formatKoDate(invitation.goal.start_date)} —{" "}
+                    <b>{invitation.goal.title}</b>
+                    {invitation.goal.scope_label && (
+                      <span className="muted"> · {invitation.goal.scope_label}</span>
+                    )}
+                  </p>
+                  <p className="invite-goal muted">
+                    {formatKoDate(invitation.goal.start_date)} —{" "}
                     {formatKoDate(invitation.goal.end_date)}
                   </p>
                   {invitation.message && <p className="invite-note">“{invitation.message}”</p>}

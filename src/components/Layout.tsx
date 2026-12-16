@@ -15,7 +15,7 @@ import {
   MeditateIcon,
   PencilIcon,
   PowerIcon,
-  TargetIcon,
+  TogetherIcon,
   UsersIcon,
 } from "./Icons";
 import { isLegacyDefaultGoal } from "../lib/goals";
@@ -28,7 +28,7 @@ const NAV = [
   { to: ROUTES.home, label: "홈", icon: HomeIcon, end: true },
   { to: ROUTES.read, label: "성경 읽기", icon: BookIcon },
   { to: ROUTES.checklist, label: "읽기표", icon: GridCheckIcon },
-  { to: ROUTES.goal, label: "함께 읽기", icon: TargetIcon },
+  { to: ROUTES.goal, label: "함께 읽기", icon: TogetherIcon },
   { to: ROUTES.gratitude, label: "한줄감사", icon: PencilIcon },
   { to: ROUTES.meditation, label: "묵상 나눔", icon: MeditateIcon },
   { to: ROUTES.people, label: "멤버", icon: UsersIcon },

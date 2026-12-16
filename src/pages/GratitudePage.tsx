@@ -167,10 +167,11 @@ export function GratitudePage() {
     };
   }, [challengeView, loadFeed]);
 
-  // 다른 사람이 오늘 남긴 감사 전부 — 30개 제한 없이 다 보여 주고, 팔로잉은 화면에서만 거른다.
+  // 오늘 학교 식구들이 남긴 감사 전부 — 30개 제한 없이 다 보여 주고, 팔로잉은 화면에서만 거른다.
+  // 내 감사도 같은 목록에 넣어 오늘 별무리에서 몇 번째 감사인지 함께 보이게 한다.
   // 순번(index)은 전체 멤버 기준이라 팔로잉으로 걸러도 그대로 유지된다.
   const feedItems = (feed?.items ?? []).filter(
-    (item) => !item.mine && (scope === "all" || followingIds.has(item.user.id)),
+    (item) => scope === "all" || item.mine || followingIds.has(item.user.id),
   );
   const rankItems = (challenge?.items ?? []).filter(
     (row) => scope === "all" || followingIds.has(row.user.id) || row.user.id === me?.user.id,
@@ -201,6 +202,8 @@ export function GratitudePage() {
 
   const items = day?.items ?? [];
   const nextIndex = items.length + 1;
+  // 지금 쓰면 오늘 별무리 전체에서 몇 번째 감사가 되는지 — 내 감사까지 센 오늘 전체 개수 + 1.
+  const nextSharedIndex = (feed?.total ?? 0) + 1;
 
   const submit = async () => {
     const body = draft.trim();
@@ -209,6 +212,7 @@ export function GratitudePage() {
     try {
       setDay(await api.writeGratitude(body));
       setDraft("");
+      void loadFeed();
       showToast(`${body.length > 12 ? `${body.slice(0, 12)}…` : body} 감사를 올렸어요.`);
     } catch (caught) {
       showToast(caught instanceof ApiError ? caught.message : "감사를 올리지 못했어요.", {
@@ -238,6 +242,7 @@ export function GratitudePage() {
     try {
       setDay(await api.updateGratitude(entry.id, body));
       cancelEdit();
+      void loadFeed();
       showToast("감사를 고쳤어요.");
     } catch (caught) {
       showToast(caught instanceof ApiError ? caught.message : "감사를 고치지 못했어요.", {
@@ -255,6 +260,7 @@ export function GratitudePage() {
       await api.deleteGratitude(entry.id);
       setConfirmingId(null);
       setDay(await api.getMyGratitude());
+      void loadFeed();
       showToast("감사를 지웠어요.");
     } catch (caught) {
       showToast(caught instanceof ApiError ? caught.message : "감사를 지우지 못했어요.", {
@@ -499,7 +505,10 @@ export function GratitudePage() {
             }}
           >
             <div className="gratitude-composer-head">
-              <span className="gratitude-next">오늘 나의 {nextIndex}번째 감사</span>
+              <span className="gratitude-next-group">
+                <span className="gratitude-next">오늘 나의 {nextIndex}번째 감사</span>
+                <span className="gratitude-next shared">오늘 별무리의 {nextSharedIndex}번째 감사</span>
+              </span>
               <span className="muted small">모두에게 공개돼요</span>
             </div>
             <label className="sr-only" htmlFor="gratitude-input">
@@ -540,8 +549,8 @@ export function GratitudePage() {
               <div>
                 <h2>오늘 함께 나눈 감사</h2>
                 <p className="muted small">
-                  오늘 학교 식구들이 남긴 한줄감사 전부예요. 순번은 오늘 전체 멤버 가운데 몇 번째인지이고,
-                  팔로잉을 골라도 그대로 유지돼요.
+                  오늘 학교 식구들이 남긴 한줄감사 전부예요(내 감사는 <b>(나)</b> 표시). 순번은 오늘
+                  별무리 전체 가운데 몇 번째인지이고, 팔로잉을 골라도 그대로 유지돼요.
                 </p>
               </div>
               <div className="panel-head-actions">
@@ -575,17 +584,18 @@ export function GratitudePage() {
               <p className="muted small">
                 {scope === "following"
                   ? "팔로우한 사람이 오늘 남긴 감사가 아직 없어요. 멤버 화면에서 팔로우를 늘려 보세요."
-                  : "오늘 다른 사람이 남긴 감사가 아직 없어요."}
+                  : "오늘 남겨진 감사가 아직 없어요. 위 입력칸에서 첫 감사를 남겨 보세요."}
               </p>
             )}
 
             <div className="gratitude-feed">
               {feedItems.map((item) => (
-                <article key={item.id} className="gratitude-feed-item">
+                <article key={item.id} className={`gratitude-feed-item${item.mine ? " mine" : ""}`}>
                   <div className="gratitude-feed-head">
                     <Avatar small name={item.user.display_name} url={item.user.avatar_url} />
                     <strong>{item.user.display_name}</strong>
-                    <span className="gratitude-feed-index">오늘 {item.index}번째 감사</span>
+                    {item.mine && <span className="gratitude-feed-me">(나)</span>}
+                    <span className="gratitude-feed-index">오늘 별무리 {item.index}번째 감사</span>
                     <time dateTime={item.created_at}>{clockText(item.created_at)}</time>
                   </div>
                   <p className="gratitude-feed-body">{item.body}</p>

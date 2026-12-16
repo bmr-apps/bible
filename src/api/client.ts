@@ -25,6 +25,7 @@ import type {
   GoalMessage,
   GoalParticipants,
   GoalScopeInput,
+  GoalSummary,
   GratitudeChallenge,
   GratitudeDay,
   GratitudeEntry,
@@ -1115,13 +1116,13 @@ export const api = {
   },
 
   async getGoalInvitations(status?: string): Promise<InvitationList> {
-    const user = await authUser();
-    let query = db.from('goal_invitations').select('*').eq('invitee_id', user.id);
-    if (status) query = query.eq('status', status);
-    const { data, error } = await query.order('created_at', { ascending: false });
+    await authUser();
+    // 목표 표(goals)는 '내 목표 + 수락한 목표'만 읽히므로, 받은 제안은 DB 함수로 받는다.
+    // 함수가 제안 + 목표 제목·범위·기간을 함께 내려 주어, 아직 수락 전이어도 카드가 채워진다.
+    const { data, error } = await db.rpc('goal_invitations_for_me', status ? { p_status: status } : {});
     if (error) fail(error, '함께 읽기 제안을 불러오지 못했습니다.');
-    const rows = (data ?? []) as InvitationRow[];
-    return { items: await invitationsOut(rows) };
+    const rows = (data ?? []) as InvitedGoalRow[];
+    return { items: await invitationsOut(rows, invitationGoalSummaries(rows)) };
   },
 
   async inviteToGoal(goalId: string, inviteeIds: string[], message?: string): Promise<InvitationList> {
@@ -1262,6 +1263,8 @@ export const api = {
             start_date: row.start_date,
             end_date: row.end_date,
             status: row.status,
+            scope_label: scope.label,
+            chapters_total: total,
           },
           owner: ownerRow ? publicUser(ownerRow) : { id: row.user_id, display_name: '친구', nickname: null, avatar_url: null, role: 'student' },
           completed_chapters: completed,
@@ -1764,11 +1767,76 @@ type InvitationRow = {
   responded_at: string | null;
 };
 
-async function invitationsOut(rows: InvitationRow[]): Promise<Invitation[]> {
+/** 받은 제안 — DB 함수 goal_invitations_for_me() 가 목표 요약까지 함께 돌려준 모양. */
+type InvitedGoalRow = InvitationRow & {
+  goal_title: string | null;
+  goal_start_date: string | null;
+  goal_end_date: string | null;
+  goal_status: string | null;
+  goal_scope_preset: string | null;
+  goal_scope_spec: ScopeSpec;
+};
+
+type GoalSummaryRow = {
+  id: string;
+  title: string;
+  start_date: string;
+  end_date: string;
+  status: string;
+  scope_preset: string | null;
+  scope_spec: ScopeSpec;
+};
+
+/** 목표 한 줄 요약 — 받은 제안 카드에 제목·범위·기간을 채우는 데 쓴다. */
+function goalSummaryOut(row: GoalSummaryRow): GoalSummary {
+  const scope = resolveScope(BOOKS, row.scope_preset ?? 'all', row.scope_spec);
+  return {
+    id: row.id,
+    title: row.title,
+    start_date: row.start_date ?? '',
+    end_date: row.end_date ?? '',
+    status: row.status ?? 'active',
+    scope_label: scope.label,
+    chapters_total: scope.chapters_total,
+  };
+}
+
+/** 함수가 돌려준 초대 줄에 붙은 목표 요약을 goal_id 별로 모은다. */
+function invitationGoalSummaries(rows: InvitedGoalRow[]): Map<string, GoalSummary> {
+  const map = new Map<string, GoalSummary>();
+  for (const row of rows) {
+    if (!row.goal_title) continue;
+    map.set(
+      row.goal_id,
+      goalSummaryOut({
+        id: row.goal_id,
+        title: row.goal_title,
+        start_date: row.goal_start_date ?? '',
+        end_date: row.goal_end_date ?? '',
+        status: row.goal_status ?? 'active',
+        scope_preset: row.goal_scope_preset,
+        scope_spec: row.goal_scope_spec,
+      }),
+    );
+  }
+  return map;
+}
+
+async function invitationsOut(
+  rows: InvitationRow[],
+  summaries?: Map<string, GoalSummary>,
+): Promise<Invitation[]> {
   if (rows.length === 0) return [];
-  const goalIds = [...new Set(rows.map((row) => row.goal_id))];
-  const { data: goals } = await db.from('goals').select('id, title, start_date, end_date, status').in('id', goalIds);
-  const goalMap = new Map(((goals ?? []) as { id: string; title: string; start_date: string; end_date: string; status: string }[]).map((row) => [row.id, row]));
+  const goalMap = summaries ?? new Map<string, GoalSummary>();
+  if (!summaries) {
+    // 내가 보낸 제안(목표 주인)은 목표 표를 직접 읽을 수 있다.
+    const goalIds = [...new Set(rows.map((row) => row.goal_id))];
+    const { data: goals } = await db
+      .from('goals')
+      .select('id, title, start_date, end_date, status, scope_preset, scope_spec')
+      .in('id', goalIds);
+    for (const goal of (goals ?? []) as GoalSummaryRow[]) goalMap.set(goal.id, goalSummaryOut(goal));
+  }
   const map = await profilesByIds([...rows.map((row) => row.inviter_id), ...rows.map((row) => row.invitee_id)]);
   return rows.map((row) => {
     const goal = goalMap.get(row.goal_id);
@@ -1777,9 +1845,15 @@ async function invitationsOut(rows: InvitationRow[]): Promise<Invitation[]> {
     const fallback = { id: '', display_name: '친구', nickname: null, avatar_url: null, role: 'student' };
     return {
       id: row.id,
-      goal: goal
-        ? { id: goal.id, title: goal.title, start_date: goal.start_date, end_date: goal.end_date, status: goal.status }
-        : { id: row.goal_id, title: '함께 읽기', start_date: '', end_date: '', status: 'active' },
+      goal: goal ?? {
+        id: row.goal_id,
+        title: '함께 읽기',
+        start_date: '',
+        end_date: '',
+        status: 'active',
+        scope_label: '',
+        chapters_total: 0,
+      },
       inviter: inviter ? publicUser(inviter) : fallback,
       invitee: invitee ? publicUser(invitee) : fallback,
       message: row.message,

@@ -6149,3 +6149,8 @@ html[data-theme="night"] .content {
     line-height: 1.35;
   }
 }
+
+/* 기도제목 카드의 '수정함' 표시가 카드 폭만큼 늘어나지 않게 한다. */
+.prayer-card > .gratitude-edited {
+  align-self: flex-start;
+}

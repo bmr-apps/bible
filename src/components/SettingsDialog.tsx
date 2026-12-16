@@ -160,7 +160,7 @@ export function SettingsDialog({
     }
   };
 
-  /** 닉네임 저장 — 비우면 null 로 되돌려 홈·친구 목록에 성명으로 보인다. */
+  /** 닉네임 저장 — 비우면 null 로 되돌려 홈·멤버 목록에 성명으로 보인다. */
   const saveNickname = async () => {
     if (savingNickname) return;
     const next = nickname.trim().slice(0, 20);
@@ -175,7 +175,7 @@ export function SettingsDialog({
       showToast(
         next
           ? `닉네임을 '${next}'(으)로 저장했어요. 홈에서는 '${next}님'으로 불러 드려요.`
-          : "닉네임을 비웠어요. 홈 화면과 친구 목록에 성명으로 보여요.",
+          : "닉네임을 비웠어요. 홈 화면과 멤버 목록에 성명으로 보여요.",
       );
     } catch (caught) {
       showToast(caught instanceof ApiError ? caught.message : "닉네임을 저장하지 못했어요.", {
@@ -425,7 +425,7 @@ export function SettingsDialog({
                 </button>
               </div>
               <p className="settings-note">
-                설정하면 홈 화면에서 닉네임으로 불러 드리고, 친구 목록엔 '닉네임(성명)'으로
+                설정하면 홈 화면에서 닉네임으로 불러 드리고, 멤버 목록엔 '닉네임(성명)'으로
                 보여요. 비워 두면 성명 그대로 표시됩니다.
               </p>
             </div>

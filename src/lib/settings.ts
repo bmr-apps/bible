@@ -1,7 +1,7 @@
 // 앱 설정 — 테마·읽기 화면·알림. 값은 이 브라우저에만 저장한다(store.js 가 'bible:' 를 붙인다).
 import { local } from "../store.js";
 
-export const APP_VERSION = "2026.12.15";
+export const APP_VERSION = "2026.12.16";
 
 export const THEMES = [
   { id: "default", name: "Sage Green", desc: "선명한 세이지그린 · 또렷한 대비" },

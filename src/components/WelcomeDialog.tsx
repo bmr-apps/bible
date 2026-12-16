@@ -171,7 +171,7 @@ export function WelcomeDialog({ open, onDone }: { open: boolean; onDone: () => v
         <section className="welcome-section" aria-labelledby="welcome-nickname">
           <h3 id="welcome-nickname">닉네임 (선택)</h3>
           <p className="welcome-nick-copy">
-            닉네임을 설정하시겠습니까? 설정하면 홈 화면에서 닉네임으로 불러 드리고, 친구 목록엔
+            닉네임을 설정하시겠습니까? 설정하면 홈 화면에서 닉네임으로 불러 드리고, 멤버 목록엔
             '닉네임(성명)'으로 보여요. 비워 두면 성명 그대로 표시됩니다.
           </p>
           <input

@@ -653,8 +653,14 @@ html[data-theme="dark"] .brand-mark {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 12px;
+}
+
+/* 좁은 화면에서 제목이 먼저 줄고, 자리가 모자라면 오른쪽 토글이 아랫줄로 깔끔하게 내려간다. */
+.panel-head > :first-child {
+  min-width: 0;
 }
 
 .panel-head h2,
@@ -973,6 +979,8 @@ html[data-theme="dark"] .brand-mark {
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--paper);
+  flex-shrink: 0;
+  max-width: 100%;
 }
 
 .tab,
@@ -984,6 +992,10 @@ html[data-theme="dark"] .brand-mark {
   font-size: 12px;
   font-weight: 600;
   color: var(--ink-2);
+  /* '전체'·'팔로잉' 같은 짧은 글자가 좁은 화면에서 한 글자씩 세로로 꺾이지 않게 한다. */
+  white-space: nowrap;
+  flex-shrink: 0;
+  word-break: keep-all;
 }
 
 .tab.active,
@@ -3031,21 +3043,31 @@ html[data-theme="dark"] .brand-mark {
   font-weight: 700;
 }
 
-/* 입력칸 위 두 순번 — '오늘 나의 N번째'와 '오늘 별무리의 M번째'를 나란히 둔다. */
-.gratitude-next-group {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
+/* 작성 카드 머리 — '별무리 N번째 감사글을 작성해 주세요.' 안내와 '오늘 나의 N번째 감사' 칩. */
+.gratitude-composer-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 6px;
+  min-width: 0;
 }
 
-.gratitude-next.shared {
-  background: var(--paper);
-  color: var(--ink-2);
-  border: 1px solid var(--line-soft);
+.gratitude-prompt {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--green-deep);
+  word-break: keep-all;
 }
 
-/* 좁은 화면에서는 두 순번이 한 줄을 다 써서 공개 안내가 아래로 내려가게 한다. */
+@media (max-width: 480px) {
+  .gratitude-prompt {
+    font-size: 15px;
+  }
+}
+
+/* 좁은 화면에서는 안내 문구가 한 줄을 다 써서 공개 안내가 아래로 내려가게 한다. */
 .gratitude-composer-head > .muted {
   white-space: nowrap;
 }
@@ -4935,8 +4957,12 @@ button.nav-btn {
 .panel-head-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
+  flex: 0 0 auto;
   flex-wrap: wrap;
+  margin-left: auto;
+  max-width: 100%;
 }
 
 .panel-head-actions .seg-btn {
@@ -5038,18 +5064,6 @@ button.nav-btn {
 
 .gratitude-feed-head strong {
   font-size: 12.5px;
-}
-
-/* 오늘 전체 멤버 가운데 몇 번째 감사인지 — 이름 옆에 작게 붙인다. */
-.gratitude-feed-index {
-  flex: 0 0 auto;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--green-tint);
-  color: var(--green-deep);
-  font-size: 10.5px;
-  font-weight: 700;
-  white-space: nowrap;
 }
 
 .gratitude-feed-head time {

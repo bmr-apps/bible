@@ -168,8 +168,7 @@ export function GratitudePage() {
   }, [challengeView, loadFeed]);
 
   // 오늘 학교 식구들이 남긴 감사 전부 — 30개 제한 없이 다 보여 주고, 팔로잉은 화면에서만 거른다.
-  // 내 감사도 같은 목록에 넣어 오늘 별무리에서 몇 번째 감사인지 함께 보이게 한다.
-  // 순번(index)은 전체 멤버 기준이라 팔로잉으로 걸러도 그대로 유지된다.
+  // 내 감사도 같은 목록에 넣고 (나) 표시로 구분한다.
   const feedItems = (feed?.items ?? []).filter(
     (item) => scope === "all" || item.mine || followingIds.has(item.user.id),
   );
@@ -202,8 +201,8 @@ export function GratitudePage() {
 
   const items = day?.items ?? [];
   const nextIndex = items.length + 1;
-  // 지금 쓰면 오늘 별무리 전체에서 몇 번째 감사가 되는지 — 내 감사까지 센 오늘 전체 개수 + 1.
-  const nextSharedIndex = (feed?.total ?? 0) + 1;
+  // 지금 쓰면 오늘 별무리 전체에서 몇 번째 감사글이 되는지 — 오늘 전체 감사 개수 + 1.
+  const nextOrder = (feed?.total ?? 0) + 1;
 
   const submit = async () => {
     const body = draft.trim();
@@ -212,7 +211,13 @@ export function GratitudePage() {
     try {
       setDay(await api.writeGratitude(body));
       setDraft("");
-      void loadFeed();
+      // 새 감사를 올린 직후 바로 다음 순번(‘별무리 N+1번째…’)이 보이도록 피드를 다시 읽는다.
+      // 다시 읽기가 실패해도 감사는 이미 올라갔으니 알림은 그대로 띄운다.
+      try {
+        setFeed(await api.getGratitudeFeed());
+      } catch {
+        void loadFeed();
+      }
       showToast(`${body.length > 12 ? `${body.slice(0, 12)}…` : body} 감사를 올렸어요.`);
     } catch (caught) {
       showToast(caught instanceof ApiError ? caught.message : "감사를 올리지 못했어요.", {
@@ -485,18 +490,6 @@ export function GratitudePage() {
         </section>
       ) : (
         <>
-          <section className="card gratitude-verse" aria-label="오늘의 말씀">
-            <p className="gratitude-verse-text">
-              {VERSE_LINES.map((line, index) => (
-                <span key={line}>
-                  {line}
-                  {index < VERSE_LINES.length - 1 && <br />}
-                </span>
-              ))}
-            </p>
-            <p className="gratitude-verse-ref">{VERSE_REF}</p>
-          </section>
-
           <form
             className="card gratitude-composer"
             onSubmit={(event) => {
@@ -505,10 +498,12 @@ export function GratitudePage() {
             }}
           >
             <div className="gratitude-composer-head">
-              <span className="gratitude-next-group">
+              <div className="gratitude-composer-title">
+                <strong className="gratitude-prompt" aria-live="polite">
+                  별무리 {nextOrder}번째 감사글을 작성해 주세요.
+                </strong>
                 <span className="gratitude-next">오늘 나의 {nextIndex}번째 감사</span>
-                <span className="gratitude-next shared">오늘 별무리의 {nextSharedIndex}번째 감사</span>
-              </span>
+              </div>
               <span className="muted small">모두에게 공개돼요</span>
             </div>
             <label className="sr-only" htmlFor="gratitude-input">
@@ -546,13 +541,7 @@ export function GratitudePage() {
 
           <section className="card panel" aria-label="오늘 함께 나눈 한줄감사">
             <div className="panel-head">
-              <div>
-                <h2>오늘 함께 나눈 감사</h2>
-                <p className="muted small">
-                  오늘 학교 식구들이 남긴 한줄감사 전부예요(내 감사는 <b>(나)</b> 표시). 순번은 오늘
-                  별무리 전체 가운데 몇 번째인지이고, 팔로잉을 골라도 그대로 유지돼요.
-                </p>
-              </div>
+              <h2>오늘 함께 나눈 감사</h2>
               <div className="panel-head-actions">
                 <div className="seg" role="tablist" aria-label="한줄감사 보기 범위">
                   <button
@@ -595,13 +584,24 @@ export function GratitudePage() {
                     <Avatar small name={item.user.display_name} url={item.user.avatar_url} />
                     <strong>{item.user.display_name}</strong>
                     {item.mine && <span className="gratitude-feed-me">(나)</span>}
-                    <span className="gratitude-feed-index">오늘 별무리 {item.index}번째 감사</span>
                     <time dateTime={item.created_at}>{clockText(item.created_at)}</time>
                   </div>
                   <p className="gratitude-feed-body">{item.body}</p>
                 </article>
               ))}
             </div>
+          </section>
+
+          <section className="card gratitude-verse" aria-label="오늘의 말씀">
+            <p className="gratitude-verse-text">
+              {VERSE_LINES.map((line, index) => (
+                <span key={line}>
+                  {line}
+                  {index < VERSE_LINES.length - 1 && <br />}
+                </span>
+              ))}
+            </p>
+            <p className="gratitude-verse-ref">{VERSE_REF}</p>
           </section>
 
           <section className="card panel" aria-label="오늘 내가 쓴 한줄감사">

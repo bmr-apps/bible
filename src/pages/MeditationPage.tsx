@@ -313,9 +313,7 @@ export function MeditationPage() {
         <div>
           <p className="eyebrow">말씀 나눔</p>
           <h1>묵상 나눔</h1>
-          <p className="page-copy">
-            읽은 말씀에서 받은 은혜를 나눠 보세요. 별무리 학교 식구 모두가 함께 읽어요.
-          </p>
+          <p className="page-copy">읽은 말씀에서 받은 은혜를 나눠 보세요.</p>
         </div>
         <button
           type="button"
@@ -338,12 +336,7 @@ export function MeditationPage() {
 
       <section className="card panel" aria-label="묵상 나눔 글 목록">
         <div className="panel-head">
-          <div>
-            <h2>나눔 목록</h2>
-            <p className="muted small">
-              새 글부터 보여요. 이름을 누르면 그 사람의 읽기표로 가고, 익명 글은 이름이 '익명'으로 보여요.
-            </p>
-          </div>
+          <h2>나눔 목록</h2>
           <div className="panel-head-actions">
             <div className="seg" role="tablist" aria-label="묵상 나눔 보기 범위">
               <button
@@ -405,12 +398,13 @@ export function MeditationPage() {
                   </div>
                 </header>
 
+                {/* 성경 본문은 작성자 바로 아래, 글 제목보다 위에 둔다. */}
+                <MeditationVerseSection post={post} />
                 <Link className="meditation-title" to={meditationPath(post.id)}>
                   {post.title}
                 </Link>
                 {/* 목록에서도 본문을 자르지 않고 그대로 다 보여 준다(줄바꿈 유지). */}
                 <p className="meditation-body-full">{post.body}</p>
-                <MeditationVerseSection post={post} />
 
                 <footer className="meditation-foot">
                   <button
@@ -904,10 +898,11 @@ export function MeditationDetailPage() {
                 )}
               </header>
 
-              <h2 className="meditation-detail-title">{post.title}</h2>
-
-              {/* 5절 이하는 바로, 6절 이상·장 전체는 [말씀 펼치기]로 — 글 목록과 같은 규칙. */}
+              {/* 5절 이하는 바로, 6절 이상·장 전체는 [말씀 펼치기]로 — 글 목록과 같은 규칙.
+                  성경 본문은 작성자 바로 아래, 글 제목보다 위에 둔다. */}
               <MeditationVerseSection post={post} />
+
+              <h2 className="meditation-detail-title">{post.title}</h2>
 
               <p className="meditation-detail-body">{post.body}</p>
 

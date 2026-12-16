@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, ApiError } from "../api/client";
+import { api, ApiError, isStaff } from "../api/client";
 import type { QnaAnswer, QnaQuestion, QnaQuestionInput } from "../api/types";
 import { Avatar } from "../components/Avatar";
 import { useToast } from "../components/Toast";
@@ -328,8 +328,22 @@ export function QnaDetailPage() {
   const [savingAnswer, setSavingAnswer] = useState(false);
   const [deletingAnswer, setDeletingAnswer] = useState<string | null>(null);
   const [resolving, setResolving] = useState(false);
+  // 관리자(허브 staff 포함)는 남의 질문도 지우거나 해결 표시할 수 있다 — 역할과 staff 여부를 함께 본다.
+  const [staff, setStaff] = useState(false);
 
-  const canModerate = me?.user.role === "admin";
+  useEffect(() => {
+    let cancelled = false;
+    isStaff()
+      .then((value: boolean) => {
+        if (!cancelled) setStaff(value);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const canModerate = me?.user.role === "admin" || staff;
 
   const load = useCallback(async () => {
     setLoading(true);

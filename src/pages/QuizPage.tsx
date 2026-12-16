@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, ApiError } from "../api/client";
+import { api, ApiError, isStaff } from "../api/client";
 import type {
   QuizQuestionInput,
   QuizStats,
@@ -16,7 +16,20 @@ const CHOICE_MARKS = ["①", "②", "③", "④"];
 export function QuizPage() {
   const { showToast } = useToast();
   const { me } = useAuth();
-  const isTeacher = me?.user.role === "teacher" || me?.user.role === "admin";
+  // 교사·관리자, 그리고 관리자 권한(staff)이 있는 사람에게 출제 화면을 보여 준다.
+  const [staff, setStaff] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    isStaff()
+      .then((value: boolean) => {
+        if (!cancelled) setStaff(value);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const isTeacher = me?.user.role === "teacher" || me?.user.role === "admin" || staff;
 
   const [today, setToday] = useState<QuizToday | null>(null);
   const [stats, setStats] = useState<QuizStats | null>(null);

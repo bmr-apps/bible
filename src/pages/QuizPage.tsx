@@ -347,7 +347,7 @@ function QuizManager() {
         <span className="chip subtle">교사용</span>
       </div>
 
-      <form className="quiz-form" onSubmit={(event) => void submit(event)}>
+      <form className="quiz-form" noValidate onSubmit={(event) => void submit(event)}>
         <label className="meditation-field">
           <span>문제</span>
           <input

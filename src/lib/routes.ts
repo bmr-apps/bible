@@ -13,6 +13,7 @@ export const ROUTES = {
   qna: '/qna',
   people: '/people',
   messages: '/messages',
+  admin: '/admin',
   import: '/admin/import',
 } as const;
 

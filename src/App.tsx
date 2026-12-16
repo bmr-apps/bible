@@ -1,6 +1,7 @@
 import { Routes, Route, Link } from 'react-router-dom';
 import { useAuth } from './auth/AuthContext';
 import { Layout } from './components/Layout';
+import { AdminPage } from './pages/AdminPage';
 import { ChecklistPage } from './pages/ChecklistPage';
 import { GoalPage } from './pages/GoalPage';
 import { GratitudePage } from './pages/GratitudePage';
@@ -74,6 +75,7 @@ export default function App() {
           <Route path="people/:userId" element={<PersonPage />} />
           <Route path="messages" element={<MessagesPage />} />
           <Route path="messages/:conversationId" element={<MessagesPage />} />
+          <Route path="admin" element={<AdminPage />} />
           <Route path="admin/import" element={<ImportPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>

@@ -5632,3 +5632,135 @@ html[data-theme="night"] .content {
   align-self: flex-start;
 }
 
+
+/* ── 관리자 화면(/admin) — 메뉴 순서·숨기기와 회원 역할 ─────────────────── */
+.admin-menu-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.admin-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper-2);
+}
+
+.admin-menu-row.is-hidden {
+  opacity: 0.62;
+}
+
+.admin-menu-index {
+  width: 18px;
+  text-align: right;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.admin-menu-name {
+  flex: 1 1 130px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.admin-move {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.admin-move .icon-btn {
+  width: 28px;
+  height: 28px;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.admin-hide {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+
+.admin-hide.is-locked {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.admin-hide input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.admin-hide input:checked + .switch {
+  background: var(--accent);
+}
+
+.admin-hide input:checked + .switch::after {
+  transform: translateX(18px);
+}
+
+.admin-hide input:focus-visible + .switch {
+  box-shadow: 0 0 0 3px var(--green-tint);
+}
+
+.admin-hide-label {
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.admin-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.admin-member-actions {
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.admin-role-select {
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.admin-note {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+
+@media (max-width: 640px) {
+  .admin-member-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}

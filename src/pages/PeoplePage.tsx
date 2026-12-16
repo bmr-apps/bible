@@ -97,12 +97,21 @@ export function PeoplePage() {
   const results = useMemo(() => {
     if (!members) return null;
     const byGroup = group === "all" ? members : members.filter((member) => member.cohort === group);
-    if (!needle) return byGroup;
-    // 성명과 닉네임 어느 쪽으로 찾아도 나오게 한다.
-    return byGroup.filter(
-      (member) => member.display_name.includes(needle) || (member.nickname ?? "").includes(needle),
-    );
-  }, [members, needle, group]);
+    const matched = !needle
+      ? byGroup
+      : // 성명과 닉네임 어느 쪽으로 찾아도 나오게 한다.
+        byGroup.filter(
+          (member) => member.display_name.includes(needle) || (member.nickname ?? "").includes(needle),
+        );
+    // 내 계정은 늘 맨 위, 나머지는 이름 가나다순(한국어 정렬).
+    const myId = me?.user.id;
+    return [...matched].sort((a, b) => {
+      const mineA = a.id === myId ? 0 : 1;
+      const mineB = b.id === myId ? 0 : 1;
+      if (mineA !== mineB) return mineA - mineB;
+      return a.display_name.localeCompare(b.display_name, "ko");
+    });
+  }, [members, needle, group, me?.user.id]);
 
   const toggleFollow = async (user: UserCard | UserSearchItem) => {
     setBusyId(user.id);

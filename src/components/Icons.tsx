@@ -1,10 +1,13 @@
 // 작은 SVG 아이콘 모음 — Lucide 스타일 라인 아이콘. currentColor 를 따라가 테마 색에 맞는다.
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 
 type IconProps = {
   size?: number;
   className?: string;
 };
+
+/** 아이콘 하나의 모양 — 메뉴 열쇠별로 아이콘을 골라 그릴 때 쓴다. */
+export type IconComponent = (props: IconProps) => ReactElement;
 
 const STROKE = 1.8;
 
@@ -163,6 +166,16 @@ export function QnaIcon(props: IconProps) {
       <path d="M20.2 11.4c0 3.6-3.4 6.5-7.5 6.5-.9 0-1.8-.1-2.6-.4L5.8 19.2l1.1-3.3a6 6 0 0 1-1.7-4.5c0-3.6 3.4-6.5 7.5-6.5s7.5 2.9 7.5 6.5Z" />
       <path d="M10.4 9.9a1.8 1.8 0 1 1 2.6 1.6c-.5.3-.8.7-.8 1.2v.4" />
       <circle cx="12.2" cy="15.1" r=".7" fill="currentColor" stroke="none" />
+    </Svg>
+  );
+}
+
+/** 관리자 — 방패 + 체크 */
+export function ShieldIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M12 3.2 19 6v5.4c0 4.3-2.9 7.5-7 9.4-4.1-1.9-7-5.1-7-9.4V6l7-2.8Z" />
+      <path d="m9.2 11.8 2 2 3.6-3.9" />
     </Svg>
   );
 }

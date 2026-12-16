@@ -6,6 +6,7 @@ import { normalizeScopeInput, resolveScope, scopeMetrics, type ScopeSpec } from 
 import { APP_VERSION } from '../lib/settings';
 import { cohortsOf } from '../lib/cohort';
 import type {
+  AdminFlag,
   Book,
   BookBulk,
   BookList,
@@ -67,6 +68,7 @@ import type {
   UserSearchItem,
 } from './types';
 import { tpl } from "../lib/i18n";
+import { DEFAULT_NAV_CONFIG, DEFAULT_NAV_ORDER, type NavConfig } from "../lib/nav";
 
 const db = supabase;
 const SCHOOL_DOMAIN = '@bmrschool.org';
@@ -2584,6 +2586,67 @@ export async function isAdmin(): Promise<boolean> {
   const { data, error } = await db.rpc('is_admin');
   if (error) return false;
   return Boolean(data);
+}
+
+// ── 관리자 화면(/admin) ──────────────────────────────────────────────────
+
+/**
+ * 지금 적용 중인 메뉴 순서·숨김 — DB(bible.app_config)에 저장된 값을 모든 사용자가 함께 읽는다.
+ * 값을 못 읽어도(첫 배포 직후 등) 화면이 비지 않게 기본 순서를 돌려준다.
+ */
+export async function getNavConfig(): Promise<NavConfig> {
+  const { data, error } = await db.rpc('nav_config');
+  if (error || !data || typeof data !== 'object') return DEFAULT_NAV_CONFIG;
+  const value = data as { order?: unknown; hidden?: unknown };
+  return {
+    order: Array.isArray(value.order) ? value.order.map(String) : DEFAULT_NAV_ORDER,
+    hidden: Array.isArray(value.hidden) ? value.hidden.map(String) : [],
+  };
+}
+
+/** 메뉴 순서·숨김을 저장한다(관리자만). 저장값을 정리해서 돌려받는다. */
+export async function saveNavConfig(order: string[], hidden: string[]): Promise<NavConfig> {
+  const { data, error } = await db.rpc('save_nav_config', { p_order: order, p_hidden: hidden });
+  if (error) fail(error, '메뉴 설정을 저장하지 못했어요.');
+  const value = (data ?? {}) as { order?: unknown; hidden?: unknown };
+  return {
+    order: Array.isArray(value.order) ? value.order.map(String) : order,
+    hidden: Array.isArray(value.hidden) ? value.hidden.map(String) : hidden,
+  };
+}
+
+/** 회원별 관리자 여부·직접 지정한 역할인지 — 관리자만 받을 수 있다. */
+export async function getAdminFlags(): Promise<AdminFlag[]> {
+  const { data, error } = await db.rpc('admin_flags');
+  if (error) fail(error, '관리자 정보를 불러오지 못했어요.');
+  type Row = {
+    m_user_id: string;
+    is_admin_member: boolean;
+    is_builtin_admin: boolean;
+    is_db_admin: boolean;
+    role_manual: boolean;
+  };
+  return ((data ?? []) as Row[]).map((row) => ({
+    user_id: row.m_user_id,
+    is_admin: Boolean(row.is_admin_member),
+    is_builtin_admin: Boolean(row.is_builtin_admin),
+    is_db_admin: Boolean(row.is_db_admin),
+    role_manual: Boolean(row.role_manual),
+  }));
+}
+
+/** DB 관리자로 지정하거나 해제한다(관리자만, 자기 자신은 스스로 해제할 수 없다). */
+export async function setDbAdmin(userId: string, admin: boolean): Promise<boolean> {
+  const { data, error } = await db.rpc('set_db_admin', { p_user: userId, p_admin: admin });
+  if (error) fail(error, '관리자 지정을 바꾸지 못했어요.');
+  return Boolean(data);
+}
+
+/** 회원 역할을 바꾼다(관리자만). role 에 null 을 주면 '자동 판정'으로 되돌린다. */
+export async function setMemberRole(userId: string, role: 'student' | 'teacher' | null): Promise<string> {
+  const { data, error } = await db.rpc('set_member_role', { p_user: userId, p_role: role });
+  if (error) fail(error, '역할을 바꾸지 못했어요.');
+  return typeof data === 'string' ? data : role ?? 'student';
 }
 
 // ── 기도 나눔 ──────────────────────────────────────────────────────────

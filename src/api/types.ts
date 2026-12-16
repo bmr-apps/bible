@@ -197,6 +197,25 @@ export interface PublicUser {
   role: string;
 }
 
+// ── 관리자 화면 ──────────────────────────────────────────────────────────
+
+/** 로그인한 사람이 앱 관리자인지 — DB(bible.is_admin())가 정한다. */
+export interface AdminState {
+  admin: boolean;
+}
+
+/** 회원 한 명의 관리자 여부와, 역할을 관리자가 직접 정했는지. */
+export interface AdminFlag {
+  user_id: string;
+  is_admin: boolean;
+  /** 앱에 해시로 박아 둔 기본 관리자(해제 불가). */
+  is_builtin_admin: boolean;
+  /** 관리자 화면에서 지정한 DB 관리자. */
+  is_db_admin: boolean;
+  /** 로그인 자동 판정 대신 관리자가 직접 정한 역할. */
+  role_manual: boolean;
+}
+
 export interface UserCard extends PublicUser {
   checklist_visibility: "school" | "private" | string;
   /** 이 사람이 팔로우 수 감추기를 켜 두었는지. */

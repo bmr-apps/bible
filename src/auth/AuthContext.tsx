@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { api, ApiError, claimLegacyRecords, resolveLegacyFollows } from '../api/client';
+import { api, ApiError, claimLegacyRecords, isAdmin, resolveLegacyFollows } from '../api/client';
 import { supabase } from '../supabase.js';
 import type { Me } from '../api/types';
 
@@ -18,6 +18,8 @@ interface AuthValue {
   me: Me | null;
   error: string | null;
   notice: string | null;
+  /** 이 앱의 관리자인지 — 관리자 전용 메뉴(/admin)를 보일지 정한다. null 이면 아직 확인 중. */
+  admin: boolean | null;
   refreshMe: () => Promise<void>;
   loginGoogle: () => Promise<void>;
   logout: () => Promise<void>;
@@ -30,11 +32,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [admin, setAdmin] = useState<boolean | null>(null);
 
   const refreshMe = useCallback(async () => {
     const { data } = await supabase.auth.getSession();
     if (!data.session) {
       setMe(null);
+      setAdmin(false);
       setStatus('anonymous');
       setError(null);
       return;
@@ -44,6 +48,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setMe(loaded);
       setStatus('authenticated');
       setError(null);
+      // 관리자 여부는 DB(bible.is_admin())가 정한다 — 메뉴 노출과 /admin 접근에 쓴다.
+      try {
+        setAdmin(await isAdmin());
+      } catch {
+        setAdmin(false);
+      }
       // 예전 앱(Render·Supabase)에 쌓인 기록이 있으면 첫 로그인에 한 번 옮겨 온다.
       try {
         const claimed = await claimLegacyRecords();
@@ -64,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 401) {
         setMe(null);
+        setAdmin(false);
         setStatus('anonymous');
         return;
       }
@@ -78,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event === 'SIGNED_OUT') {
         setMe(null);
+        setAdmin(false);
         setStatus('anonymous');
       }
     });
@@ -100,13 +112,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     setMe(null);
+    setAdmin(false);
     setStatus('anonymous');
     await api.logout();
   }, []);
 
   const value = useMemo<AuthValue>(
-    () => ({ status, me, error, notice, refreshMe, loginGoogle, logout }),
-    [status, me, error, notice, refreshMe, loginGoogle, logout],
+    () => ({ status, me, error, notice, admin, refreshMe, loginGoogle, logout }),
+    [status, me, error, notice, admin, refreshMe, loginGoogle, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

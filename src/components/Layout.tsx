@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { api } from "../api/client";
+import { api, getNavConfig } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { SettingsDialog } from "./SettingsDialog";
 import { WelcomeDialog } from "./WelcomeDialog";
@@ -17,30 +17,33 @@ import {
   PowerIcon,
   PrayIcon,
   QnaIcon,
+  ShieldIcon,
   TogetherIcon,
   UsersIcon,
+  type IconComponent,
 } from "./Icons";
 import { isLegacyDefaultGoal } from "../lib/goals";
 import { formatPercent } from "../lib/format";
+import { visibleNav, type NavConfig, type NavKey } from "../lib/nav";
 import { ROUTES } from "../lib/routes";
 import { useSettings } from "../settings/SettingsContext";
 import { local } from "../store.js";
 import { bi, tpl } from "../lib/i18n";
 
-const NAV = [
-  { to: ROUTES.home, label: "홈", short: "홈", icon: HomeIcon, end: true },
-  { to: ROUTES.read, label: "성경 읽기", short: "성경읽기", icon: BookIcon },
-  { to: ROUTES.checklist, label: "읽기표", short: "읽기표", icon: GridCheckIcon },
-  { to: ROUTES.goal, label: "함께 읽기", short: "목표", icon: TogetherIcon },
-  { to: ROUTES.gratitude, label: "한줄감사", short: "한줄감사", icon: PencilIcon },
-  { to: ROUTES.meditation, label: "묵상 나눔", short: "묵상", icon: MeditateIcon },
-  { to: ROUTES.prayer, label: "기도 나눔", short: "기도", icon: PrayIcon },
-  { to: ROUTES.qna, label: "성경 Q&A", short: "Q&A", icon: QnaIcon },
-  { to: ROUTES.people, label: "멤버", short: "멤버", icon: UsersIcon },
-  { to: ROUTES.messages, label: "메시지", short: "메시지", icon: MailIcon },
-];
-
-const MOBILE_NAV = NAV;
+/** 메뉴 열쇠 → 아이콘. 순서·숨김은 lib/nav.ts 와 DB(bible.app_config)가 정한다. */
+const NAV_ICONS: Record<NavKey, IconComponent> = {
+  home: HomeIcon,
+  read: BookIcon,
+  checklist: GridCheckIcon,
+  goal: TogetherIcon,
+  gratitude: PencilIcon,
+  meditation: MeditateIcon,
+  prayer: PrayIcon,
+  qna: QnaIcon,
+  people: UsersIcon,
+  messages: MailIcon,
+  admin: ShieldIcon,
+};
 
 const TITLES: Record<string, string> = {
   "/": "홈",
@@ -53,6 +56,7 @@ const TITLES: Record<string, string> = {
   "/qna": "성경 Q&A",
   "/people": "멤버",
   "/messages": "메시지",
+  "/admin": "관리자",
 };
 
 function currentTitle(pathname: string): string {
@@ -63,6 +67,7 @@ function currentTitle(pathname: string): string {
   if (pathname.startsWith("/qna")) return "성경 Q&A";
   if (pathname.startsWith("/people")) return "멤버";
   if (pathname.startsWith("/messages")) return "메시지";
+  if (pathname === "/admin") return "관리자";
   return TITLES[pathname] ?? "별무리 성경읽기";
 }
 
@@ -82,7 +87,7 @@ function seenAt(key: string): string {
 }
 
 export function Layout() {
-  const { me, logout } = useAuth();
+  const { me, logout, admin } = useAuth();
   const { settings } = useSettings();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -107,6 +112,8 @@ export function Layout() {
     }
   }, []);
   const [unread, setUnread] = useState(0);
+  // 메뉴 순서·숨김 — DB(bible.app_config)에 저장된 값을 모든 사용자가 함께 쓴다.
+  const [navConfig, setNavConfig] = useState<NavConfig | null>(null);
   const [badges, setBadges] = useState({ meditation: 0, following: 0, gratitude: 0, goal: 0 });
   const menuRef = useRef<HTMLDivElement | null>(null);
   const mobileNavRef = useRef<HTMLElement | null>(null);
@@ -122,6 +129,17 @@ export function Layout() {
   useEffect(() => {
     setMenuOpen(false);
   }, [location.pathname]);
+
+  // 관리자가 메뉴를 저장하면(bmr:nav) 사이드바·하단 탭을 바로 다시 읽는다.
+  const loadNav = useCallback(() => {
+    void getNavConfig().then(setNavConfig);
+  }, []);
+
+  useEffect(() => {
+    loadNav();
+    window.addEventListener("bmr:nav", loadNav);
+    return () => window.removeEventListener("bmr:nav", loadNav);
+  }, [loadNav]);
 
   // 하단 탭이 12개로 늘어 가로로 넘친다 — 지금 화면의 탭이 가운데로 오게 옮겨 준다.
   useEffect(() => {
@@ -285,6 +303,7 @@ export function Layout() {
   }, [menuOpen]);
 
   if (!me) return null;
+  const navItems = visibleNav(navConfig, admin === true);
   const progress = me.progress.total;
   // 사이드바 미니 카드 — 진행 중인 목표가 있으면 그 목표 이름과 진행률을 쓴다.
   const currentGoal =
@@ -320,26 +339,29 @@ export function Layout() {
           </div>
         </div>
 
-        <div className="nav-label">나의 공간</div>
+        <div className="nav-label">{bi("나의 공간", "My space")}</div>
         <nav className="nav">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) => `nav-btn${isActive ? " active" : ""}`}
-            >
-              <span className="nav-icon" aria-hidden="true">
-                <item.icon size={17} />
-              </span>
-              {item.label}
-              {badgeFor(item.to) > 0 && (
-                <span className="nav-badge" aria-label={tpl`새 알림 ${badgeFor(item.to)}개`}>
-                  {badgeText(badgeFor(item.to))}
+          {navItems.map((item) => {
+            const Icon = NAV_ICONS[item.key];
+            return (
+              <NavLink
+                key={item.key}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) => `nav-btn${isActive ? " active" : ""}`}
+              >
+                <span className="nav-icon" aria-hidden="true">
+                  <Icon size={17} />
                 </span>
-              )}
-            </NavLink>
-          ))}
+                {bi(item.ko, item.en)}
+                {badgeFor(item.to) > 0 && (
+                  <span className="nav-badge" aria-label={tpl`새 알림 ${badgeFor(item.to)}개`}>
+                    {badgeText(badgeFor(item.to))}
+                  </span>
+                )}
+              </NavLink>
+            );
+          })}
         </nav>
 
         <div className="sidebar-spacer" />
@@ -362,7 +384,7 @@ export function Layout() {
           <span className="nav-icon" aria-hidden="true">
             <GearIcon size={16} />
           </span>
-          설정
+          {bi("설정", "Settings")}
         </button>
 
         <div className="side-user">
@@ -473,22 +495,25 @@ export function Layout() {
       </main>
 
       <nav className="mobile-nav" aria-label="하단 메뉴" ref={mobileNavRef}>
-        {MOBILE_NAV.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            className={({ isActive }) => (isActive ? "active" : "")}
-          >
-            <i aria-hidden="true">
-              <item.icon size={19} />
-              {badgeFor(item.to) > 0 && (
-                <span className="mobile-badge">{badgeText(badgeFor(item.to))}</span>
-              )}
-            </i>
-            {item.short}
-          </NavLink>
-        ))}
+        {navItems.map((item) => {
+          const Icon = NAV_ICONS[item.key];
+          return (
+            <NavLink
+              key={item.key}
+              to={item.to}
+              end={item.end}
+              className={({ isActive }) => (isActive ? "active" : "")}
+            >
+              <i aria-hidden="true">
+                <Icon size={19} />
+                {badgeFor(item.to) > 0 && (
+                  <span className="mobile-badge">{badgeText(badgeFor(item.to))}</span>
+                )}
+              </i>
+              {bi(item.koShort, item.enShort)}
+            </NavLink>
+          );
+        })}
       </nav>
 
       <SettingsDialog

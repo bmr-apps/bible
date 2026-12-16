@@ -6,7 +6,7 @@ import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
 import { useAuth } from "../auth/AuthContext";
 import { COHORT_ORDER, type Cohort } from "../lib/cohort";
-import { formatPercent, nameWithNickname, roleLabel } from "../lib/format";
+import { formatPercent, nameWithNickname } from "../lib/format";
 import { ROUTES, personPath } from "../lib/routes";
 
 type Tab = "search" | "following" | "followers";
@@ -139,7 +139,7 @@ export function PeoplePage() {
         <div className="user-row-main">
           <div className="user-row-name">
             <Link to={personPath(user.id)}>{nameWithNickname(user)}</Link>
-            <span className="chip subtle">{roleLabel(user.role)}</span>
+            {/* 배지는 기수·교사 하나만 — '선생님/학생'은 '교사/기수'와 겹쳐서 쓰지 않는다. */}
             {user.cohort && <span className="chip cohort-chip">{user.cohort}</span>}
           </div>
           <p className="muted small">

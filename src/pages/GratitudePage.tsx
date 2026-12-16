@@ -780,7 +780,8 @@ export function GratitudePage() {
                     <li key={entry.id} className="gratitude-item">
                       <div className="gratitude-item-head">
                         <span className="gratitude-index">
-                          <b>{entry.index}</b>번째 감사
+                          <b>{bi(String(entry.index), `#${entry.index}`)}</b>
+                          {bi("번째 감사", " gratitude")}
                         </span>
                       </div>
                       <p className="gratitude-body">{entry.body}</p>
@@ -855,7 +856,8 @@ export function GratitudePage() {
                 <li key={entry.id} className="gratitude-item">
                   <div className="gratitude-item-head">
                     <span className="gratitude-index">
-                      <b>{entry.index}</b>번째 감사
+                      <b>{bi(String(entry.index), `#${entry.index}`)}</b>
+                      {bi("번째 감사", " gratitude")}
                     </span>
                   </div>
                   <p className="gratitude-body">{entry.body}</p>

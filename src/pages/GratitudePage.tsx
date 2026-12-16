@@ -758,7 +758,9 @@ export function GratitudePage() {
                   화면은 매일 오늘 것으로 새로 시작하고, 지난 날 남긴 감사는 여기에 모여 나만 볼 수 있어요.
                 </p>
               </div>
-              <span className="chip subtle">{history.length}일</span>
+              <span className="chip subtle">
+                {bi(`${history.length}일`, `${history.length} days`)}
+              </span>
             </div>
 
             {loadingHistory && <p className="muted">불러오는 중…</p>}

@@ -191,7 +191,7 @@ export function HomePage() {
                   <Link to={chapterHref(item.book_id, item.chapter_number)}>
                     <span className="recent-name">
                       {bi(item.book_name, bookNameEn(item.book_id, item.book_name))}{" "}
-                      <b>{chapterLabel(item.chapter_number)}</b>
+                      <b>{bi(`${item.chapter_number}장`, `${item.chapter_number}`)}</b>
                     </span>
                     <span className="recent-time">{formatRelativeTime(item.completed_at)}</span>
                   </Link>

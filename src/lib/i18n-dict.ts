@@ -102,8 +102,6 @@ export const DICT: Record<string, string> = {
   "이 브라우저에 저장돼요": "Saved in this browser",
   "언어": "Language",
   "화면 언어": "Display language",
-  "한국어": "한국어",
-  "English": "English",
   "언어를 바꾸면 화면을 새로 고쳐요": "Changing the language reloads the page",
   "성경 읽기 화면": "Bible reading screen",
   "기본 글자 크기": "Default text size",
@@ -941,13 +939,6 @@ export const DICT: Record<string, string> = {
   "목표 범위를 하나 이상 골라 주세요.": "Choose at least one goal range.",
 
   // ── 날짜·시간 ────────────────────────────────────────────
-  "일": "Sun",
-  "월": "Mon",
-  "화": "Tue",
-  "수": "Wed",
-  "목": "Thu",
-  "금": "Fri",
-  "토": "Sat",
   "방금": "Just now",
   "오늘": "Today",
   "어제": "Yesterday",
@@ -1047,7 +1038,7 @@ export const TEMPLATES: Record<string, string> = {
   "함께 읽기 초대 {}건": "{} reading invitations",
   "읽지 않은 메시지 {}건": "{} unread messages",
   "읽지 않은 메시지 {}개": "{} unread messages",
-  "새 알림 {}개": "{} new notifications",
+  "새 알림 {}개": "{} new",
   "진행률 {}%": "{}% complete",
   " 외 {}명": " and {} others",
 

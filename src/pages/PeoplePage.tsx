@@ -159,7 +159,12 @@ export function PeoplePage() {
           <p className="muted small">
             {/* 읽기표는 모든 멤버에게 늘 공개라 '읽기표 공개' 같은 문구는 쓰지 않는다. */}
             {progress
-              ? tpl`${isMe ? bi("내 읽기표 · ", "My checklist · ") : ""}완독 ${progress.completed.toLocaleString("ko-KR")}장 (${formatPercent(progress.percent)})`
+              ? bi(
+                  `${isMe ? "내 읽기표 · " : ""}완독 ${progress.completed.toLocaleString("ko-KR")}장 (${formatPercent(progress.percent)})`,
+                  `${isMe ? "My checklist · " : ""}${progress.completed.toLocaleString("ko-KR")} ${
+                    progress.completed === 1 ? "chapter" : "chapters"
+                  } read (${formatPercent(progress.percent)})`,
+                )
               : isMe
                 ? "내 읽기표"
                 : ""}

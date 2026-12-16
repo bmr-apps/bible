@@ -125,7 +125,7 @@ export function QuizPage() {
             <span className="quiz-stat-label">연속 참여</span>
             <strong>
               {stats.streak}
-              <small>일</small>
+              <small>{bi("일", " days")}</small>
             </strong>
             <span className="quiz-stat-sub">
               {stats.best_streak > 0 ? tpl`최고 ${stats.best_streak}일` : "오늘부터 시작!"}
@@ -174,7 +174,10 @@ export function QuizPage() {
       {!loading && items.length > 0 && (
         <section className="card panel" aria-label="오늘의 퀴즈">
           <div className="panel-head">
-            <h2>오늘의 퀴즈 {items.length}문제</h2>
+            <h2>
+              {bi("오늘의 퀴즈 ", "Today's quiz · ")}
+              {countText(items.length, "questions")}
+            </h2>
             <span className="chip subtle">
               {today ? formatKoDateWithDay(today.date) : ""}
             </span>

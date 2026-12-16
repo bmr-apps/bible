@@ -85,7 +85,7 @@ const ATTRIBUTES = ["placeholder", "title", "aria-label", "alt", "aria-valuetext
 const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEXTAREA"]);
 /** 사용자가 쓴 글(묵상·기도·감사·질문·댓글·목표 이름)과 이름 첫 글자는 그대로 둔다. */
 const SKIP_CLASS = new RegExp(
-  "(^|\\s)(gratitude-body|gratitude-feed-body|meditation-body-full|meditation-detail-body|meditation-detail-title|meditation-title|qna-body-preview|meditation-comment-body|goal-board-title|avatar)(\\s|$)",
+  "(^|\\s)(gratitude-body|gratitude-feed-body|meditation-body-full|meditation-detail-body|meditation-detail-title|meditation-title|qna-body-preview|meditation-comment-body|goal-board-title|meditation-passage-list|meditation-passage-copy|avatar)(\\s|$)",
 );
 
 function skipElement(element: Element): boolean {
@@ -110,7 +110,7 @@ function translateTextNode(node: Text): void {
   const trimmed = raw.trim();
   if (!trimmed) return;
   const english = translateText(trimmed) ?? translateByRule(trimmed);
-  if (!english) return;
+  if (!english || english === trimmed) return;
   const start = raw.indexOf(trimmed);
   node.nodeValue = raw.slice(0, start) + english + raw.slice(start + trimmed.length);
 }

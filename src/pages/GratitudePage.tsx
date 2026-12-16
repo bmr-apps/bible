@@ -490,6 +490,18 @@ export function GratitudePage() {
         </section>
       ) : (
         <>
+          <section className="card gratitude-verse" aria-label="오늘의 말씀">
+            <p className="gratitude-verse-text">
+              {VERSE_LINES.map((line, index) => (
+                <span key={line}>
+                  {line}
+                  {index < VERSE_LINES.length - 1 && <br />}
+                </span>
+              ))}
+            </p>
+            <p className="gratitude-verse-ref">{VERSE_REF}</p>
+          </section>
+
           <form
             className="card gratitude-composer"
             onSubmit={(event) => {
@@ -590,18 +602,6 @@ export function GratitudePage() {
                 </article>
               ))}
             </div>
-          </section>
-
-          <section className="card gratitude-verse" aria-label="오늘의 말씀">
-            <p className="gratitude-verse-text">
-              {VERSE_LINES.map((line, index) => (
-                <span key={line}>
-                  {line}
-                  {index < VERSE_LINES.length - 1 && <br />}
-                </span>
-              ))}
-            </p>
-            <p className="gratitude-verse-ref">{VERSE_REF}</p>
           </section>
 
           <section className="card panel" aria-label="오늘 내가 쓴 한줄감사">

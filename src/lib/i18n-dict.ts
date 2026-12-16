@@ -709,7 +709,7 @@ export const DICT: Record<string, string> = {
   "권한을 확인하는 중…": "Checking permissions…",
   "이전 자료 가져오기": "Import legacy data",
   "이 화면은 앱 승인 개발자만 쓸 수 있습니다.": "Only approved app developers can use this screen.",
-  "관리자": "Administrator",
+  "관리자": "Admin",
   "예전 앱에서 내려받은 JSON(users · completions · goals · gratitude · follows · messages)을 올리면 이메일별로 나눠 두고, 각자 처음 로그인할 때 자기 계정으로 옮깁니다.":
     "Upload the JSON from the old app (users · completions · goals · gratitude · follows · messages). It is split by email and each person's row moves to their account on first sign-in.",
   "이전 자료 JSON": "Legacy data JSON",

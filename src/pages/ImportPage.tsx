@@ -3,6 +3,7 @@ import type { ChangeEvent } from 'react';
 import { api, claimLegacyRecords, isStaff } from '../api/client';
 import { supabase } from '../supabase.js';
 import { useToast } from '../components/Toast';
+import { tpl, bi } from "../lib/i18n";
 
 /**
  * 예전 앱(Render + 별도 Supabase)에서 내려받은 자료를 `bible.legacy_imports` 에 올리는 화면.
@@ -215,9 +216,9 @@ export function ImportPage() {
           { email: row.email, payload: row.payload, claimed_at: null, imported_at: new Date().toISOString() },
           { onConflict: 'email' },
         );
-        if (error) throw new Error(`${row.email} 자료를 저장하지 못했습니다: ${error.message}`);
+        if (error) throw new Error(tpl`${row.email} 자료를 저장하지 못했습니다: ${error.message}`);
       }
-      setMessage(`${rows.length}명 분의 이전 자료를 올렸습니다.`);
+      setMessage(tpl`${rows.length}명 분의 이전 자료를 올렸습니다.`);
       await loadStaged();
     } catch (caught) {
       setMessage(caught instanceof Error ? caught.message : '자료를 올리지 못했습니다.');
@@ -289,8 +290,10 @@ export function ImportPage() {
                   {row.display_name} <b>{row.email}</b>
                 </span>
                 <span className="recent-time">
-                  읽기 {row.chapters}장 · 목표 {row.goals} · 감사 {row.gratitude} · 팔로우 {row.following}/
-                  {row.followers} · 대화 {row.conversations}
+                  {bi(
+                    `읽기 ${row.chapters}장 · 목표 ${row.goals} · 감사 ${row.gratitude} · 팔로우 ${row.following}/${row.followers} · 대화 ${row.conversations}`,
+                    `Reading ${row.chapters} · Goals ${row.goals} · Gratitude ${row.gratitude} · Follows ${row.following}/${row.followers} · Messages ${row.conversations}`,
+                  )}
                 </span>
               </li>
             ))}

@@ -18,6 +18,7 @@ import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
 import { chapterHref, formatKoDateWithDay, formatRelativeTime } from "../lib/format";
 import { ROUTES, meditationPath, personPath } from "../lib/routes";
+import { tpl, bi } from "../lib/i18n";
 
 const MAX_TITLE = 80;
 const MAX_BODY = 4000;
@@ -41,7 +42,7 @@ function verseLabel(post: VerseRef): string {
     return `${post.book_name} ${post.chapter_number}:${start}-${end}`;
   }
   if (start) return `${post.book_name} ${post.chapter_number}:${start}`;
-  return `${post.book_name} ${post.chapter_number}장`;
+  return tpl`${post.book_name} ${post.chapter_number}장`;
 }
 
 /** 5절 이하로 고른 말씀은 클릭 없이 본문을 펼쳐 보여 준다. */
@@ -108,7 +109,7 @@ function MeditationPassage({
     });
 
   return (
-    <section className="meditation-passage" aria-label={`읽은 말씀 본문 ${ref}`}>
+    <section className="meditation-passage" aria-label={tpl`읽은 말씀 본문 ${ref}`}>
       <div className="meditation-passage-head">
         <span className="meditation-passage-ref">{ref}</span>
         <Link className="text-btn" to={chapterHref(bookId, chapterNumber)}>
@@ -177,7 +178,7 @@ function MeditationVerseSection({ post }: { post: VerseRef }) {
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
-        {open ? "말씀 접기" : chapterOnly ? "말씀 펼치기 (이 장 전체)" : `말씀 펼치기 (${span}절)`}
+        {open ? "말씀 접기" : chapterOnly ? "말씀 펼치기 (이 장 전체)" : tpl`말씀 펼치기 (${span}절)`}
       </button>
       {open && (
         <MeditationPassage
@@ -358,7 +359,7 @@ export function MeditationPage() {
                 팔로잉
               </button>
             </div>
-            <span className="chip">{visiblePosts.length}편</span>
+            <span className="chip">{bi(`${visiblePosts.length}편`, `${visiblePosts.length} posts`)}</span>
           </div>
         </div>
 
@@ -411,7 +412,7 @@ export function MeditationPage() {
                     type="button"
                     className={`meditation-like${post.liked ? " on" : ""}`}
                     aria-pressed={post.liked}
-                    aria-label={`공감 ${post.like_count}개`}
+                    aria-label={tpl`공감 ${post.like_count}개`}
                     disabled={busyLike === post.id}
                     onClick={() => void toggleLike(post)}
                   >
@@ -715,7 +716,10 @@ function MeditationComposer({ initial, onDone, onCancel, submitLabel }: Composer
 
       <div className="meditation-compose-foot">
         <span className="gratitude-counter">
-          {title.length} / {MAX_TITLE}자 · {body.length} / {MAX_BODY}자
+          {bi(
+            `${title.length} / ${MAX_TITLE}자 · ${body.length} / ${MAX_BODY}자`,
+            `${title.length}/${MAX_TITLE} title · ${body.length}/${MAX_BODY} body`,
+          )}
         </span>
         <div className="gratitude-compose-actions">
           {onCancel && (
@@ -885,7 +889,7 @@ export function MeditationDetailPage() {
               onDone={(saved) => {
                 setEditing(false);
                 void load();
-                showToast(`${saved.title} — 고쳤어요.`);
+                showToast(tpl`${saved.title} — 고쳤어요.`);
               }}
             />
           ) : (
@@ -912,7 +916,7 @@ export function MeditationDetailPage() {
                   type="button"
                   className={`meditation-like${post.liked ? " on" : ""}`}
                   aria-pressed={post.liked}
-                  aria-label={`공감 ${post.like_count}개`}
+                  aria-label={tpl`공감 ${post.like_count}개`}
                   disabled={busyLike}
                   onClick={() => void toggleLike()}
                 >

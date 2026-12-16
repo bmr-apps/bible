@@ -8,6 +8,7 @@ import { Avatar } from "../components/Avatar";
 import { useAuth } from "../auth/AuthContext";
 import { formatPercent, nameWithNickname, roleLabel } from "../lib/format";
 import { ROUTES } from "../lib/routes";
+import { tpl, bi } from "../lib/i18n";
 
 export function PersonPage() {
   const { userId = "" } = useParams();
@@ -49,10 +50,10 @@ export function PersonPage() {
     try {
       if (profile.user.is_following) {
         await api.unfollow(profile.user.id);
-        showToast(`${profile.user.display_name}님 팔로우를 취소했어요.`);
+        showToast(tpl`${profile.user.display_name}님 팔로우를 취소했어요.`);
       } else {
         await api.follow(profile.user.id);
-        showToast(`${profile.user.display_name}님을 팔로우했어요.`);
+        showToast(tpl`${profile.user.display_name}님을 팔로우했어요.`);
       }
       await load();
     } catch (caught) {
@@ -136,7 +137,9 @@ export function PersonPage() {
     <section className={`card panel testament-block ${tone}`} aria-label={title}>
       <div className="panel-head">
         <h2>{title}</h2>
-        <span className="chip subtle">{books.length}권</span>
+        <span className="chip subtle">
+          {bi(`${books.length}권`, `${books.length} books`)}
+        </span>
       </div>
       <div className="checklist readonly">
         {books.map((book) => {
@@ -162,7 +165,7 @@ export function PersonPage() {
                   className="book-toggle"
                   aria-expanded={isOpen}
                   aria-controls={`person-chapters-${book.id}`}
-                  aria-label={`${book.name_ko} 장 목록 ${isOpen ? "접기" : "펼치기"}`}
+                  aria-label={tpl`${book.name_ko} 장 목록 ${isOpen ? "접기" : "펼치기"}`}
                   onClick={() => toggleBook(book.id)}
                 >
                   <span aria-hidden="true">▾</span>
@@ -175,7 +178,7 @@ export function PersonPage() {
                     <span
                       key={number}
                       className={`ch${done ? " done" : ""}`}
-                      aria-label={`${book.name_ko} ${number}장 ${done ? "읽음" : "읽지 않음"}`}
+                      aria-label={tpl`${bi(book.name_ko, book.name_en)} ${number}장 ${done ? bi("읽음", "read") : bi("읽지 않음", "unread")}`}
                     >
                       {number}
                     </span>
@@ -203,7 +206,7 @@ export function PersonPage() {
           <p className="page-copy">
             {profile.follow_counts_hidden
               ? "팔로워 · 팔로잉 수 비공개"
-              : `팔로워 ${profile.follower_count ?? 0}명 · 팔로잉 ${profile.following_count ?? 0}명`}
+              : tpl`팔로워 ${profile.follower_count ?? 0}명 · 팔로잉 ${profile.following_count ?? 0}명`}
           </p>
         </div>
         <div className="action-row">

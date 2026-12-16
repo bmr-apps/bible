@@ -1,5 +1,6 @@
-// 앱 설정 — 테마·읽기 화면·알림. 값은 이 브라우저에만 저장한다(store.js 가 'bible:' 를 붙인다).
+// 앱 설정 — 테마·언어·읽기 화면·알림. 값은 이 브라우저에만 저장한다(store.js 가 'bible:' 를 붙인다).
 import { local } from "../store.js";
+import type { Lang } from "./i18n";
 
 export const APP_VERSION = "2026.12.16";
 
@@ -94,6 +95,8 @@ export type ReaderPrefs = {
 
 export type AppSettings = {
   theme: ThemeId;
+  /** 화면 언어 — 'ko' 한국어 / 'en' English. 바꾸면 화면을 새로 고친다. */
+  language: Lang;
   reader: ReaderPrefs;
   notify: Record<NotifyId, boolean>;
   /** 리마인더 시각(HH:MM) */
@@ -105,6 +108,7 @@ const OLD_FONT_KEY = "reader.fontSize";
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: "default",
+  language: "ko",
   reader: { size: "md", font: "myeongjo", lineHeight: READER_LINE.def },
   notify: {
     meditation: true,
@@ -126,6 +130,7 @@ export function loadSettings(): AppSettings {
   // 예전 저장값에는 reader.roomy(boolean), theme='vivid' 같은 값이 남아 있을 수 있어 느슨하게 받는다.
   const saved = (local.get(KEY) ?? {}) as {
     theme?: unknown;
+    language?: unknown;
     reader?: Partial<ReaderPrefs> & { roomy?: boolean };
     notify?: Partial<Record<NotifyId, boolean>>;
     reminderTime?: string;
@@ -139,6 +144,7 @@ export function loadSettings(): AppSettings {
     : "myeongjo";
   return {
     theme: normalizeTheme(saved.theme),
+    language: saved.language === "en" ? "en" : "ko",
     reader: {
       size: READER_SIZES.some((item) => item.id === size) ? size : "md",
       font,

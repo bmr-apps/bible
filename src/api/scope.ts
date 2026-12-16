@@ -2,6 +2,7 @@
 // 그대로 옮겼다. 저장은 scope_preset + scope_spec(JSON) 로 하고, 화면에는 펼친 결과를 준다.
 import type { GoalScope, GoalScopeInput, GoalScopePoint } from './types';
 import type { BookMeta } from './catalog';
+import { tpl, bi } from "../lib/i18n";
 
 export type ScopeSpec = {
   book_ids?: string[] | null;
@@ -14,21 +15,36 @@ export type ResolvedScope = GoalScope & {
   ranges: Record<string, [number, number]>;
 };
 
-const PRESET_LABEL: Record<string, string> = { all: '성경 전체', old: '구약', new: '신약' };
+const PRESET_LABEL: Record<string, { ko: string; en: string }> = {
+  all: { ko: '성경 전체', en: 'Whole Bible' },
+  old: { ko: '구약', en: 'Old Testament' },
+  new: { ko: '신약', en: 'New Testament' },
+};
+
+/** 고른 범위 이름 — 영어 화면이면 영어로. */
+function presetLabel(preset: string): string {
+  const label = PRESET_LABEL[preset] ?? PRESET_LABEL.all;
+  return bi(label.ko, label.en);
+}
+
+/** 성경 이름 — 영어 화면이면 영어 이름. */
+function bookLabel(book: BookMeta): string {
+  return bi(book.name_ko, book.name_en);
+}
 
 function point(books: BookMeta[], spec?: { book_id: string; chapter: number } | null): GoalScopePoint | null {
   if (!spec) return null;
   const book = books.find((item) => item.id === spec.book_id);
   if (!book) return null;
-  return { book_id: book.id, book_name: book.name_ko, chapter: Number(spec.chapter) || 1 };
+  return { book_id: book.id, book_name: bookLabel(book), chapter: Number(spec.chapter) || 1 };
 }
 
 function rangeSummary(books: BookMeta[], start: GoalScopePoint | null, end: GoalScopePoint | null, ids: string[]): string {
-  if (start && end) return `${start.book_name} ${start.chapter}장 ~ ${end.book_name} ${end.chapter}장`;
+  if (start && end) return tpl`${start.book_name} ${start.chapter}장 ~ ${end.book_name} ${end.chapter}장`;
   // 여러 권을 골랐을 때도 "외 N권"으로 줄이지 않고 고른 권 이름을 모두 적는다(정경 순서).
   return books
     .filter((book) => ids.includes(book.id))
-    .map((book) => book.name_ko)
+    .map((book) => bookLabel(book))
     .join(' · ');
 }
 
@@ -47,7 +63,7 @@ export function resolveScope(books: BookMeta[], presetInput: string, spec: Scope
       end: null,
       book_count: chosen.length,
       chapters_total: chaptersTotal,
-      label: `${PRESET_LABEL[preset]} · ${chosen.length}권 ${chaptersTotal.toLocaleString('ko-KR')}장`,
+      label: tpl`${presetLabel(preset)} · ${chosen.length}권 ${chaptersTotal.toLocaleString('ko-KR')}장`,
       ranges,
     };
   }
@@ -80,7 +96,7 @@ export function resolveScope(books: BookMeta[], presetInput: string, spec: Scope
         end: null,
         book_count: books.length,
         chapters_total: chaptersTotal,
-        label: `성경 전체 · ${books.length}권 ${chaptersTotal.toLocaleString('ko-KR')}장`,
+        label: tpl`성경 전체 · ${books.length}권 ${chaptersTotal.toLocaleString('ko-KR')}장`,
         ranges,
       };
     }
@@ -105,7 +121,7 @@ export function resolveScope(books: BookMeta[], presetInput: string, spec: Scope
       end: null,
       book_count: books.length,
       chapters_total: chaptersTotal,
-      label: `성경 전체 · ${books.length}권 ${chaptersTotal.toLocaleString('ko-KR')}장`,
+      label: tpl`성경 전체 · ${books.length}권 ${chaptersTotal.toLocaleString('ko-KR')}장`,
       ranges,
     };
   }
@@ -119,7 +135,7 @@ export function resolveScope(books: BookMeta[], presetInput: string, spec: Scope
     end: endPoint,
     book_count: ids.length,
     chapters_total: chaptersTotal,
-    label: `${summary} · ${ids.length}권 ${chaptersTotal.toLocaleString('ko-KR')}장`,
+    label: tpl`${summary} · ${ids.length}권 ${chaptersTotal.toLocaleString('ko-KR')}장`,
     ranges,
   };
 }
@@ -146,13 +162,13 @@ export function normalizeScopeInput(books: BookMeta[], input?: GoalScopeInput): 
   const spec: ScopeSpec = { book_ids: cleaned, start: null, end: null };
   if (start && end) {
     for (const [p, label] of [
-      [start, '시작'],
-      [end, '끝'],
+      [start, bi('시작', 'start')],
+      [end, bi('끝', 'end')],
     ] as const) {
       const book = byId.get(p.book_id);
-      if (!book) throw new Error(`${label} 범위의 성경을 찾을 수 없습니다.`);
+      if (!book) throw new Error(tpl`${label} 범위의 성경을 찾을 수 없습니다.`);
       if (p.chapter < 1 || p.chapter > book.chapter_count) {
-        throw new Error(`${book.name_ko}은(는) ${book.chapter_count}장까지 있습니다.`);
+        throw new Error(tpl`${book.name_ko}은(는) ${book.chapter_count}장까지 있습니다.`);
       }
     }
     spec.start = { book_id: start.book_id, chapter: start.chapter };

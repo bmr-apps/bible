@@ -19,6 +19,7 @@ import {
   todayIso,
 } from "../lib/format";
 import { ROUTES } from "../lib/routes";
+import { bi, tpl } from "../lib/i18n";
 
 export function HomePage() {
   const { me } = useAuth();
@@ -71,7 +72,7 @@ export function HomePage() {
     setCheeringId(friend.id);
     try {
       setCheers(await api.sendCheer(friend.id));
-      showToast(`${friend.display_name}님께 응원을 보냈어요 👏`);
+      showToast(tpl`${friend.display_name}님께 응원을 보냈어요 👏`);
     } catch (caught) {
       showToast(caught instanceof ApiError ? caught.message : "응원을 보내지 못했어요.", {
         tone: "error",
@@ -95,7 +96,7 @@ export function HomePage() {
         <div>
           <p className="eyebrow">{formatKoDateWithDay(todayIso())}</p>
           <h1>
-            {callName(user)}님, {hello} 🌿
+            {bi(`${callName(user)}님, ${hello} 🌿`, `${hello} 🌿`)}
           </h1>
           <p className="page-copy">한 장씩 쌓이는 읽음이 3년 뒤 큰 숲이 돼요.</p>
         </div>
@@ -218,10 +219,16 @@ export function HomePage() {
                 </div>
               </div>
               <p className="goal-note">
-                목표 진행률은 목표 범위(
-                {goal.scope?.book_count ?? 66}권 {goal.chapters_total.toLocaleString("ko-KR")}장)에서
-                읽은 장으로 계산해요. 남은 장{" "}
-                {(goal.chapters_total - goal.completed_chapters).toLocaleString("ko-KR")}장.
+                {bi(
+                  `목표 진행률은 목표 범위(${goal.scope?.book_count ?? 66}권 ${goal.chapters_total.toLocaleString("ko-KR")}장)에서 읽은 장으로 계산해요. 남은 장 ${
+                    (goal.chapters_total - goal.completed_chapters).toLocaleString("ko-KR")
+                  }장.`,
+                  `Goal progress counts the chapters you read inside the range (${
+                    goal.scope?.book_count ?? 66
+                  } books · ${goal.chapters_total.toLocaleString("ko-KR")} chapters). ${
+                    (goal.chapters_total - goal.completed_chapters).toLocaleString("ko-KR")
+                  } chapters to go.`,
+                )}
               </p>
             </>
           ) : (
@@ -244,11 +251,19 @@ export function HomePage() {
             <p className="cheer-summary">
               <span aria-hidden="true">👏</span>
               <span>
-                오늘 {cheers.received[0].sender.display_name}님
                 {cheers.received.length > 1
-                  ? ` 외 ${cheers.received.length - 1}명`
-                  : ""}
-                이 나를 응원했어요!
+                  ? bi(
+                      `오늘 ${cheers.received[0].sender.display_name}님 외 ${
+                        cheers.received.length - 1
+                      }명이 나를 응원했어요!`,
+                      `${cheers.received[0].sender.display_name} and ${
+                        cheers.received.length - 1
+                      } others cheered you today!`,
+                    )
+                  : bi(
+                      `오늘 ${cheers.received[0].sender.display_name}님이 나를 응원했어요!`,
+                      `${cheers.received[0].sender.display_name} cheered you today!`,
+                    )}
               </span>
             </p>
           )}
@@ -274,7 +289,7 @@ export function HomePage() {
                         type="button"
                         className={`cheer-btn${done ? " done" : ""}`}
                         disabled={done || cheeringId === friend.id}
-                        aria-label={`${friend.display_name}님께 응원 보내기`}
+                        aria-label={tpl`${friend.display_name}님께 응원 보내기`}
                         onClick={() => void sendCheer(friend)}
                       >
                         {done ? "응원함 ✓" : "👏 응원"}

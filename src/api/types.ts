@@ -51,6 +51,8 @@ export interface Book {
   id: string;
   canonical_code: string;
   name_ko: string;
+  /** 영어 이름 — 영어 화면·영문 본문에 쓴다. */
+  name_en: string;
   testament: "old" | "new";
   canonical_order: number;
   chapter_count: number;

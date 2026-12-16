@@ -19,6 +19,7 @@ import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
 import { formatKoDateWithDay } from "../lib/format";
+import { tpl, bi } from "../lib/i18n";
 
 // 오늘의 말씀 — 정확히 두 줄로 끊어 보여 준다.
 const VERSE_LINES = [
@@ -218,7 +219,7 @@ export function GratitudePage() {
       } catch {
         void loadFeed();
       }
-      showToast(`${body.length > 12 ? `${body.slice(0, 12)}…` : body} 감사를 올렸어요.`);
+      showToast(tpl`${body.length > 12 ? `${body.slice(0, 12)}…` : body} 감사를 올렸어요.`);
     } catch (caught) {
       showToast(caught instanceof ApiError ? caught.message : "감사를 올리지 못했어요.", {
         tone: "error",
@@ -384,7 +385,7 @@ export function GratitudePage() {
           <div className="panel-head">
             <div>
               <h2>
-                {challenge ? `${formatKoDateWithDay(challenge.date)} 오늘의 감사 TOP` : "오늘의 감사 TOP"}
+                {challenge ? tpl`${formatKoDateWithDay(challenge.date)} 오늘의 감사 TOP` : "오늘의 감사 TOP"}
               </h2>
               <p className="muted small">
                 오늘 감사를 많이 남긴 순서예요. 이름(또는 [오늘 감사 보기])을 누르면 그 사람의 오늘 감사를 한 번에 볼 수 있어요.
@@ -403,8 +404,8 @@ export function GratitudePage() {
 
           {challenge && (
             <div className="gratitude-challenge-summary">
-              <span className="chip">참여 {challenge.participant_count}명</span>
-              <span className="chip subtle">감사 {challenge.entry_count}개</span>
+              <span className="chip">{bi(`참여 ${challenge.participant_count}명`, `${challenge.participant_count} joined`)}</span>
+              <span className="chip subtle">{bi(`감사 ${challenge.entry_count}개`, `${challenge.entry_count} thanks`)}</span>
             </div>
           )}
 
@@ -459,15 +460,15 @@ export function GratitudePage() {
                     row.user.id === me?.user.id ? " mine" : ""
                   }`}
                 >
-                  <span className="rank-no" aria-label={`${row.rank}위`}>
+                  <span className="rank-no" aria-label={tpl`${row.rank}위`}>
                     {row.rank}
                   </span>
                   <button
                     type="button"
                     className="rank-person"
                     onClick={() => void openPerson(row)}
-                    title={`${row.user.display_name}님이 오늘 남긴 감사 보기`}
-                    aria-label={`${row.user.display_name}님이 오늘 남긴 감사 보기`}
+                    title={tpl`${row.user.display_name}님이 오늘 남긴 감사 보기`}
+                    aria-label={tpl`${row.user.display_name}님이 오늘 남긴 감사 보기`}
                   >
                     <Avatar name={row.user.display_name} url={row.user.avatar_url} />
                     <span className="rank-name">
@@ -479,7 +480,8 @@ export function GratitudePage() {
                     </span>
                   </button>
                   <span className="rank-count">
-                    <b>{row.count}</b>개
+                    <b>{row.count}</b>
+                    {bi("개", " notes")}
                   </span>
                 </li>
               ))}
@@ -510,9 +512,14 @@ export function GratitudePage() {
             <div className="gratitude-composer-head">
               <div className="gratitude-composer-title">
                 <strong className="gratitude-prompt" aria-live="polite">
-                  별무리 {nextOrder}번째 감사글을 작성해 주세요.
+                  {bi(
+                    `별무리 ${nextOrder}번째 감사글을 작성해 주세요.`,
+                    `Write gratitude #${nextOrder} for BMR today.`,
+                  )}
                 </strong>
-                <span className="gratitude-next">오늘 나의 {nextIndex}번째 감사</span>
+                <span className="gratitude-next">
+                  {bi(`오늘 나의 ${nextIndex}번째 감사`, `My gratitude #${nextIndex} today`)}
+                </span>
               </div>
               <span className="muted small">모두에게 공개돼요</span>
             </div>
@@ -607,10 +614,15 @@ export function GratitudePage() {
               <div>
                 <h2>오늘 내 감사</h2>
                 <p className="muted small">
-                  내가 오늘 남긴 감사예요. 다음에 쓰면 나의 {nextIndex}번째 감사가 돼요.
+                  {bi(
+                    `내가 오늘 남긴 감사예요. 다음에 쓰면 나의 ${nextIndex}번째 감사가 돼요.`,
+                    `Your gratitude for today. Write again and it becomes #${nextIndex}.`,
+                  )}
                 </p>
               </div>
-              <span className="chip">오늘 나의 {items.length}개</span>
+              <span className="chip">
+                {bi(`오늘 나의 ${items.length}개`, `${items.length} today`)}
+              </span>
             </div>
 
             {loadingDay && <p className="muted">불러오는 중…</p>}
@@ -630,14 +642,15 @@ export function GratitudePage() {
                 <li key={entry.id} className="gratitude-item">
                   <div className="gratitude-item-head">
                     <span className="gratitude-index">
-                      <b>{entry.index}</b>번째 감사
+                      <b>{bi(String(entry.index), `#${entry.index}`)}</b>
+                      {bi("번째 감사", " gratitude")}
                     </span>
                     {entry.mine && (
                       <div className="gratitude-actions" data-gratitude-menu>
                         <button
                           type="button"
                           className="icon-btn"
-                          aria-label={`${entry.index}번째 감사 메뉴`}
+                          aria-label={tpl`${entry.index}번째 감사 메뉴`}
                           aria-expanded={openMenuId === entry.id}
                           aria-haspopup="menu"
                           onClick={() =>
@@ -670,7 +683,7 @@ export function GratitudePage() {
                   {editingId === entry.id ? (
                     <div className="gratitude-edit">
                       <label className="sr-only" htmlFor={`gratitude-edit-${entry.id}`}>
-                        {entry.index}번째 감사 고치기
+                        {bi(`${entry.index}번째 감사 고치기`, `Edit gratitude #${entry.index}`)}
                       </label>
                       <textarea
                         id={`gratitude-edit-${entry.id}`}
@@ -783,7 +796,10 @@ export function GratitudePage() {
                 className="secondary-btn gratitude-more"
                 onClick={() => setHistoryLimit((count) => count + 21)}
               >
-                더 보기 ({history.length - historyLimit}일 남음)
+                {bi(
+                  `더 보기 (${history.length - historyLimit}일 남음)`,
+                  `Show more (${history.length - historyLimit} days left)`,
+                )}
               </button>
             )}
           </section>
@@ -796,15 +812,16 @@ export function GratitudePage() {
             className="card modal gratitude-modal"
             role="dialog"
             aria-modal="true"
-            aria-label={`${dialog.name}님의 오늘 한줄감사`}
+            aria-label={tpl`${dialog.name}님의 오늘 한줄감사`}
             onClick={(event) => event.stopPropagation()}
           >
             <div className="modal-head">
               <div>
                 <p className="eyebrow">
-                  {dialog.date ? formatKoDateWithDay(dialog.date) : "오늘"} · {dialog.count}개
+                  {dialog.date ? formatKoDateWithDay(dialog.date) : bi("오늘", "Today")}
+                  {bi(` · ${dialog.count}개`, ` · ${dialog.count} thanks`)}
                 </p>
-                <h2>{dialog.name}님의 한줄감사</h2>
+                <h2>{bi(`${dialog.name}님의 한줄감사`, `${dialog.name}'s gratitude`)}</h2>
               </div>
               <button
                 ref={dialogCloseRef}

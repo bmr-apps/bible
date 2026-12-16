@@ -3,6 +3,7 @@ import { api, ApiError } from "../api/client";
 import type { VerseDraw } from "../api/types";
 import { useToast } from "../components/Toast";
 import { formatKoDateWithDay } from "../lib/format";
+import { tpl } from "../lib/i18n";
 
 /** 카드 배경 5종 — 화면(CSS)과 저장 이미지(Canvas)가 같은 색을 쓴다. */
 const THEMES: Record<number, { from: string; mid: string; to: string; ink: string; soft: string }> = {
@@ -236,7 +237,7 @@ export function VerseDrawPage() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `오늘의말씀-${draw.draw_date}.png`;
+      link.download = tpl`오늘의말씀-${draw.draw_date}.png`;
       document.body.appendChild(link);
       link.click();
       link.remove();

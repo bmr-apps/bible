@@ -1,5 +1,6 @@
 /** 화면 표시용 작은 도구들. */
 import { ROUTES } from "./routes";
+import { bi, isEnglish } from "./i18n";
 
 const DAY_KO = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -20,11 +21,17 @@ export function formatKoDate(value: string | null): string {
   if (!value) return "-";
   const date = parseDate(value);
   if (Number.isNaN(date.getTime())) return "-";
+  if (isEnglish()) {
+    return date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+  }
   return `${date.getFullYear()}. ${date.getMonth() + 1}. ${date.getDate()}.`;
 }
 
 export function formatKoDateWithDay(value: string): string {
   const date = parseDate(value);
+  if (isEnglish()) {
+    return date.toLocaleDateString("en-US", { month: "short", day: "numeric", weekday: "short" });
+  }
   return `${date.getMonth() + 1}월 ${date.getDate()}일 (${DAY_KO[date.getDay()]})`;
 }
 
@@ -32,14 +39,14 @@ export function formatRelativeTime(value: string): string {
   const date = new Date(value);
   const diffMs = Date.now() - date.getTime();
   const minutes = Math.floor(diffMs / 60000);
-  if (minutes < 1) return "방금";
-  if (minutes < 60) return `${minutes}분 전`;
+  if (minutes < 1) return bi("방금", "Just now");
+  if (minutes < 60) return bi(`${minutes}분 전`, `${minutes} min ago`);
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}시간 전`;
+  if (hours < 24) return bi(`${hours}시간 전`, `${hours} hr ago`);
   const days = Math.floor(hours / 24);
-  if (days === 0) return "오늘";
-  if (days === 1) return "어제";
-  if (days < 7) return `${days}일 전`;
+  if (days === 0) return bi("오늘", "Today");
+  if (days === 1) return bi("어제", "Yesterday");
+  if (days < 7) return bi(`${days}일 전`, `${days} days ago`);
   return formatKoDate(value);
 }
 
@@ -97,9 +104,9 @@ export function chapterHref(bookId: string, chapter: number): string {
 }
 
 export function daysLeftText(days: number): string {
-  if (days > 0) return `${formatCount(days)}일 남았어요`;
-  if (days === 0) return "오늘이 목표 마지막 날이에요";
-  return `${formatCount(Math.abs(days))}일 지났어요`;
+  if (days > 0) return bi(`${formatCount(days)}일 남았어요`, `${formatCount(days)} days left`);
+  if (days === 0) return bi("오늘이 목표 마지막 날이에요", "Today is the last day of the goal");
+  return bi(`${formatCount(Math.abs(days))}일 지났어요`, `${formatCount(Math.abs(days))} days past`);
 }
 
 /** 홈 인사에 부를 이름 — 닉네임이 있으면 닉네임, 없으면 성명. */

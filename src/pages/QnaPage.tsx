@@ -7,6 +7,7 @@ import { useToast } from "../components/Toast";
 import { useAuth } from "../auth/AuthContext";
 import { formatKoDateWithDay, formatRelativeTime } from "../lib/format";
 import { ROUTES, personPath, qnaPath } from "../lib/routes";
+import { bi } from "../lib/i18n";
 
 const MAX_TITLE = 120;
 const MAX_BODY = 3000;
@@ -290,7 +291,10 @@ function QuestionComposer({
 
       <div className="gratitude-compose-foot">
         <span className="gratitude-counter">
-          {title.length} / {MAX_TITLE}자 · {body.length} / {MAX_BODY}자
+          {bi(
+            `${title.length} / ${MAX_TITLE}자 · ${body.length} / ${MAX_BODY}자`,
+            `${title.length}/${MAX_TITLE} title · ${body.length}/${MAX_BODY} body`,
+          )}
         </span>
         <div className="gratitude-compose-actions">
           {onCancel && (

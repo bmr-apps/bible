@@ -8,6 +8,7 @@ import { useAuth } from "../auth/AuthContext";
 import { COHORT_ORDER, type Cohort } from "../lib/cohort";
 import { formatPercent, nameWithNickname } from "../lib/format";
 import { ROUTES, personPath } from "../lib/routes";
+import { tpl, bi } from "../lib/i18n";
 
 type Tab = "search" | "following" | "followers";
 
@@ -27,6 +28,19 @@ const GROUP_LABEL: Record<Group, string> = {
   "12기": "12기",
   교사: "교사",
 };
+
+/** 영어 화면에 쓰는 같은 묶음 이름. */
+const GROUP_LABEL_EN: Record<Group, string> = {
+  all: "Everyone",
+  "10기": "Class of 10",
+  "11기": "Class of 11",
+  "12기": "Class of 12",
+  교사: "Teachers",
+};
+
+function groupName(group: Group): string {
+  return bi(GROUP_LABEL[group], GROUP_LABEL_EN[group]);
+}
 
 export function PeoplePage() {
   const navigate = useNavigate();
@@ -95,10 +109,10 @@ export function PeoplePage() {
     try {
       if (user.is_following) {
         await api.unfollow(user.id);
-        showToast(`${user.display_name}님 팔로우를 취소했어요.`);
+        showToast(tpl`${user.display_name}님 팔로우를 취소했어요.`);
       } else {
         await api.follow(user.id);
-        showToast(`${user.display_name}님을 팔로우했어요.`);
+        showToast(tpl`${user.display_name}님을 팔로우했어요.`);
       }
       setMembers((current) =>
         (current ?? []).map((item) =>
@@ -145,7 +159,7 @@ export function PeoplePage() {
           <p className="muted small">
             {/* 읽기표는 모든 멤버에게 늘 공개라 '읽기표 공개' 같은 문구는 쓰지 않는다. */}
             {progress
-              ? `${isMe ? "내 읽기표 · " : ""}완독 ${progress.completed.toLocaleString("ko-KR")}장 (${formatPercent(progress.percent)})`
+              ? tpl`${isMe ? bi("내 읽기표 · ", "My checklist · ") : ""}완독 ${progress.completed.toLocaleString("ko-KR")}장 (${formatPercent(progress.percent)})`
               : isMe
                 ? "내 읽기표"
                 : ""}
@@ -283,8 +297,8 @@ export function PeoplePage() {
               <div className="empty">
                 <p>
                   {needle
-                    ? `‘${needle}’로는 ${group === "all" ? "" : `${GROUP_LABEL[group]}에서 `}아무도 찾지 못했어요.`
-                    : `${GROUP_LABEL[group]}에 해당하는 사람이 아직 없어요.`}
+                    ? tpl`‘${needle}’로는 ${group === "all" ? "" : tpl`${groupName(group)}에서 `}아무도 찾지 못했어요.`
+                    : tpl`${groupName(group)}에 해당하는 사람이 아직 없어요.`}
                 </p>
                 <button
                   type="button"
@@ -302,8 +316,8 @@ export function PeoplePage() {
               <>
                 <p className="muted small list-count">
                   {needle
-                    ? `‘${needle}’로 찾은 ${results.length}명`
-                    : `${group === "all" ? "함께 읽는 사람" : GROUP_LABEL[group]} ${results.length}명`}
+                    ? tpl`‘${needle}’로 찾은 ${results.length}명`
+                    : tpl`${group === "all" ? bi("함께 읽는 사람", "People reading along") : groupName(group)} ${results.length}명`}
                 </p>
                 <ul className="user-list">{results.map(renderRow)}</ul>
               </>

@@ -4,6 +4,7 @@ import { useAuth } from "../auth/AuthContext";
 import { READER_FONTS, READER_SIZES, THEMES, readerPx } from "../lib/settings";
 import { useDialogDrag } from "../lib/useDialogDrag";
 import { useSettings } from "../settings/SettingsContext";
+import { tpl } from "../lib/i18n";
 
 /** 미리보기에 보여 줄 짧은 구절 — 개역개정 시편 23:1 */
 const PREVIEW = {
@@ -179,7 +180,7 @@ export function WelcomeDialog({ open, onDone }: { open: boolean; onDone: () => v
             className="welcome-nick-input"
             value={nickname}
             maxLength={20}
-            placeholder={me?.user.display_name ? `예: ${me.user.display_name}` : "예: 바로"}
+            placeholder={me?.user.display_name ? tpl`예: ${me.user.display_name}` : "예: 바로"}
             aria-label="닉네임 (선택)"
             onChange={(event) => setNickname(event.target.value)}
             onKeyDown={(event) => {

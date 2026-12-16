@@ -6,6 +6,7 @@ import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
 import { formatRelativeTime } from "../lib/format";
 import { ROUTES, messagePath, personPath } from "../lib/routes";
+import { tpl } from "../lib/i18n";
 
 export function MessagesPage() {
   const { conversationId } = useParams();
@@ -166,7 +167,7 @@ export function MessagesPage() {
                       {item.unread_count > 0 && (
                         <span
                           className="badge-unread"
-                          aria-label={`읽지 않은 메시지 ${item.unread_count}개`}
+                          aria-label={tpl`읽지 않은 메시지 ${item.unread_count}개`}
                         >
                           {item.unread_count}
                         </span>

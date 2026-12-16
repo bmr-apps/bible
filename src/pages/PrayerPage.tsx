@@ -6,6 +6,7 @@ import { Avatar } from "../components/Avatar";
 import { useToast } from "../components/Toast";
 import { formatRelativeTime } from "../lib/format";
 import { personPath } from "../lib/routes";
+import { tpl, bi } from "../lib/i18n";
 
 const MAX_TITLE = 80;
 const MAX_BODY = 1500;
@@ -274,7 +275,7 @@ export function PrayerPage() {
                     type="button"
                     className={`prayer-support${prayer.supported ? " on" : ""}`}
                     aria-pressed={prayer.supported}
-                    aria-label={`함께 기도했어요 ${prayer.support_count}명`}
+                    aria-label={tpl`함께 기도했어요 ${prayer.support_count}명`}
                     disabled={busySupport === prayer.id}
                     onClick={() => void toggleSupport(prayer)}
                   >
@@ -417,7 +418,10 @@ function PrayerComposer({
 
       <div className="gratitude-compose-foot">
         <span className="gratitude-counter">
-          {title.length} / {MAX_TITLE}자 · {body.length} / {MAX_BODY}자
+          {bi(
+            `${title.length} / ${MAX_TITLE}자 · ${body.length} / ${MAX_BODY}자`,
+            `${title.length}/${MAX_TITLE} title · ${body.length}/${MAX_BODY} body`,
+          )}
         </span>
         <div className="gratitude-compose-actions">
           {onCancel && (

@@ -8,6 +8,9 @@ import { chapterHref, formatPercent } from "../lib/format";
 import { ROUTES, readPath } from "../lib/routes";
 import { READER_SIZES, readerPx } from "../lib/settings";
 import { useSettings } from "../settings/SettingsContext";
+import { tpl, bi } from "../lib/i18n";
+import { BOOKS, type BibleLang } from "../api/catalog";
+import { local } from "../store.js";
 
 function neighbor(
   books: Book[],
@@ -52,6 +55,20 @@ export function ReadPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // 본문 역본 — 한국어(개역개정) / 영어(World English Bible). 고른 값은 이 브라우저에 기억해 둔다.
+  const [bibleLang, setBibleLang] = useState<BibleLang>(() =>
+    local.get("reader.bible") === "en" ? "en" : "ko",
+  );
+  const chooseBibleLang = (next: BibleLang) => {
+    local.set("reader.bible", next);
+    setBibleLang(next);
+  };
+  /** 지금 역본에 맞는 성경 이름 — 영어 본문이면 영어 이름으로. */
+  const nameFor = (book: { id: string; name_ko: string } | null | undefined): string => {
+    if (!book) return "";
+    if (bibleLang === "en") return BOOKS.find((item) => item.id === book.id)?.name_en ?? book.name_ko;
+    return book.name_ko;
+  };
 
   const fallback = me?.progress.next_chapter;
   const bookId = params.bookId ?? fallback?.book_id ?? "gen";
@@ -84,7 +101,7 @@ export function ReadPage() {
     setLoading(true);
     setLoadError(null);
     try {
-      const data = await api.getChapter(bookId, chapterNumber);
+      const data = await api.getChapter(bookId, chapterNumber, bibleLang);
       setContent(data);
     } catch (caught) {
       setContent(null);
@@ -98,7 +115,7 @@ export function ReadPage() {
     } finally {
       setLoading(false);
     }
-  }, [bookId, chapterNumber, hasRoute]);
+  }, [bookId, chapterNumber, hasRoute, bibleLang]);
 
   useEffect(() => {
     void loadChapter();
@@ -124,7 +141,7 @@ export function ReadPage() {
     try {
       if (!isCompleted) {
         await api.complete(bookId, chapterNumber);
-        showToast(`${content?.book.name_ko ?? "이 장"} ${chapterNumber}장을 읽음으로 표시했어요.`);
+        showToast(tpl`${content?.book.name_ko ?? "이 장"} ${chapterNumber}장을 읽음으로 표시했어요.`);
       }
       await refreshMe();
       if (next) {
@@ -151,7 +168,7 @@ export function ReadPage() {
     try {
       await api.uncomplete(bookId, chapterNumber);
       await refreshMe();
-      showToast(`${content?.book.name_ko ?? "이 장"} ${chapterNumber}장 완료를 취소했어요.`);
+      showToast(tpl`${content?.book.name_ko ?? "이 장"} ${chapterNumber}장 완료를 취소했어요.`);
     } catch (caught) {
       setSaveError(caught instanceof ApiError ? caught.message : "완료를 취소하지 못했어요.");
     } finally {
@@ -186,16 +203,16 @@ export function ReadPage() {
           >
             {books ? (
               <>
-                <optgroup label="구약">
+                <optgroup label={bi("구약", "Old Testament")}>
                   {books
                     .filter((book) => book.testament === "old")
                     .map((book) => (
                       <option key={book.id} value={book.id}>
-                        {book.name_ko}
+                        {nameFor(book)}
                       </option>
                     ))}
                 </optgroup>
-                <optgroup label="신약">
+                <optgroup label={bi("신약", "New Testament")}>
                   {books
                     .filter((book) => book.testament === "new")
                     .map((book) => (
@@ -206,7 +223,7 @@ export function ReadPage() {
                 </optgroup>
               </>
             ) : (
-              <option value={bookId}>{currentBook?.name_ko ?? "불러오는 중"}</option>
+              <option value={bookId}>{nameFor(currentBook) || bi("불러오는 중", "Loading")}</option>
             )}
           </select>
         </label>
@@ -228,14 +245,22 @@ export function ReadPage() {
         </label>
         {currentBook && (
           <p className="picker-meta">
-            {currentBook.name_ko} · {currentBook.chapter_count}장 · 완료{" "}
-            {currentBook.completed_chapters.length}장 (
-            {formatPercent(
-              currentBook.chapter_count
-                ? Math.round((currentBook.completed_chapters.length / currentBook.chapter_count) * 1000) / 10
-                : 0,
+            {bi(
+              `${currentBook.name_ko} · ${currentBook.chapter_count}장 · 완료 ${
+                currentBook.completed_chapters.length
+              }장 (${formatPercent(
+                currentBook.chapter_count
+                  ? Math.round((currentBook.completed_chapters.length / currentBook.chapter_count) * 1000) / 10
+                  : 0,
+              )})`,
+              `${nameFor(currentBook)} · ${currentBook.chapter_count} chapters · ${
+                currentBook.completed_chapters.length
+              } read (${formatPercent(
+                currentBook.chapter_count
+                  ? Math.round((currentBook.completed_chapters.length / currentBook.chapter_count) * 1000) / 10
+                  : 0,
+              )})`,
             )}
-            )
           </p>
         )}
         {booksError && <p className="muted small">{booksError}</p>}
@@ -245,15 +270,41 @@ export function ReadPage() {
         <div className="reader-top">
           <div>
             <p className="reader-label">
-              {content?.translation.name ?? "성경전서 개역개정"} ·{" "}
-              {currentBook?.testament === "new" ? "신약" : "구약"}
-              {isCompleted && <span className="badge-done">✓ 읽음</span>}
+              {content?.translation.name ?? bi("성경전서 개역개정", "Korean Revised Version")} ·{" "}
+              {bi(
+                currentBook?.testament === "new" ? "신약" : "구약",
+                currentBook?.testament === "new" ? "New Testament" : "Old Testament",
+              )}
+              {isCompleted && <span className="badge-done">{bi("✓ 읽음", "✓ Read")}</span>}
             </p>
             <h2 id="reader-title">
-              {content?.book.name_ko ?? currentBook?.name_ko ?? "성경"} {chapterNumber}장
+              {nameFor(content?.book ?? currentBook) || bi("성경", "Bible")}
+              {bi(` ${chapterNumber}장`, ` ${chapterNumber}`)}
             </h2>
           </div>
           <div className="reader-nav">
+            <div
+              className="seg version-seg"
+              role="group"
+              aria-label={bi("본문 역본", "Bible version")}
+            >
+              <button
+                type="button"
+                className={`seg-btn${bibleLang === "ko" ? " active" : ""}`}
+                aria-pressed={bibleLang === "ko"}
+                onClick={() => chooseBibleLang("ko")}
+              >
+                개역개정
+              </button>
+              <button
+                type="button"
+                className={`seg-btn${bibleLang === "en" ? " active" : ""}`}
+                aria-pressed={bibleLang === "en"}
+                onClick={() => chooseBibleLang("en")}
+              >
+                English
+              </button>
+            </div>
             <button
               type="button"
               className="icon-btn"
@@ -340,7 +391,7 @@ export function ReadPage() {
                 ) : (
                   <p>
                     본문: <b>{content.translation.name}</b>
-                    {content.translation.source ? ` · 출처 ${content.translation.source}` : ""}
+                    {content.translation.source ? tpl` · 출처 ${content.translation.source}` : ""}
                     {content.translation.rights_status === "public_domain"
                       ? " · 저작권 만료(퍼블릭 도메인)"
                       : content.translation.rights_status === "approved"

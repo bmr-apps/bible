@@ -6,12 +6,15 @@ import { AuthProvider } from './auth/AuthContext';
 import { ToastProvider } from './components/Toast';
 import { SettingsProvider } from './settings/SettingsContext';
 import { bootAppearance } from './lib/settings';
+import { applyLanguage, startAutoTranslate } from './lib/i18n';
 import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/global.css';
 
-// 첫 화면부터 고른 테마로 그린다(깜빡임 방지).
-bootAppearance();
+// 첫 화면부터 고른 테마·언어로 그린다(깜빡임 방지).
+const settings = bootAppearance();
+applyLanguage(settings.language);
+startAutoTranslate();
 
 // 앱 주소가 https://apps.bmrschool.net/bible/ 이므로 라우터 기준 경로도 '/bible' 이다.
 const basename = import.meta.env.BASE_URL.replace(/\/$/, '');

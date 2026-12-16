@@ -1,7 +1,7 @@
 // BMR APPS(Supabase 공용 프로젝트, bible 스키마)에서 직접 읽고 쓴다.
 // 화면 코드는 예전 REST API 때와 같은 api.* 모양을 그대로 쓴다 — 안쪽만 supabase-js 로 바뀌었다.
 import { supabase } from '../supabase.js';
-import { BOOKS, TOTAL_CHAPTERS, TRANSLATION, type BookMeta } from './catalog';
+import { BOOKS, TOTAL_CHAPTERS, TRANSLATION, TRANSLATION_EN, type BibleLang, type BookMeta } from './catalog';
 import { normalizeScopeInput, resolveScope, scopeMetrics, type ScopeSpec } from './scope';
 import { APP_VERSION } from '../lib/settings';
 import { cohortsOf } from '../lib/cohort';
@@ -74,6 +74,7 @@ import type {
   VerseDrawState,
 } from './types';
 import { VERSE_DECK } from './verse-deck';
+import { tpl } from "../lib/i18n";
 
 const db = supabase;
 const SCHOOL_DOMAIN = '@bmrschool.org';
@@ -444,11 +445,12 @@ function cardOf(
 
 const contentCache = new Map<string, { chapters: { verse: number; text: string; label?: string }[][] }>();
 
-async function loadBookContent(order: number) {
-  const key = String(order).padStart(2, '0');
+/** 본문 파일 — 한국어는 bible/NN.json, 영어(WEB)는 bible/web/NN.json 에 있다. */
+async function loadBookContent(order: number, lang: BibleLang = 'ko') {
+  const key = `${lang === 'en' ? 'web/' : ''}${String(order).padStart(2, '0')}`;
   const cached = contentCache.get(key);
   if (cached) return cached;
-  const url = `${import.meta.env.BASE_URL}bible/${key}.json`;
+  const url = `${import.meta.env.BASE_URL}${lang === 'en' ? 'bible/web' : 'bible'}/${String(order).padStart(2, '0')}.json`;
   const response = await fetch(url);
   if (!response.ok) throw new ApiError(502, 'content_unavailable', '본문을 불러오지 못했어요.');
   const data = (await response.json()) as { chapters: { verse: number; text: string; label?: string }[][] };
@@ -462,6 +464,7 @@ function bookOut(meta: BookMeta, done: Set<number>): Book {
     id: meta.id,
     canonical_code: meta.canonical_code,
     name_ko: meta.name_ko,
+    name_en: meta.name_en,
     testament: meta.testament,
     canonical_order: meta.canonical_order,
     chapter_count: meta.chapter_count,
@@ -584,7 +587,7 @@ export const api = {
     const meta = BOOKS.find((book) => book.id === bookId);
     if (!meta) throw new ApiError(404, 'book_not_found', '해당 성경을 찾을 수 없습니다.');
     if (chapterNumber < 1 || chapterNumber > meta.chapter_count) {
-      throw new ApiError(404, 'chapter_not_found', `${meta.name_ko}은(는) ${meta.chapter_count}장까지 있습니다.`);
+      throw new ApiError(404, 'chapter_not_found', tpl`${meta.name_ko}은(는) ${meta.chapter_count}장까지 있습니다.`);
     }
     const start = Math.max(1, Math.round(verseStart));
     const end = Math.max(start, Math.round(verseEnd));
@@ -606,23 +609,24 @@ export const api = {
     };
   },
 
-  async getChapter(bookId: string, chapterNumber: number): Promise<ChapterContent> {
+  async getChapter(bookId: string, chapterNumber: number, lang: BibleLang = 'ko'): Promise<ChapterContent> {
     const meta = BOOKS.find((book) => book.id === bookId);
     if (!meta) throw new ApiError(404, 'book_not_found', '해당 성경을 찾을 수 없습니다.');
     if (chapterNumber < 1 || chapterNumber > meta.chapter_count) {
-      throw new ApiError(404, 'chapter_not_found', `${meta.name_ko}은(는) ${meta.chapter_count}장까지 있습니다.`);
+      throw new ApiError(404, 'chapter_not_found', tpl`${meta.name_ko}은(는) ${meta.chapter_count}장까지 있습니다.`);
     }
     const rows = await myCompletions();
     const done = groupByBook(rows).get(meta.id) ?? new Set<number>();
     const book = bookOut(meta, done);
+    const translation = lang === 'en' ? TRANSLATION_EN : TRANSLATION;
     try {
-      const content = await loadBookContent(meta.canonical_order);
+      const content = await loadBookContent(meta.canonical_order, lang);
       const verses = content.chapters[chapterNumber - 1] ?? [];
       if (verses.length === 0) {
         return {
           book,
           chapter_number: chapterNumber,
-          translation: TRANSLATION,
+          translation,
           status: 'unavailable',
           reason: 'empty_chapter',
           message: '이 장의 본문이 아직 준비되지 않았어요.',
@@ -632,7 +636,7 @@ export const api = {
       return {
         book,
         chapter_number: chapterNumber,
-        translation: TRANSLATION,
+        translation,
         status: 'available',
         reason: null,
         message: null,
@@ -642,7 +646,7 @@ export const api = {
       return {
         book,
         chapter_number: chapterNumber,
-        translation: TRANSLATION,
+        translation,
         status: 'unavailable',
         reason: 'content_unavailable',
         message: '본문을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.',
@@ -1097,7 +1101,7 @@ export const api = {
     const user = await authUser();
     const text = body.trim();
     if (!text) throw new ApiError(400, 'empty_message', '메시지 내용을 입력해 주세요.');
-    if (text.length > MAX_MESSAGE) throw new ApiError(400, 'message_too_long', `메시지는 ${MAX_MESSAGE}자까지 보낼 수 있습니다.`);
+    if (text.length > MAX_MESSAGE) throw new ApiError(400, 'message_too_long', tpl`메시지는 ${MAX_MESSAGE}자까지 보낼 수 있습니다.`);
     const now = new Date().toISOString();
     const { data, error } = await db
       .from('messages')
@@ -1157,7 +1161,7 @@ export const api = {
       );
       if (!connected) {
         const name = rounds.get(inviteeId)?.display_name ?? '이 사람';
-        throw new ApiError(400, 'invitee_not_follower', `${name}님과는 아직 팔로우로 이어져 있지 않아 초대할 수 없습니다.`);
+        throw new ApiError(400, 'invitee_not_follower', tpl`${name}님과는 아직 팔로우로 이어져 있지 않아 초대할 수 없습니다.`);
       }
     }
     const { error } = await db.from('goal_invitations').upsert(
@@ -1341,7 +1345,7 @@ export const api = {
     const user = await authUser();
     const text = body.trim();
     if (!text) throw new ApiError(400, 'empty_message', '메시지 내용을 입력해 주세요.');
-    if (text.length > MAX_MESSAGE) throw new ApiError(400, 'message_too_long', `메시지는 ${MAX_MESSAGE}자까지 보낼 수 있습니다.`);
+    if (text.length > MAX_MESSAGE) throw new ApiError(400, 'message_too_long', tpl`메시지는 ${MAX_MESSAGE}자까지 보낼 수 있습니다.`);
     const { data, error } = await db
       .from('goal_messages')
       .insert({ goal_id: goalId, sender_id: user.id, body: text })
@@ -1372,7 +1376,7 @@ export const api = {
     const text = body.trim();
     if (!text) throw new ApiError(400, 'empty_gratitude', '한줄감사를 입력해 주세요.');
     if (text.length > MAX_GRATITUDE) {
-      throw new ApiError(400, 'gratitude_too_long', `한줄감사는 ${MAX_GRATITUDE}자까지 쓸 수 있어요.`);
+      throw new ApiError(400, 'gratitude_too_long', tpl`한줄감사는 ${MAX_GRATITUDE}자까지 쓸 수 있어요.`);
     }
     const { error } = await db.from('gratitude_entries').insert({ user_id: user.id, body: text });
     if (error) fail(error, '한줄감사를 저장하지 못했어요.');
@@ -1384,7 +1388,7 @@ export const api = {
     const text = body.trim();
     if (!text) throw new ApiError(400, 'empty_gratitude', '한줄감사를 입력해 주세요.');
     if (text.length > MAX_GRATITUDE) {
-      throw new ApiError(400, 'gratitude_too_long', `한줄감사는 ${MAX_GRATITUDE}자까지 쓸 수 있어요.`);
+      throw new ApiError(400, 'gratitude_too_long', tpl`한줄감사는 ${MAX_GRATITUDE}자까지 쓸 수 있어요.`);
     }
     const { data: current, error: readError } = await db
       .from('gratitude_entries')
@@ -1525,7 +1529,7 @@ export const api = {
     const text = body.trim();
     if (!text) throw new ApiError(400, 'empty_comment', '댓글 내용을 입력해 주세요.');
     if (text.length > MAX_MEDITATION_COMMENT) {
-      throw new ApiError(400, 'comment_too_long', `댓글은 ${MAX_MEDITATION_COMMENT}자까지 쓸 수 있어요.`);
+      throw new ApiError(400, 'comment_too_long', tpl`댓글은 ${MAX_MEDITATION_COMMENT}자까지 쓸 수 있어요.`);
     }
     const { data, error } = await db
       .from('meditation_comments')
@@ -1756,7 +1760,7 @@ export const api = {
     const text = body.trim();
     if (!text) throw new ApiError(400, 'empty_answer', '답변 내용을 입력해 주세요.');
     if (text.length > MAX_QNA_BODY) {
-      throw new ApiError(400, 'answer_too_long', `답변은 ${MAX_QNA_BODY}자까지 쓸 수 있어요.`);
+      throw new ApiError(400, 'answer_too_long', tpl`답변은 ${MAX_QNA_BODY}자까지 쓸 수 있어요.`);
     }
     const { data, error } = await db
       .from('qna_answers')
@@ -2503,11 +2507,11 @@ function cleanMeditation(input: MeditationInput) {
   const body = (input.body ?? '').trim();
   if (!title) throw new ApiError(400, 'empty_title', '묵상 제목을 입력해 주세요.');
   if (title.length > MAX_MEDITATION_TITLE) {
-    throw new ApiError(400, 'title_too_long', `제목은 ${MAX_MEDITATION_TITLE}자까지 쓸 수 있어요.`);
+    throw new ApiError(400, 'title_too_long', tpl`제목은 ${MAX_MEDITATION_TITLE}자까지 쓸 수 있어요.`);
   }
   if (!body) throw new ApiError(400, 'empty_body', '묵상 내용을 입력해 주세요.');
   if (body.length > MAX_MEDITATION_BODY) {
-    throw new ApiError(400, 'body_too_long', `묵상은 ${MAX_MEDITATION_BODY}자까지 쓸 수 있어요.`);
+    throw new ApiError(400, 'body_too_long', tpl`묵상은 ${MAX_MEDITATION_BODY}자까지 쓸 수 있어요.`);
   }
   const bookId = input.book_id ? String(input.book_id) : null;
   const chapter = bookId ? Math.round(Number(input.chapter_number)) : NaN;
@@ -2760,7 +2764,7 @@ export async function claimLegacyRecords(force = false): Promise<string | null> 
   legacyChecked = true;
 
   return chapters > 0
-    ? `이전 성경읽기표에서 읽은 기록 ${chapters.toLocaleString('ko-KR')}장을 이어받았어요.`
+    ? tpl`이전 성경읽기표에서 읽은 기록 ${chapters.toLocaleString('ko-KR')}장을 이어받았어요.`
     : '이전 성경읽기표 기록을 이어받았어요.';
 }
 
@@ -2828,11 +2832,11 @@ function cleanPrayer(input: PrayerInput) {
   const body = input.body.trim();
   if (!title) throw new ApiError(400, 'empty_title', '기도 제목을 짧게 적어 주세요.');
   if (title.length > MAX_PRAYER_TITLE) {
-    throw new ApiError(400, 'title_too_long', `제목은 ${MAX_PRAYER_TITLE}자까지 쓸 수 있어요.`);
+    throw new ApiError(400, 'title_too_long', tpl`제목은 ${MAX_PRAYER_TITLE}자까지 쓸 수 있어요.`);
   }
   if (!body) throw new ApiError(400, 'empty_body', '기도 내용을 적어 주세요.');
   if (body.length > MAX_PRAYER_BODY) {
-    throw new ApiError(400, 'body_too_long', `기도 내용은 ${MAX_PRAYER_BODY}자까지 쓸 수 있어요.`);
+    throw new ApiError(400, 'body_too_long', tpl`기도 내용은 ${MAX_PRAYER_BODY}자까지 쓸 수 있어요.`);
   }
   return {
     title,
@@ -2989,11 +2993,11 @@ function cleanQuestion(input: QnaQuestionInput) {
   const body = input.body.trim();
   if (!title) throw new ApiError(400, 'empty_title', '질문 제목을 적어 주세요.');
   if (title.length > MAX_QNA_TITLE) {
-    throw new ApiError(400, 'title_too_long', `제목은 ${MAX_QNA_TITLE}자까지 쓸 수 있어요.`);
+    throw new ApiError(400, 'title_too_long', tpl`제목은 ${MAX_QNA_TITLE}자까지 쓸 수 있어요.`);
   }
   if (!body) throw new ApiError(400, 'empty_body', '질문 내용을 적어 주세요.');
   if (body.length > MAX_QNA_BODY) {
-    throw new ApiError(400, 'body_too_long', `질문 내용은 ${MAX_QNA_BODY}자까지 쓸 수 있어요.`);
+    throw new ApiError(400, 'body_too_long', tpl`질문 내용은 ${MAX_QNA_BODY}자까지 쓸 수 있어요.`);
   }
   const verseRef = (input.verse_ref ?? '').trim();
   return {

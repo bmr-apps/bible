@@ -27,6 +27,7 @@ import { formatPercent } from "../lib/format";
 import { ROUTES } from "../lib/routes";
 import { useSettings } from "../settings/SettingsContext";
 import { local } from "../store.js";
+import { bi, tpl } from "../lib/i18n";
 
 const NAV = [
   { to: ROUTES.home, label: "홈", short: "홈", icon: HomeIcon, end: true },
@@ -211,15 +212,15 @@ export function Layout() {
     }
     const fresh: string[] = [];
     if (next.following > previous.following && notify.following) {
-      fresh.push(`팔로잉 새 묵상 ${next.following}건`);
+      fresh.push(tpl`팔로잉 새 묵상 ${next.following}건`);
     }
-    if (next.meditation > previous.meditation) fresh.push(`묵상 나눔 새 소식 ${next.meditation}건`);
-    if (next.gratitude > previous.gratitude) fresh.push(`오늘의 한줄감사 새 글 ${next.gratitude}건`);
-    if (next.goal > previous.goal) fresh.push(`함께 읽기 초대 ${next.goal}건`);
-    if (next.message > previous.message) fresh.push(`읽지 않은 메시지 ${next.message}건`);
+    if (next.meditation > previous.meditation) fresh.push(tpl`묵상 나눔 새 소식 ${next.meditation}건`);
+    if (next.gratitude > previous.gratitude) fresh.push(tpl`오늘의 한줄감사 새 글 ${next.gratitude}건`);
+    if (next.goal > previous.goal) fresh.push(tpl`함께 읽기 초대 ${next.goal}건`);
+    if (next.message > previous.message) fresh.push(tpl`읽지 않은 메시지 ${next.message}건`);
     if (fresh.length > 0) {
       try {
-        new Notification("별무리 성경읽기", { body: fresh.join(" · "), tag: "bible-new" });
+        new Notification(bi("별무리 성경읽기", "BMR Bible Reading"), { body: fresh.join(" · "), tag: "bible-new" });
       } catch {
         /* 알림을 못 띄워도 화면은 그대로 쓴다 */
       }
@@ -257,8 +258,11 @@ export function Layout() {
       if (local.get(key)) return;
       local.set(key, new Date().toISOString());
       try {
-        new Notification("오늘의 성경읽기", {
-          body: "한 장이라도 좋아요. 오늘의 말씀을 함께 읽어요.",
+        new Notification(bi("오늘의 성경읽기", "Today's reading"), {
+          body: bi(
+            "한 장이라도 좋아요. 오늘의 말씀을 함께 읽어요.",
+            "Even one chapter is enough. Let's read today's word together.",
+          ),
           tag: "bible-reminder",
         });
       } catch {
@@ -338,7 +342,7 @@ export function Layout() {
               </span>
               {item.label}
               {badgeFor(item.to) > 0 && (
-                <span className="nav-badge" aria-label={`새 알림 ${badgeFor(item.to)}개`}>
+                <span className="nav-badge" aria-label={tpl`새 알림 ${badgeFor(item.to)}개`}>
                   {badgeText(badgeFor(item.to))}
                 </span>
               )}
@@ -350,8 +354,8 @@ export function Layout() {
         <div className="goal-mini">
           <div className="goal-mini-title" title={miniTitle}>🌱 {miniTitle}</div>
           <p>
-            {mini.completed.toLocaleString("ko-KR")} / {mini.total.toLocaleString("ko-KR")}장
-            · {formatPercent(mini.percent)}
+            {mini.completed.toLocaleString("ko-KR")} / {mini.total.toLocaleString("ko-KR")}
+            {bi("장", " chapters")} · {formatPercent(mini.percent)}
           </p>
           <div className="mini-track" aria-hidden="true">
             <i style={{ width: `${Math.min(100, mini.percent)}%` }} />
@@ -409,7 +413,7 @@ export function Layout() {
 
         <header className="topbar">
           <div className="crumb">
-            나의 공간&nbsp; / &nbsp;<b>{currentTitle(location.pathname)}</b>
+            {bi("나의 공간", "My space")}&nbsp; / &nbsp;<b>{currentTitle(location.pathname)}</b>
           </div>
           {/* 상단 바 정중앙의 학교 이름 — 좁은 화면에서는 숨긴다. */}
           <div className="topbar-brand" aria-hidden="true">
@@ -417,7 +421,9 @@ export function Layout() {
           </div>
           <div className="top-actions">
             <span className="chip progress-chip">
-              완독 {progress.completed.toLocaleString("ko-KR")}장 · {formatPercent(progress.percent)}
+              {bi("완독 ", "Read ")}
+              {progress.completed.toLocaleString("ko-KR")}
+              {bi("장", " chapters")} · {formatPercent(progress.percent)}
             </span>
             <div className="profile-wrap" ref={menuRef}>
               <button

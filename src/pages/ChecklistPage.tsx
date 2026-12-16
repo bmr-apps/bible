@@ -10,6 +10,7 @@ import {
   formatKoDate,
   formatPercent,
 } from "../lib/format";
+import { tpl, bi } from "../lib/i18n";
 
 type Testament = "all" | "old" | "new";
 type Filter = "all" | "done" | "todo";
@@ -88,7 +89,7 @@ export function ChecklistPage() {
         await refreshMe();
         if (!options?.silent) {
           showToast(
-            done ? `${book.name_ko} ${chapter}장을 읽음으로 표시했어요.` : `${book.name_ko} ${chapter}장 완료를 취소했어요.`,
+            done ? tpl`${book.name_ko} ${chapter}장을 읽음으로 표시했어요.` : tpl`${book.name_ko} ${chapter}장 완료를 취소했어요.`,
             {
               action: {
                 label: "되돌리기",
@@ -135,8 +136,8 @@ export function ChecklistPage() {
         setBulkConfirm(null);
         await refreshMe();
         const chapters = read
-          ? `${book.name_ko} ${book.chapter_count}장을 모두 읽음으로 표시했어요.`
-          : `${book.name_ko} 읽음 표시를 모두 지웠어요.`;
+          ? tpl`${book.name_ko} ${book.chapter_count}장을 모두 읽음으로 표시했어요.`
+          : tpl`${book.name_ko} 읽음 표시를 모두 지웠어요.`;
         showToast(chapters, {
           action: {
             label: "되돌리기",
@@ -228,7 +229,10 @@ export function ChecklistPage() {
         <div className="total-progress-head">
           <span className="total-progress-label">전체 1독 달성률</span>
           <span className="total-progress-value">
-            전체 {formatCount(progress.total.total)}장 중 <b>{formatCount(progress.total.completed)}장</b>
+            {bi(
+              `전체 ${formatCount(progress.total.total)}장 중 ${formatCount(progress.total.completed)}장`,
+              `${formatCount(progress.total.completed)} of ${formatCount(progress.total.total)} chapters`,
+            )}
             <em>{formatPercent(progress.total.percent)}</em>
           </span>
         </div>
@@ -327,7 +331,9 @@ export function ChecklistPage() {
         >
           {allCollapsed ? "모두 펼치기" : "모두 접기"}
         </button>
-        <span className="muted">전체 표 {filtered.length}권</span>
+        <span className="muted">
+          {bi(`전체 표 ${filtered.length}권`, `${filtered.length} books`)}
+        </span>
       </div>
 
       {loading && <div className="card panel skeleton">읽기표를 불러오는 중…</div>}
@@ -353,7 +359,7 @@ export function ChecklistPage() {
             const isOpen = !collapsed.has(book.id);
             const allRead = book.completed_count >= book.chapter_count;
             const confirming = bulkConfirm === book.id;
-            const bulkLabel = allRead ? "전체 해제" : "이 권 전체 읽음";
+            const bulkLabel = allRead ? bi("전체 해제", "Clear all") : bi("이 권 전체 읽음", "Mark book read");
             const percent = book.chapter_count
               ? Math.round((book.completed_count / book.chapter_count) * 100)
               : 0;
@@ -361,7 +367,7 @@ export function ChecklistPage() {
               <section key={book.id} className={`book-row${isOpen ? " open" : ""}`} aria-labelledby={`book-${book.id}`}>
                 <div className="book-head">
                   <Link id={`book-${book.id}`} className="book-name" to={chapterHref(book.id, 1)}>
-                    {book.name_ko}
+                    {bi(book.name_ko, book.name_en)}
                   </Link>
                   <span className="book-progress">
                     {book.completed_count}/{book.chapter_count} · {formatPercent(percent)}
@@ -371,15 +377,15 @@ export function ChecklistPage() {
                     <span className="confirm-inline bulk-confirm">
                       <span className="muted small">
                         {allRead
-                          ? `${book.chapter_count}장 표시를 지울까요?`
-                          : `${book.chapter_count}장을 한 번에 읽음 처리할까요?`}
+                          ? tpl`${book.chapter_count}장 표시를 지울까요?`
+                          : tpl`${book.chapter_count}장을 한 번에 읽음 처리할까요?`}
                       </span>
                       <button
                         type="button"
                         className={allRead ? "danger-btn small-btn" : "primary-btn small-btn"}
                         onClick={() => void setWholeBook(book, !allRead)}
                         disabled={bulkBusy === book.id}
-                        aria-label={`${book.name_ko} ${bulkLabel} 확인`}
+                        aria-label={tpl`${bi(book.name_ko, book.name_en)} ${bulkLabel} 확인`}
                       >
                         {bulkBusy === book.id ? "처리 중…" : allRead ? "전체 해제" : "읽음 처리"}
                       </button>
@@ -397,7 +403,7 @@ export function ChecklistPage() {
                       type="button"
                       className="text-btn bulk-btn"
                       onClick={() => setBulkConfirm(book.id)}
-                      aria-label={`${book.name_ko} ${bulkLabel}`}
+                      aria-label={`${bi(book.name_ko, book.name_en)} ${bulkLabel}`}
                     >
                       {bulkLabel}
                     </button>
@@ -407,7 +413,7 @@ export function ChecklistPage() {
                     className="book-toggle"
                     aria-expanded={isOpen}
                     aria-controls={`chapters-${book.id}`}
-                    aria-label={`${book.name_ko} 장 목록 ${isOpen ? "접기" : "펼치기"}`}
+                    aria-label={tpl`${bi(book.name_ko, book.name_en)} 장 목록 ${isOpen ? bi("접기", "Collapse") : bi("펼치기", "Expand")}`}
                     onClick={() => toggleCollapsed(book.id)}
                   >
                     <span aria-hidden="true">▾</span>
@@ -424,8 +430,8 @@ export function ChecklistPage() {
                         type="button"
                         className={`ch${done ? " done" : ""}${isPending ? " pending" : ""}`}
                         aria-pressed={done}
-                        aria-label={`${book.name_ko} ${number}장, ${done ? "읽음. 누르면 완료를 취소합니다." : "읽지 않음. 누르면 완료로 표시합니다."}`}
-                        title={`${book.name_ko} ${number}장`}
+                        aria-label={tpl`${bi(book.name_ko, book.name_en)} ${number}장, ${done ? bi("읽음. 누르면 완료를 취소합니다.", "Read. Press to undo.") : bi("읽지 않음. 누르면 완료로 표시합니다.", "Unread. Press to mark as read.")}`}
+                        title={tpl`${bi(book.name_ko, book.name_en)} ${number}장`}
                         onClick={() => void setChapter(book, number, !done)}
                         disabled={isPending}
                       >

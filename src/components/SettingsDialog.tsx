@@ -14,6 +14,7 @@ import {
 } from "../lib/settings";
 import { useDialogDrag } from "../lib/useDialogDrag";
 import { useSettings } from "../settings/SettingsContext";
+import { tpl } from "../lib/i18n";
 
 type Permission = "granted" | "denied" | "default" | "unsupported";
 
@@ -63,7 +64,8 @@ export function SettingsDialog({
   /** 설정 창에서 프로필 사진 고르기 창을 연다. */
   onEditAvatar?: () => void;
 }) {
-  const { settings, setTheme, setReader, setNotify, setReminderTime, resetSettings } = useSettings();
+  const { settings, setTheme, setLanguage, setReader, setNotify, setReminderTime, resetSettings } =
+    useSettings();
   const { me, refreshMe, logout } = useAuth();
   const { showToast } = useToast();
   const closeRef = useRef<HTMLButtonElement | null>(null);
@@ -122,13 +124,13 @@ export function SettingsDialog({
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `별무리성경읽기-백업-${new Date().toISOString().slice(0, 10)}.json`;
+      link.download = tpl`별무리성경읽기-백업-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1500);
       showToast(
-        `읽은 장 ${data.completions.length.toLocaleString("ko-KR")}개 · 감사 ${data.gratitude.length.toLocaleString("ko-KR")}개를 내보냈어요.`,
+        tpl`읽은 장 ${data.completions.length.toLocaleString("ko-KR")}개 · 감사 ${data.gratitude.length.toLocaleString("ko-KR")}개를 내보냈어요.`,
       );
     } catch (caught) {
       showToast(caught instanceof ApiError ? caught.message : "기록을 내보내지 못했어요.", {
@@ -174,7 +176,7 @@ export function SettingsDialog({
       await refreshMe();
       showToast(
         next
-          ? `닉네임을 '${next}'(으)로 저장했어요. 홈에서는 '${next}님'으로 불러 드려요.`
+          ? tpl`닉네임을 '${next}'(으)로 저장했어요. 홈에서는 '${next}님'으로 불러 드려요.`
           : "닉네임을 비웠어요. 홈 화면과 멤버 목록에 성명으로 보여요.",
       );
     } catch (caught) {
@@ -249,6 +251,33 @@ export function SettingsDialog({
             </div>
           </section>
 
+          <section className="settings-section" aria-labelledby="settings-language">
+            <div className="settings-head">
+              <h3 id="settings-language">언어</h3>
+              <span className="muted small">언어를 바꾸면 화면을 새로 고쳐요</span>
+            </div>
+            <div className="seg settings-seg" role="radiogroup" aria-label="화면 언어">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={settings.language === "ko"}
+                className={`seg-btn${settings.language === "ko" ? " active" : ""}`}
+                onClick={() => setLanguage("ko")}
+              >
+                한국어
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={settings.language === "en"}
+                className={`seg-btn${settings.language === "en" ? " active" : ""}`}
+                onClick={() => setLanguage("en")}
+              >
+                English
+              </button>
+            </div>
+          </section>
+
           <section className="settings-section" aria-labelledby="settings-reader">
             <div className="settings-head">
               <h3 id="settings-reader">성경 읽기 화면</h3>
@@ -316,7 +345,7 @@ export function SettingsDialog({
                 step={READER_LINE.step}
                 value={settings.reader.lineHeight}
                 aria-label="본문 줄간격"
-                aria-valuetext={`${settings.reader.lineHeight.toFixed(2)}배`}
+                aria-valuetext={tpl`${settings.reader.lineHeight.toFixed(2)}배`}
                 onChange={(event) => setReader({ lineHeight: Number(event.target.value) })}
               />
               <div className="settings-range-scale" aria-hidden="true">

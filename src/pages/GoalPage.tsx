@@ -26,6 +26,7 @@ import {
   roleLabel,
   todayIso,
 } from "../lib/format";
+import { tpl, bi } from "../lib/i18n";
 
 const STATUS_LABEL: Record<string, string> = {
   owner: "목표 만든 사람",
@@ -154,19 +155,29 @@ function previewScope(
   const bookCount = ranges.size;
   let summary = "";
   if (preset === "all" || preset === "old" || preset === "new") {
-    summary = preset === "all" ? "성경 전체" : TESTAMENT_LABEL[preset];
+    summary =
+      preset === "all"
+        ? bi("성경 전체", "Whole Bible")
+        : preset === "old"
+          ? bi("구약", "Old Testament")
+          : bi("신약", "New Testament");
   } else if (range) {
-    const startName = books.find((book) => book.id === range.start.book_id)?.name_ko ?? "";
-    const endName = books.find((book) => book.id === range.end.book_id)?.name_ko ?? "";
-    summary = `${startName} ${range.start.chapter}장 ~ ${endName} ${range.end.chapter}장`;
+    const startBook = books.find((book) => book.id === range.start.book_id);
+    const endBook = books.find((book) => book.id === range.end.book_id);
+    const startName = startBook ? bi(startBook.name_ko, startBook.name_en) : "";
+    const endName = endBook ? bi(endBook.name_ko, endBook.name_en) : "";
+    summary = tpl`${startName} ${range.start.chapter}장 ~ ${endName} ${range.end.chapter}장`;
   } else if (bookCount > 0) {
     // 고른 권을 "외 N권"으로 줄이지 않고 이름을 모두 적는다(정경 순서).
-    summary = books.filter((book) => ranges.has(book.id)).map((book) => book.name_ko).join(" · ");
+    summary = books
+      .filter((book) => ranges.has(book.id))
+      .map((book) => bi(book.name_ko, book.name_en))
+      .join(" · ");
   }
   return {
     chapters,
     bookCount,
-    label: summary ? `${summary} · ${bookCount}권 ${chapters.toLocaleString("ko-KR")}장` : "범위를 골라 주세요",
+    label: summary ? tpl`${summary} · ${bookCount}권 ${chapters.toLocaleString("ko-KR")}장` : "범위를 골라 주세요",
   };
 }
 
@@ -591,7 +602,7 @@ export function GoalPage() {
       }
       showToast(
         action === "accept"
-          ? `${invitation.inviter.display_name}님의 제안을 수락했어요. 함께 읽어요!`
+          ? tpl`${invitation.inviter.display_name}님의 제안을 수락했어요. 함께 읽어요!`
           : "제안을 거절했어요.",
       );
     } catch (caught) {
@@ -643,7 +654,7 @@ export function GoalPage() {
     try {
       await api.cancelGoalInvitation(goalId, inviteeId);
       await refreshCard(goalId);
-      showToast(`${name}님께 보낸 제안을 취소했어요.`);
+      showToast(tpl`${name}님께 보낸 제안을 취소했어요.`);
     } catch (caught) {
       showToast(caught instanceof ApiError ? caught.message : "제안을 취소하지 못했어요.", {
         tone: "error",
@@ -721,13 +732,13 @@ export function GoalPage() {
       <article
         key={card.id}
         className={`goal-board-card${on ? " on" : ""}`}
-        aria-label={`${card.title} 목표`}
+        aria-label={tpl`${card.title} 목표`}
       >
         <header className="goal-board-head">
           <div className="goal-board-titlerow">
             <div>
               <span className="chip subtle">
-                {card.mine ? "내 목표" : `${card.ownerName}님 목표`}
+                {card.mine ? "내 목표" : tpl`${card.ownerName}님 목표`}
               </span>
               <h3 className="goal-board-title">{card.title}</h3>
             </div>
@@ -753,7 +764,7 @@ export function GoalPage() {
           </div>
         </header>
 
-        <section className="goal-inline" aria-label={`${card.title} 참여자`}>
+        <section className="goal-inline" aria-label={tpl`${card.title} 참여자`}>
           <div className="goal-inline-head">
             <h4>함께 읽는 사람</h4>
             <span className="muted small">8초마다 새로 고침</span>
@@ -772,8 +783,8 @@ export function GoalPage() {
                 </div>
                 <span className="participant-progress">
                   {formatCount(progress.goal.completed_chapters)}/
-                  {formatCount(progress.goal.chapters_total)}장 ·{" "}
-                  {formatPercent(progress.goal.percent)}
+                  {formatCount(progress.goal.chapters_total)}
+                  {bi("장", " chapters")} · {formatPercent(progress.goal.percent)}
                 </span>
               </li>
               {progress.participants.length === 0 ? (
@@ -792,8 +803,8 @@ export function GoalPage() {
                     </div>
                     <span className="participant-progress">
                       {formatCount(participant.completed_chapters)}/
-                      {formatCount(participant.chapters_total)}장 ·{" "}
-                      {formatPercent(participant.percent)}
+                      {formatCount(participant.chapters_total)}
+                      {bi("장", " chapters")} · {formatPercent(participant.percent)}
                     </span>
                     {card.mine && participant.status === "pending" && (
                       <button
@@ -818,7 +829,7 @@ export function GoalPage() {
           )}
         </section>
 
-        <section className="goal-inline" aria-label={`${card.title} 목표 대화`}>
+        <section className="goal-inline" aria-label={tpl`${card.title} 목표 대화`}>
           <div className="goal-inline-head">
             <h4>목표 대화</h4>
             {chat && chat.members.length > 0 && (
@@ -827,7 +838,7 @@ export function GoalPage() {
               </span>
             )}
           </div>
-          <ul className="goal-chat-body inline" aria-label={`${card.title} 대화 내용`}>
+          <ul className="goal-chat-body inline" aria-label={tpl`${card.title} 대화 내용`}>
             {messages.length === 0 ? (
               <li className="muted small">
                 아직 대화가 없어요. 함께 읽는 사람에게 첫 인사를 건네 보세요.
@@ -859,7 +870,7 @@ export function GoalPage() {
                 setDrafts((current) => ({ ...current, [card.id]: event.target.value }))
               }
               placeholder="함께 읽는 사람에게 한마디"
-              aria-label={`${card.title} 대화 입력`}
+              aria-label={tpl`${card.title} 대화 입력`}
             />
             <button
               type="submit"
@@ -872,7 +883,7 @@ export function GoalPage() {
         </section>
 
         {card.mine && (
-          <section className="goal-inline" aria-label={`${card.title} 친구 초대`}>
+          <section className="goal-inline" aria-label={tpl`${card.title} 친구 초대`}>
             <div className="goal-inline-head">
               <h4>함께 읽기 제안</h4>
               <span className="muted small">팔로우로 이어진 친구만</span>
@@ -932,7 +943,7 @@ export function GoalPage() {
                     onClick={() => void sendInvites(card.id)}
                     disabled={picked.size === 0 || inviteBusy === card.id}
                   >
-                    {inviteBusy === card.id ? "보내는 중…" : `제안 보내기 (${picked.size}명)`}
+                    {inviteBusy === card.id ? "보내는 중…" : tpl`제안 보내기 (${picked.size}명)`}
                   </button>
                   <button type="button" className="text-btn" onClick={() => setInviteOpenFor(null)}>
                     닫기
@@ -1130,16 +1141,22 @@ export function GoalPage() {
                 <div className="scope-select-row" role="group" aria-label="성서 전체 선택">
                   {(["old", "new"] as const).map((testament) => {
                     const allOn = isTestamentAllSelected(testament);
+                    const allLabel = bi(
+                      `${TESTAMENT_LABEL[testament]} 전체 ${allOn ? "해제" : "선택"}`,
+                      `${testament === "old" ? "Old Testament" : "New Testament"} · ${
+                        allOn ? "Clear" : "Select"
+                      }`,
+                    );
                     return (
                       <button
                         key={testament}
                         type="button"
                         className={`book-check scope-all${allOn ? " on" : ""}`}
                         aria-pressed={allOn}
-                        aria-label={`${TESTAMENT_LABEL[testament]} 전체 ${allOn ? "해제" : "선택"}`}
+                        aria-label={allLabel}
                         onClick={() => toggleTestament(testament)}
                       >
-                        {TESTAMENT_LABEL[testament]} 전체 {allOn ? "해제" : "선택"}
+                        {allLabel}
                       </button>
                     );
                   })}
@@ -1160,7 +1177,7 @@ export function GoalPage() {
                               type="button"
                               className={`book-check${selectedBooks.has(book.id) ? " on" : ""}`}
                               aria-pressed={selectedBooks.has(book.id)}
-                              aria-label={`${book.name_ko} 선택`}
+                              aria-label={tpl`${bi(book.name_ko, book.name_en)} 선택`}
                               onClick={() => toggleBook(book.id)}
                             >
                               {book.name_ko}
@@ -1268,7 +1285,7 @@ export function GoalPage() {
             <p className="scope-preview" aria-live="polite">
               {books.length === 0
                 ? "성경 목록을 불러오는 중…"
-                : `${preview.label} · 진행률은 이 범위를 기준으로 계산해요.`}
+                : tpl`${preview.label} · 진행률은 이 범위를 기준으로 계산해요.`}
             </p>
           </div>
 

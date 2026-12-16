@@ -10,6 +10,7 @@ import type {
 import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
 import { formatKoDateWithDay } from "../lib/format";
+import { tpl, bi } from "../lib/i18n";
 
 const CHOICE_MARKS = ["①", "②", "③", "④"];
 
@@ -127,7 +128,7 @@ export function QuizPage() {
               <small>일</small>
             </strong>
             <span className="quiz-stat-sub">
-              {stats.best_streak > 0 ? `최고 ${stats.best_streak}일` : "오늘부터 시작!"}
+              {stats.best_streak > 0 ? tpl`최고 ${stats.best_streak}일` : "오늘부터 시작!"}
             </span>
           </div>
           <div className="quiz-stat">
@@ -138,7 +139,7 @@ export function QuizPage() {
             </strong>
             <span className="quiz-stat-sub">
               {stats.total_answered > 0
-                ? `${stats.total_answered}문제 중 ${stats.total_correct}문제 정답`
+                ? tpl`${stats.total_answered}문제 중 ${stats.total_correct}문제 정답`
                 : "아직 기록이 없어요"}
             </span>
           </div>
@@ -149,7 +150,7 @@ export function QuizPage() {
               <small>/{items.length || 2}</small>
             </strong>
             <span className="quiz-stat-sub">
-              {stats.today_answered > 0 ? `${stats.today_correct}문제 맞혔어요` : "두 문제가 기다려요"}
+              {stats.today_answered > 0 ? tpl`${stats.today_correct}문제 맞혔어요` : "두 문제가 기다려요"}
             </span>
           </div>
         </section>
@@ -223,7 +224,10 @@ export function QuizPage() {
                       <p className="quiz-explain-head">
                         {result.is_correct ? "정답이에요! 🎉" : "아쉬워요, 정답을 확인해요"}
                         <span className="muted small">
-                          정답 {result.answer_index + 1}번 · {item.choices[result.answer_index]}
+                          {bi(
+                            `정답 ${result.answer_index + 1}번 · ${item.choices[result.answer_index]}`,
+                            `Answer ${result.answer_index + 1} · ${item.choices[result.answer_index]}`,
+                          )}
                         </span>
                       </p>
                       {result.explanation && <p className="quiz-explain-body">{result.explanation}</p>}
@@ -239,7 +243,7 @@ export function QuizPage() {
 
           {allAnswered ? (
             <p className="quiz-done">
-              오늘의 퀴즈를 모두 풀었어요. {stats ? `${stats.streak}일 연속 참여 중!` : ""} 내일 또 두 문제가
+              오늘의 퀴즈를 모두 풀었어요. {stats ? tpl`${stats.streak}일 연속 참여 중!` : ""} 내일 또 두 문제가
               기다려요.
             </p>
           ) : (
@@ -470,7 +474,7 @@ function QuizManager() {
               </div>
               <p className="muted small">
                 정답 {row.answer_index + 1}. {row.choices[row.answer_index]}
-                {row.scheduled_date ? ` · ${row.scheduled_date} 노출` : " · 무작위 풀"}
+                {row.scheduled_date ? tpl` · ${row.scheduled_date} 노출` : " · 무작위 풀"}
                 {row.testament === "old" ? " · 구약" : row.testament === "new" ? " · 신약" : ""}
               </p>
             </div>

@@ -1,3 +1,4 @@
+import { tpl } from "../lib/i18n";
 interface ProgressRingProps {
   percent: number;
   size?: number;
@@ -23,7 +24,7 @@ export function ProgressRing({
       className={`ring ring-${tone}`}
       style={{ width: size, height: size }}
       role="img"
-      aria-label={label ?? `진행률 ${clamped}%`}
+      aria-label={label ?? tpl`진행률 ${clamped}%`}
     >
       <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} aria-hidden="true">
         <circle

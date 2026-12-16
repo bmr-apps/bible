@@ -5,9 +5,9 @@
 // 학년별 학번을 읽어 만든 '이메일 SHA-256 → 기수' 표만 둔다(원문 복원 불가).
 // 표에 없는 사람(새로 들어온 학생)은 학번 이메일의 앞자리 규칙으로 기수를 짐작한다.
 //
-// 표를 다시 만들 때: 시트의 10·11·12학년 탭에서 학번을 읽고
+// 표를 다시 만들 때: 시트의 10·11·12학년 탭에서 학번을 읽어
 //   sha256('bmr-bible-cohort-v1|' + '<학번>@bmrschool.org')  →  '<기수>'
-// 로 cohort-hashes.json 을 새로 만든다(스크립트: work/build-cohort-map.py).
+// 로 cohort-hashes.json 을 새로 만든다(원문은 어디에도 남기지 않는다).
 import hashes from "./cohort-hashes.json";
 
 export type Cohort = "10기" | "11기" | "12기" | "교사";

@@ -48,4 +48,5 @@ $$;
 comment on function bible.goal_invitations_for_me(text) is
   '나에게 온 함께 읽기 제안 — 초대받은 사람에게만, 제안과 함께 목표 제목·범위·기간을 돌려준다.';
 
+revoke all on function bible.goal_invitations_for_me(text) from public;
 grant execute on function bible.goal_invitations_for_me(text) to authenticated;

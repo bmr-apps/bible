@@ -48,4 +48,5 @@ end $$;
 comment on function bible.create_goal(text, date, date, text, jsonb) is
   '로그인한 본인 이름으로 새 읽기 목표를 만들고 그 행을 돌려준다(INSERT … RETURNING 의 RLS 문제를 피한다).';
 
+revoke all on function bible.create_goal(text, date, date, text, jsonb) from public;
 grant execute on function bible.create_goal(text, date, date, text, jsonb) to authenticated;

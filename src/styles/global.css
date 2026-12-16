@@ -1482,6 +1482,104 @@ html[data-theme="dark"] .brand-mark {
   line-height: 1;
 }
 
+/* ── 목표 카드(넓은 판) — 카드 한 장 안에 참여자·대화·초대를 모두 담는다 ──── */
+.goal-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 14px;
+  align-items: start;
+  margin-top: 10px;
+}
+
+.goal-board-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper-2);
+}
+
+.goal-board-card.on {
+  border-color: var(--green-deep);
+  background: var(--paper);
+  box-shadow: 0 0 0 2px var(--green-tint);
+}
+
+.goal-board-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.goal-board-titlerow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.goal-board-title {
+  margin: 6px 0 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* 카드 안 구획(참여자·대화·초대)은 얇은 윗선으로만 나눈다. */
+.goal-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.goal-inline-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.goal-inline-head h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink-2);
+}
+
+/* 카드 안 대화는 카드가 지나치게 길어지지 않게 높이를 묶는다. */
+.goal-chat-body.inline {
+  max-height: 210px;
+  margin: 0;
+  padding: 8px;
+  background: var(--paper);
+}
+
+.goal-invite-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.goal-board-add {
+  min-height: 120px;
+}
+
+@media (max-width: 520px) {
+  .goal-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .goal-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -2083,6 +2181,52 @@ html[data-theme="dark"] .brand-mark {
   margin-left: 6px;
   font-size: 10px;
   color: var(--muted);
+}
+
+/* 기수·교사 묶음 필터(친구들 전체 회원) — 회원이 많아도 먼저 무리로 나눠 본다. */
+.group-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 2px;
+}
+
+.group-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.group-chip:hover {
+  border-color: var(--green);
+}
+
+.group-chip.active {
+  background: var(--green-deep);
+  border-color: var(--green-deep);
+  color: #ffffff;
+}
+
+.group-count {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 목록 안의 기수 표시 — 역할 칩과 나란히 작게. */
+.chip.cohort-chip {
+  background: var(--blue);
+  color: var(--blue-ink);
 }
 
 .user-list {
@@ -3542,17 +3686,18 @@ html[data-theme="pastel"] :is(.settings-modal, .gratitude-modal, .profile-menu, 
 
 /* ── 파스텔 스카이 테마 클립아트 — 하얀 구름과 작은 별만 ────────────────── */
 /* 크고 은은한 하얀 구름 하나와 작은 구름·별 2~3개만 여백에 잔잔하게 둔다.
-   구름은 서로 다른 뭉게 실루엣 4종(cloud-a 넓은 기본형 · cloud-b 동그란 뭉치형 ·
-   cloud-c 납작하게 긴형 · cloud-d 좌우 비대칭형)이며, 모두 반투명 SVG 다.
-   화면에 놓이는 크기마다 stroke-width 를 따로 계산한 파일(cloud-*-m 은 좁은 화면용 작은판)을
-   써서 큰 구름과 작은 구름의 화면상 외곽선 두께를 똑같이 맞췄다. */
+   구름은 테두리 선 없이 위는 흰색·아래로 갈수록 하늘색이 옅게 섞이는 '면' 구름이고,
+   가장자리는 가우시안 블러로 부드럽게 풀어 두었다. 모양은 가로로 길다란 실루엣 4종
+   (cloud-a 넓고 완만한 큰 구름 · cloud-b 작고 도톰한 뭉치 · cloud-c 납작하게 길게 누운 구름 ·
+   cloud-d 왼쪽이 크고 오른쪽으로 잦아드는 비대칭 구름)이며 모두 반투명 SVG 다.
+   선이 없어 크기를 달리 써도 두께를 맞출 필요가 없으므로 한 파일을 크기만 바꿔 쓴다. */
 html[data-theme="sky"] .content {
   background-image: url("../assets/sky/cloud-a.svg"), url("../assets/sky/cloud-b.svg"),
     url("../assets/sky/star.png");
   background-repeat: no-repeat;
   /* 큰 구름은 화면 오른쪽에 붙여 두되, 잘리지 않도록 안쪽으로 12px 물린다. */
-  background-position: right 12px top 10px, right 30% bottom 18px, left 28% bottom 34px;
-  background-size: min(360px, 68vw) auto, min(148px, 26vw) auto, 14px auto;
+  background-position: right 12px top 18px, right 30% bottom 22px, left 28% bottom 34px;
+  background-size: min(360px, 70vw) auto, min(150px, 27vw) auto, 14px auto;
 }
 
 /* 넓은 화면에서는 카드 바깥 좌우 여백에 작은 구름과 별을 하나씩 더 둔다. */
@@ -3562,14 +3707,14 @@ html[data-theme="sky"] .content {
       url("../assets/sky/cloud-d.svg");
     background-repeat: no-repeat;
     background-position: left 26px top 190px, left 96px top 300px, right 24px top 46%;
-    background-size: 150px auto, 20px auto, 118px auto;
+    background-size: 160px auto, 20px auto, 124px auto;
   }
 }
 
 @media (max-width: 760px) {
   html[data-theme="sky"] .content {
-    background-position: right 6px top 4px, right 12% bottom 128px, left 32% bottom 58px;
-    background-size: min(218px, 58vw) auto, min(104px, 28vw) auto, 11px auto;
+    background-position: right 8px top 10px, right 14% bottom 132px, left 32% bottom 58px;
+    background-size: min(220px, 60vw) auto, min(112px, 30vw) auto, 11px auto;
     padding-bottom: 190px;
   }
 }

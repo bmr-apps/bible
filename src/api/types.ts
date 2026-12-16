@@ -201,6 +201,8 @@ export interface UserCard extends PublicUser {
   hide_follow_counts: boolean;
   is_following: boolean;
   is_followed_by: boolean;
+  /** 기수·교사 구분 — 명단(listMembers)·검색에서 채운다. 알 수 없으면 null. */
+  cohort?: "10기" | "11기" | "12기" | "교사" | null;
 }
 
 export interface UserSearchItem extends UserCard {

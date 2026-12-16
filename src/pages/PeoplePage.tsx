@@ -5,6 +5,7 @@ import type { FollowList, UserCard, UserSearchItem } from "../api/types";
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
 import { useAuth } from "../auth/AuthContext";
+import { COHORT_ORDER, type Cohort } from "../lib/cohort";
 import { formatPercent, nameWithNickname, roleLabel } from "../lib/format";
 import { ROUTES, personPath } from "../lib/routes";
 
@@ -16,11 +17,24 @@ const TAB_LABEL: Record<Tab, string> = {
   followers: "팔로워",
 };
 
+/** 전체 회원 명단의 묶음 필터 — 전체 / 10기 / 11기 / 12기 / 교사. */
+type Group = "all" | Cohort;
+const GROUP_ORDER: Group[] = ["all", ...COHORT_ORDER];
+const GROUP_LABEL: Record<Group, string> = {
+  all: "전체",
+  "10기": "10기",
+  "11기": "11기",
+  "12기": "12기",
+  교사: "교사",
+};
+
 export function PeoplePage() {
   const navigate = useNavigate();
   const { me } = useAuth();
   const { showToast } = useToast();
   const [tab, setTab] = useState<Tab>("search");
+  // 기수·교사 묶음 필터 — 회원이 180명쯤 되면 이름 찾기가 힘들어서 먼저 묶어 본다.
+  const [group, setGroup] = useState<Group>("all");
   const [query, setQuery] = useState("");
   // 처음 열면 검색어 없이도 전체 회원 명단을 보여 준다.
   const [members, setMembers] = useState<UserSearchItem[] | null>(null);
@@ -58,14 +72,23 @@ export function PeoplePage() {
   }, [loadMembers, loadFollows]);
 
   const needle = query.trim();
+  const groupCounts = useMemo(() => {
+    const counts: Record<Group, number> = { all: members?.length ?? 0, "10기": 0, "11기": 0, "12기": 0, 교사: 0 };
+    for (const member of members ?? []) {
+      if (member.cohort) counts[member.cohort] += 1;
+    }
+    return counts;
+  }, [members]);
+
   const results = useMemo(() => {
     if (!members) return null;
-    if (!needle) return members;
+    const byGroup = group === "all" ? members : members.filter((member) => member.cohort === group);
+    if (!needle) return byGroup;
     // 성명과 닉네임 어느 쪽으로 찾아도 나오게 한다.
-    return members.filter(
+    return byGroup.filter(
       (member) => member.display_name.includes(needle) || (member.nickname ?? "").includes(needle),
     );
-  }, [members, needle]);
+  }, [members, needle, group]);
 
   const toggleFollow = async (user: UserCard | UserSearchItem) => {
     setBusyId(user.id);
@@ -117,6 +140,7 @@ export function PeoplePage() {
           <div className="user-row-name">
             <Link to={personPath(user.id)}>{nameWithNickname(user)}</Link>
             <span className="chip subtle">{roleLabel(user.role)}</span>
+            {user.cohort && <span className="chip cohort-chip">{user.cohort}</span>}
           </div>
           <p className="muted small">
             {isMe ? "내 읽기표" : "읽기표 공개"}
@@ -213,6 +237,23 @@ export function PeoplePage() {
           )}
         </div>
 
+        {tab === "search" && (
+          <div className="group-filter" role="group" aria-label="기수·교사로 나눠 보기">
+            {GROUP_ORDER.map((key) => (
+              <button
+                key={key}
+                type="button"
+                className={`group-chip${group === key ? " active" : ""}`}
+                aria-pressed={group === key}
+                onClick={() => setGroup(key)}
+              >
+                {GROUP_LABEL[key]}
+                <span className="group-count">{groupCounts[key]}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
         {error && (
           <div className="alert alert-error" role="alert">
             <p>{error}</p>
@@ -240,9 +281,20 @@ export function PeoplePage() {
             )}
             {!loading && results && results.length === 0 && members && members.length > 0 && (
               <div className="empty">
-                <p>이 이름으로는 아무도 찾지 못했어요.</p>
-                <button type="button" className="text-btn" onClick={() => setQuery("")}>
-                  전체 명단 보기
+                <p>
+                  {needle
+                    ? `‘${needle}’로는 ${group === "all" ? "" : `${GROUP_LABEL[group]}에서 `}아무도 찾지 못했어요.`
+                    : `${GROUP_LABEL[group]}에 해당하는 사람이 아직 없어요.`}
+                </p>
+                <button
+                  type="button"
+                  className="text-btn"
+                  onClick={() => {
+                    setQuery("");
+                    if (!needle) setGroup("all");
+                  }}
+                >
+                  {needle ? "전체 명단 보기" : "전체 보기"}
                 </button>
               </div>
             )}
@@ -251,7 +303,7 @@ export function PeoplePage() {
                 <p className="muted small list-count">
                   {needle
                     ? `‘${needle}’로 찾은 ${results.length}명`
-                    : `함께 읽는 사람 ${results.length}명`}
+                    : `${group === "all" ? "함께 읽는 사람" : GROUP_LABEL[group]} ${results.length}명`}
                 </p>
                 <ul className="user-list">{results.map(renderRow)}</ul>
               </>

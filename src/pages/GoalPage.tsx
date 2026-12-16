@@ -12,7 +12,6 @@ import type {
   UserCard,
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
-import { ProgressRing } from "../components/ProgressRing";
 import { useToast } from "../components/Toast";
 import { isLegacyDefaultGoal } from "../lib/goals";
 import {
@@ -46,8 +45,11 @@ const PRESET_LABEL: Record<Preset, string> = {
 const PRESET_ORDER: Preset[] = ["custom", "old", "new", "all"];
 const TESTAMENT_LABEL: Record<string, string> = { old: "구약", new: "신약" };
 
-/** 목표 참여자·대화를 새로 읽는 간격(5~10초). */
-const POLL_MS = 7000;
+/** 목표 카드의 참여자 현황·목표 대화를 새로 읽는 간격(5~10초). */
+const POLL_MS = 8000;
+
+/** 카드 안 대화에 보여 줄 최근 메시지 수 — 카드가 길어지지 않게 최근 것만 보여 준다. */
+const CHAT_TAIL = 30;
 
 /** 목표 이름을 비우면 붙는 기본 이름. */
 const DEFAULT_NEW_TITLE = "";
@@ -181,15 +183,19 @@ export function GoalPage() {
   const [followers, setFollowers] = useState<UserCard[]>([]);
   const [following, setFollowing] = useState<UserCard[]>([]);
   const [joinedGoals, setJoinedGoals] = useState<JoinedGoal[]>([]);
-  const [selectedInvitees, setSelectedInvitees] = useState<Set<string>>(new Set());
-  const [inviteMessage, setInviteMessage] = useState("");
   const [inviteBusy, setInviteBusy] = useState<string | null>(null);
-  const [inviteGoalId, setInviteGoalId] = useState<string | null>(null);
 
-  const [participants, setParticipants] = useState<GoalParticipants | null>(null);
-  const [chat, setChat] = useState<GoalChat | null>(null);
-  const [chatBody, setChatBody] = useState("");
-  const [sending, setSending] = useState(false);
+  // 목표 카드마다 따로 여는 '함께 읽기 제안' 상자 — 어떤 목표의 상자를 열었는지, 고른 사람·한 마디.
+  const [inviteOpenFor, setInviteOpenFor] = useState<string | null>(null);
+  const [invitePick, setInvitePick] = useState<Record<string, Set<string>>>({});
+  const [inviteNote, setInviteNote] = useState<Record<string, string>>({});
+
+  // 목표 카드 안에서 보여 줄 참여자 현황·목표 대화 — 목표별로 따로 담는다(카드마다 자기 것).
+  const [board, setBoard] = useState<
+    Record<string, { participants: GoalParticipants | null; chat: GoalChat | null }>
+  >({});
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [sendingFor, setSendingFor] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -306,7 +312,9 @@ export function GoalPage() {
   }, [goals, joinedGoals, me]);
 
   const selectedCard = cards.find((card) => card.id === selectedId) ?? null;
-  const inviteGoal = goals.find((goal) => goal.id === inviteGoalId) ?? goals[0] ?? null;
+
+  // 화면에 뜬 목표 카드들 — 참여자 현황과 목표 대화를 카드마다 새로 읽는다.
+  const cardKey = cards.map((card) => card.id).join(",");
 
   // 초대할 수 있는 사람 — 내가 팔로우한 사람 + 나를 팔로우한 사람(겹치면 한 번만).
   const inviteCandidates = (() => {
@@ -325,39 +333,47 @@ export function GoalPage() {
     return rows;
   })();
 
-  // 고른 목표의 참여자 진행 현황 + 목표 대화를 7초마다 새로 읽는다.
+  // 목표 카드마다 참여자 진행 현황 + 목표 대화를 8초마다 새로 읽는다(카드 안에서 바로 보이게).
   useEffect(() => {
-    if (!selectedId) {
-      setParticipants(null);
-      setChat(null);
+    const ids = cardKey ? cardKey.split(",") : [];
+    if (ids.length === 0) {
+      setBoard({});
       return;
     }
     let cancelled = false;
-    // 목표를 바꾸면 이전 목표의 참여자·대화가 잠깐이라도 보이지 않게 비운다.
-    setParticipants(null);
-    setChat(null);
-    const loadTogether = async () => {
-      try {
-        const [progress, messages] = await Promise.all([
-          api.getGoalParticipants(selectedId),
-          api.getGoalChat(selectedId),
-        ]);
-        if (cancelled) return;
-        setParticipants(progress);
-        setChat(messages);
-      } catch {
-        /* 폴링 실패는 조용히 넘기고 다음 차례에 다시 시도한다 */
-      }
+    const loadBoard = async () => {
+      const rows = await Promise.all(
+        ids.map(async (id) => {
+          try {
+            const [progress, messages] = await Promise.all([
+              api.getGoalParticipants(id),
+              api.getGoalChat(id),
+            ]);
+            return [id, { participants: progress, chat: messages }] as const;
+          } catch {
+            /* 폴링 실패는 조용히 넘기고 다음 차례에 다시 시도한다 */
+            return null;
+          }
+        }),
+      );
+      if (cancelled) return;
+      setBoard((current) => {
+        const next: typeof current = { ...current };
+        for (const row of rows) {
+          if (row) next[row[0]] = row[1];
+        }
+        return next;
+      });
     };
-    void loadTogether();
+    void loadBoard();
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void loadTogether();
+      if (document.visibilityState === "visible") void loadBoard();
     }, POLL_MS);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [selectedId]);
+  }, [cardKey]);
 
   const range: Range = useRange ? { start: rangeStart, end: rangeEnd } : null;
   const preview = useMemo(
@@ -393,7 +409,6 @@ export function GoalPage() {
     if (card.mine) {
       setEditingId(card.id);
       setConfirmDelete(false);
-      setInviteGoalId(card.id);
     }
   };
 
@@ -465,7 +480,6 @@ export function GoalPage() {
         setGoals((current) => [created, ...current]);
         setEditingId(created.id);
         setSelectedId(created.id);
-        setInviteGoalId(created.id);
         showToast("새 목표를 만들었어요. 기존 목표는 그대로 남아 있어요.");
       }
       await refreshMe(); // 상단 진행률/홈 카드 갱신
@@ -487,7 +501,7 @@ export function GoalPage() {
       setConfirmDelete(false);
       setEditingId(next ? next.id : null);
       setSelectedId(next ? next.id : joinedGoals[0]?.goal.id ?? null);
-      if (next) setInviteGoalId(next.id);
+      if (next) setInviteOpenFor(null);
       else resetForm();
       await refreshMe();
       showToast("목표를 삭제했어요.");
@@ -528,16 +542,30 @@ export function GoalPage() {
     }
   };
 
-  const sendInvites = async () => {
-    if (!inviteGoal || selectedInvitees.size === 0) return;
-    setInviteBusy("send");
+  /** 목표 카드 하나의 참여자 현황만 다시 읽는다(초대·취소 직후). */
+  const refreshCard = async (goalId: string) => {
     try {
-      await api.inviteToGoal(inviteGoal.id, [...selectedInvitees], inviteMessage.trim() || undefined);
-      setSelectedInvitees(new Set());
-      setInviteMessage("");
-      if (selectedId === inviteGoal.id) {
-        setParticipants(await api.getGoalParticipants(inviteGoal.id));
-      }
+      const progress = await api.getGoalParticipants(goalId);
+      setBoard((current) => ({
+        ...current,
+        [goalId]: { participants: progress, chat: current[goalId]?.chat ?? null },
+      }));
+    } catch {
+      /* 다음 폴링에서 다시 읽는다 */
+    }
+  };
+
+  const sendInvites = async (goalId: string) => {
+    const picked = [...(invitePick[goalId] ?? [])];
+    if (picked.length === 0) return;
+    setInviteBusy(goalId);
+    try {
+      await api.inviteToGoal(goalId, picked, (inviteNote[goalId] ?? "").trim() || undefined);
+      setInvitePick((current) => ({ ...current, [goalId]: new Set() }));
+      setInviteNote((current) => ({ ...current, [goalId]: "" }));
+      setInviteOpenFor(null);
+      await refreshCard(goalId);
+      setInvitations((await api.getGoalInvitations()).items);
       showToast("함께 읽기 제안을 보냈어요.");
     } catch (caught) {
       showToast(caught instanceof ApiError ? caught.message : "제안을 보내지 못했어요.", {
@@ -548,38 +576,60 @@ export function GoalPage() {
     }
   };
 
-  const toggleInvitee = (userId: string) => {
-    setSelectedInvitees((current) => {
-      const next = new Set(current);
-      if (next.has(userId)) next.delete(userId);
-      else next.add(userId);
-      return next;
+  /** 아직 응답하지 않은 제안을 거둔다 — 초대한 사람만 취소할 수 있다. */
+  const cancelInvite = async (goalId: string, inviteeId: string, name: string) => {
+    setInviteBusy(`cancel:${goalId}:${inviteeId}`);
+    try {
+      await api.cancelGoalInvitation(goalId, inviteeId);
+      await refreshCard(goalId);
+      showToast(`${name}님께 보낸 제안을 취소했어요.`);
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : "제안을 취소하지 못했어요.", {
+        tone: "error",
+      });
+    } finally {
+      setInviteBusy(null);
+    }
+  };
+
+  const toggleInvitee = (goalId: string, userId: string) => {
+    setInvitePick((current) => {
+      const set = new Set(current[goalId] ?? []);
+      if (set.has(userId)) set.delete(userId);
+      else set.add(userId);
+      return { ...current, [goalId]: set };
     });
   };
 
-  const sendChat = async () => {
-    const body = chatBody.trim();
-    if (!selectedId || !body || sending) return;
-    setSending(true);
+  const sendChat = async (goalId: string) => {
+    const body = (drafts[goalId] ?? "").trim();
+    if (!body || sendingFor) return;
+    setSendingFor(goalId);
     try {
-      const message: GoalMessage = await api.sendGoalMessage(selectedId, body);
-      setChat((current) =>
-        current
-          ? { ...current, items: [...current.items, message] }
-          : {
-              goal_id: selectedId,
-              items: [message],
-              members: [],
+      const message: GoalMessage = await api.sendGoalMessage(goalId, body);
+      setDrafts((current) => ({ ...current, [goalId]: "" }));
+      setBoard((current) => {
+        const previous = current[goalId];
+        const items = previous?.chat?.items ?? [];
+        return {
+          ...current,
+          [goalId]: {
+            participants: previous?.participants ?? null,
+            chat: {
+              goal_id: goalId,
+              items: [...items, message],
+              members: previous?.chat?.members ?? [],
               server_time: message.created_at,
             },
-      );
-      setChatBody("");
+          },
+        };
+      });
     } catch (caught) {
       showToast(caught instanceof ApiError ? caught.message : "메시지를 보내지 못했어요.", {
         tone: "error",
       });
     } finally {
-      setSending(false);
+      setSendingFor(null);
     }
   };
 
@@ -590,6 +640,249 @@ export function GoalPage() {
     const book = books.find((item) => item.id === bookId);
     const count = book?.chapter_count ?? 1;
     return Array.from({ length: count }, (_, index) => index + 1);
+  };
+
+  /**
+   * 목표 카드 한 장 — 제목·진행률과 함께 그 목표만의 참여자별 달성률, 목표 전용 채팅방,
+   * 친구 초대(함께 읽기 제안)를 카드 안에 모두 담는다. [메시지] 탭의 1:1 대화와는 섞이지 않는다.
+   */
+  const renderGoalCard = (card: GoalCardModel) => {
+    const data = board[card.id];
+    const progress = data?.participants ?? null;
+    const chat = data?.chat ?? null;
+    const picked = invitePick[card.id] ?? new Set<string>();
+    const inviteOpen = inviteOpenFor === card.id;
+    const messages = chat ? chat.items.slice(-CHAT_TAIL) : [];
+    const on = card.id === selectedCard?.id;
+    const draft = drafts[card.id] ?? "";
+
+    return (
+      <article
+        key={card.id}
+        className={`goal-board-card${on ? " on" : ""}`}
+        aria-label={`${card.title} 목표`}
+      >
+        <header className="goal-board-head">
+          <div className="goal-board-titlerow">
+            <div>
+              <span className="chip subtle">
+                {card.mine ? "내 목표" : `${card.ownerName}님 목표`}
+              </span>
+              <h3 className="goal-board-title">{card.title}</h3>
+            </div>
+            {card.mine && (
+              <button type="button" className="text-btn" onClick={() => selectCard(card)}>
+                목표 수정
+              </button>
+            )}
+          </div>
+          <p className="goal-card-scope">{card.scopeLabel}</p>
+          <p className="muted small">
+            {formatKoDate(card.startDate)} — {formatKoDate(card.endDate)} ·{" "}
+            {daysLeftText(card.daysLeft)}
+          </p>
+          <div className="mini-track" aria-hidden="true">
+            <i style={{ width: `${Math.min(100, card.percent)}%` }} />
+          </div>
+          <div className="goal-card-figures">
+            <span>
+              {formatCount(card.completed)}/{formatCount(card.total)}장
+            </span>
+            <strong>{formatPercent(card.percent)}</strong>
+          </div>
+        </header>
+
+        <section className="goal-inline" aria-label={`${card.title} 참여자`}>
+          <div className="goal-inline-head">
+            <h4>함께 읽는 사람</h4>
+            <span className="muted small">8초마다 새로 고침</span>
+          </div>
+          {!progress ? (
+            <p className="muted small">참여자 정보를 불러오는 중…</p>
+          ) : (
+            <ul className="participant-list">
+              <li>
+                <div className="participant-name">
+                  <b>{progress.owner.display_name}</b>
+                  <span className="chip subtle">목표 만든 사람</span>
+                </div>
+                <div className="mini-track wide" aria-hidden="true">
+                  <i style={{ width: `${progress.goal.percent}%` }} />
+                </div>
+                <span className="participant-progress">
+                  {formatCount(progress.goal.completed_chapters)}/
+                  {formatCount(progress.goal.chapters_total)}장 ·{" "}
+                  {formatPercent(progress.goal.percent)}
+                </span>
+              </li>
+              {progress.participants.length === 0 ? (
+                <li className="muted small">아직 초대한 사람이 없어요.</li>
+              ) : (
+                progress.participants.map((participant) => (
+                  <li key={participant.user.id}>
+                    <div className="participant-name">
+                      <b>{participant.user.display_name}</b>
+                      <span className="chip subtle">
+                        {STATUS_LABEL[participant.status] ?? participant.status}
+                      </span>
+                    </div>
+                    <div className="mini-track wide" aria-hidden="true">
+                      <i style={{ width: `${participant.percent}%` }} />
+                    </div>
+                    <span className="participant-progress">
+                      {formatCount(participant.completed_chapters)}/
+                      {formatCount(participant.chapters_total)}장 ·{" "}
+                      {formatPercent(participant.percent)}
+                    </span>
+                    {card.mine && participant.status === "pending" && (
+                      <button
+                        type="button"
+                        className="text-btn"
+                        onClick={() =>
+                          void cancelInvite(
+                            card.id,
+                            participant.user.id,
+                            participant.user.display_name,
+                          )
+                        }
+                        disabled={inviteBusy === `cancel:${card.id}:${participant.user.id}`}
+                      >
+                        제안 취소
+                      </button>
+                    )}
+                  </li>
+                ))
+              )}
+            </ul>
+          )}
+        </section>
+
+        <section className="goal-inline" aria-label={`${card.title} 목표 대화`}>
+          <div className="goal-inline-head">
+            <h4>목표 대화</h4>
+            {chat && chat.members.length > 0 && (
+              <span className="muted small">
+                {chat.members.map((member) => member.display_name).join(", ")}
+              </span>
+            )}
+          </div>
+          <ul className="goal-chat-body inline" aria-label={`${card.title} 대화 내용`}>
+            {messages.length === 0 ? (
+              <li className="muted small">
+                아직 대화가 없어요. 함께 읽는 사람에게 첫 인사를 건네 보세요.
+              </li>
+            ) : (
+              messages.map((message) => (
+                <li key={message.id} className={`bubble-row${message.mine ? " mine" : ""}`}>
+                  <div className={`bubble${message.mine ? " mine" : ""}`}>
+                    {!message.mine && <p className="bubble-author">{message.sender_name}</p>}
+                    <p>{message.body}</p>
+                  </div>
+                  <span className="bubble-time">{formatRelativeTime(message.created_at)}</span>
+                </li>
+              ))
+            )}
+          </ul>
+          <form
+            className="goal-chat-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void sendChat(card.id);
+            }}
+          >
+            <input
+              type="text"
+              value={draft}
+              maxLength={2000}
+              onChange={(event) =>
+                setDrafts((current) => ({ ...current, [card.id]: event.target.value }))
+              }
+              placeholder="함께 읽는 사람에게 한마디"
+              aria-label={`${card.title} 대화 입력`}
+            />
+            <button
+              type="submit"
+              className="primary-btn small-btn"
+              disabled={!draft.trim() || sendingFor === card.id}
+            >
+              {sendingFor === card.id ? "보내는 중…" : "보내기"}
+            </button>
+          </form>
+        </section>
+
+        {card.mine && (
+          <section className="goal-inline" aria-label={`${card.title} 친구 초대`}>
+            <div className="goal-inline-head">
+              <h4>함께 읽기 제안</h4>
+              <span className="muted small">팔로우로 이어진 친구만</span>
+            </div>
+            {!inviteOpen ? (
+              <button
+                type="button"
+                className="secondary-btn small-btn"
+                onClick={() => setInviteOpenFor(card.id)}
+              >
+                ＋ 친구 초대
+              </button>
+            ) : (
+              <div className="goal-invite-box">
+                {inviteCandidates.length === 0 ? (
+                  <p className="muted small">
+                    아직 함께 읽을 친구가 없어요. [친구들] 화면에서 서로 팔로우하면(내가 팔로우한
+                    사람도, 나를 팔로우한 사람도) 초대할 수 있어요.
+                  </p>
+                ) : (
+                  <>
+                    <ul className="invitee-list">
+                      {inviteCandidates.map(({ user: candidate, relation }) => (
+                        <li key={candidate.id}>
+                          <label className="checkline">
+                            <input
+                              type="checkbox"
+                              checked={picked.has(candidate.id)}
+                              onChange={() => toggleInvitee(card.id, candidate.id)}
+                            />
+                            <span>{candidate.display_name}</span>
+                            <span className="muted small">
+                              {relation} · {roleLabel(candidate.role)}
+                            </span>
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                    <label className="field">
+                      <span>함께 보낼 한 마디 (선택)</span>
+                      <input
+                        type="text"
+                        maxLength={200}
+                        value={inviteNote[card.id] ?? ""}
+                        onChange={(event) =>
+                          setInviteNote((current) => ({ ...current, [card.id]: event.target.value }))
+                        }
+                        placeholder="같이 읽어 볼래?"
+                      />
+                    </label>
+                  </>
+                )}
+                <div className="action-row">
+                  <button
+                    type="button"
+                    className="primary-btn small-btn"
+                    onClick={() => void sendInvites(card.id)}
+                    disabled={picked.size === 0 || inviteBusy === card.id}
+                  >
+                    {inviteBusy === card.id ? "보내는 중…" : `제안 보내기 (${picked.size}명)`}
+                  </button>
+                  <button type="button" className="text-btn" onClick={() => setInviteOpenFor(null)}>
+                    닫기
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+      </article>
+    );
   };
 
   return (
@@ -619,54 +912,28 @@ export function GoalPage() {
 
       <section className="card panel" aria-labelledby="goal-list">
         <div className="panel-head">
-          <h2 id="goal-list">모든 목표</h2>
+          <h2 id="goal-list">나의 목표</h2>
           <span className="chip subtle">
             내 목표 {goals.length} · 함께 읽기 {joinedGoals.length}
           </span>
         </div>
+        <p className="muted small">
+          목표 카드마다 참여자별 달성률·목표 대화·친구 초대가 따로 들어 있어요. 목표는 여러 개를
+          동시에 둘 수 있고, 각 목표의 대화는 [메시지] 탭의 1:1 대화와 섞이지 않아요.
+        </p>
 
         {loading ? (
           <p className="muted">목표를 불러오는 중…</p>
         ) : cards.length === 0 ? (
           <div className="empty">
-            <p>아직 목표가 없어요. 오른쪽 폼에서 첫 목표를 만들어 보세요.</p>
+            <p>아직 목표가 없어요. 아래 폼에서 첫 목표를 만들어 보세요.</p>
           </div>
         ) : (
-          <div className="goal-cards">
-            {cards.map((card) => {
-              const on = card.id === selectedCard?.id;
-              return (
-                <button
-                  key={card.id}
-                  type="button"
-                  className={`goal-card${on ? " on" : ""}`}
-                  aria-pressed={on}
-                  aria-label={`${card.title} 목표 카드 — ${card.mine ? "내 목표" : `${card.ownerName}님 목표`}, ${formatPercent(card.percent)}`}
-                  onClick={() => selectCard(card)}
-                >
-                  <div className="goal-card-head">
-                    <span className="chip subtle">
-                      {card.mine ? "내 목표" : `${card.ownerName}님 목표`}
-                    </span>
-                  </div>
-                  <span className="goal-card-title">{card.title}</span>
-                  <span className="goal-card-scope">{card.scopeLabel}</span>
-                  <div className="mini-track" aria-hidden="true">
-                    <i style={{ width: `${Math.min(100, card.percent)}%` }} />
-                  </div>
-                  <div className="goal-card-figures">
-                    <span>
-                      {formatCount(card.completed)}/{formatCount(card.total)}장
-                    </span>
-                    <strong>{formatPercent(card.percent)}</strong>
-                  </div>
-                  <p className="goal-card-days muted small">{daysLeftText(card.daysLeft)}</p>
-                </button>
-              );
-            })}
+          <div className="goal-board">
+            {cards.map(renderGoalCard)}
             <button
               type="button"
-              className="goal-card add"
+              className="goal-card add goal-board-add"
               onClick={startNewGoal}
               aria-label="새 목표 만들기"
             >
@@ -677,79 +944,7 @@ export function GoalPage() {
         )}
       </section>
 
-      <div className="goal-layout">
-        <section className="card panel goal-summary" aria-labelledby="goal-current">
-          <div className="panel-head">
-            <h2 id="goal-current">선택한 목표</h2>
-            {selectedCard && (
-              <span className="chip">
-                {selectedCard.mine ? "내 목표" : `${selectedCard.ownerName}님 목표`}
-              </span>
-            )}
-          </div>
-
-          {selectedCard ? (
-            <>
-              <div className="goal-line">
-                <ProgressRing
-                  percent={selectedCard.percent}
-                  size={112}
-                  label={formatPercent(selectedCard.percent)}
-                />
-                <div className="goal-meta">
-                  <b>{selectedCard.title}</b>
-                  <p>
-                    {formatKoDate(selectedCard.startDate)} — {formatKoDate(selectedCard.endDate)}
-                  </p>
-                  <p className="muted">{daysLeftText(selectedCard.daysLeft)}</p>
-                </div>
-              </div>
-              <p className="goal-scope">
-                <span className="chip subtle">읽을 범위</span> {selectedCard.scopeLabel}
-              </p>
-              <dl className="goal-figures">
-                <div>
-                  <dt>범위 내 완독</dt>
-                  <dd>{formatCount(selectedCard.completed)}장</dd>
-                </div>
-                <div>
-                  <dt>범위 전체</dt>
-                  <dd>{formatCount(selectedCard.total)}장</dd>
-                </div>
-                <div>
-                  <dt>남은 장</dt>
-                  <dd>{formatCount(Math.max(0, selectedCard.total - selectedCard.completed))}장</dd>
-                </div>
-              </dl>
-              {selectedCard.mine ? (
-                <div className="action-row">
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    onClick={() => setEditingId(selectedCard.id)}
-                  >
-                    이 목표 수정
-                  </button>
-                </div>
-              ) : (
-                <p className="muted small">
-                  {selectedCard.ownerName}님이 만든 목표예요. 함께 읽는 사람은 진행률과 목표 대화를 볼
-                  수 있어요.
-                </p>
-              )}
-              <p className="muted small">
-                목표 진행률은 읽기표의 완료 장 중 목표 범위에 들어가는 장으로 계산해요. 목표를 바꿔도
-                읽기 기록은 그대로예요.
-              </p>
-            </>
-          ) : (
-            <div className="empty">
-              <p>목표 카드를 고르면 그 목표의 진행률과 범위가 여기에 보여요.</p>
-            </div>
-          )}
-        </section>
-
-        <section className="card panel" aria-labelledby="goal-form" ref={formRef}>
+      <section className="card panel" aria-labelledby="goal-form" ref={formRef}>
           <div className="panel-head">
             <h2 id="goal-form">{editingId ? "목표 수정" : "새 목표 만들기"}</h2>
             {editingId && (
@@ -980,7 +1175,6 @@ export function GoalPage() {
               ))}
           </div>
         </section>
-      </div>
 
       <section className="card panel" aria-labelledby="goal-invitations">
         <div className="panel-head">
@@ -1036,206 +1230,6 @@ export function GoalPage() {
         <p className="muted small">
           제안을 수락해도 서로의 읽기 기록은 바뀌지 않아요. 각자 자기 읽기표로 진행합니다.
         </p>
-      </section>
-
-      <section className="card panel" aria-labelledby="goal-together">
-        <div className="panel-head">
-          <h2 id="goal-together">함께 읽기</h2>
-          {participants && (
-            <span className="chip subtle">함께 {participants.participants.length + 1}명</span>
-          )}
-        </div>
-
-        {goals.length === 0 && joinedGoals.length === 0 ? (
-          <p className="muted">목표를 먼저 만들면 팔로우로 이어진 친구를 초대할 수 있어요.</p>
-        ) : (
-          <div className="together-layout">
-            <div className="invite-send">
-              <h3>친구 초대</h3>
-              {!inviteGoal ? (
-                <p className="muted small">내 목표를 만들면 함께 읽을 친구를 초대할 수 있어요.</p>
-              ) : (
-                <>
-                  {goals.length > 1 && (
-                    <label className="field">
-                      <span>초대할 내 목표</span>
-                      <select
-                        value={inviteGoal.id}
-                        onChange={(event) => setInviteGoalId(event.target.value)}
-                        aria-label="초대할 내 목표"
-                      >
-                        {goals.map((goal) => (
-                          <option key={goal.id} value={goal.id}>
-                            {goal.title}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
-                  {inviteCandidates.length === 0 ? (
-                    <p className="muted small">
-                      아직 함께 읽을 친구가 없어요. 친구들 화면에서 서로 팔로우하면(내가 팔로우한
-                      사람도, 나를 팔로우한 사람도) 초대할 수 있어요.
-                    </p>
-                  ) : (
-                    <>
-                      <ul className="invitee-list">
-                        {inviteCandidates.map(({ user: candidate, relation }) => (
-                          <li key={candidate.id}>
-                            <label className="checkline">
-                              <input
-                                type="checkbox"
-                                checked={selectedInvitees.has(candidate.id)}
-                                onChange={() => toggleInvitee(candidate.id)}
-                              />
-                              <span>{candidate.display_name}</span>
-                              <span className="muted small">
-                                {relation} · {roleLabel(candidate.role)}
-                              </span>
-                            </label>
-                          </li>
-                        ))}
-                      </ul>
-                      <label className="field">
-                        <span>함께 보낼 한 마디 (선택)</span>
-                        <input
-                          type="text"
-                          maxLength={200}
-                          value={inviteMessage}
-                          onChange={(event) => setInviteMessage(event.target.value)}
-                          placeholder="같이 읽어 볼래?"
-                        />
-                      </label>
-                      <button
-                        type="button"
-                        className="primary-btn"
-                        onClick={() => void sendInvites()}
-                        disabled={selectedInvitees.size === 0 || inviteBusy === "send"}
-                      >
-                        {inviteBusy === "send" ? "보내는 중…" : `제안 보내기 (${selectedInvitees.size}명)`}
-                      </button>
-                    </>
-                  )}
-                </>
-              )}
-            </div>
-
-            <div className="participant-panel">
-              <h3>
-                참여자 진행 현황 <span className="muted small">7초마다 새로 고침</span>
-              </h3>
-              {!selectedCard ? (
-                <p className="muted small">위에서 목표를 고르면 참여자 현황이 보여요.</p>
-              ) : !participants ? (
-                <p className="muted small">참여자 정보를 불러오는 중…</p>
-              ) : (
-                <ul className="participant-list">
-                  <li>
-                    <div className="participant-name">
-                      <b>{participants.owner.display_name}</b>
-                      <span className="chip subtle">목표 만든 사람</span>
-                    </div>
-                    <div className="mini-track wide" aria-hidden="true">
-                      <i style={{ width: `${participants.goal.percent}%` }} />
-                    </div>
-                    <span className="participant-progress">
-                      {formatCount(participants.goal.completed_chapters)}/
-                      {formatCount(participants.goal.chapters_total)}장 ·{" "}
-                      {formatPercent(participants.goal.percent)}
-                    </span>
-                  </li>
-                  {participants.participants.length === 0 ? (
-                    <li className="muted small">아직 초대한 사람이 없어요.</li>
-                  ) : (
-                    participants.participants.map((participant) => (
-                      <li key={participant.user.id}>
-                        <div className="participant-name">
-                          <b>{participant.user.display_name}</b>
-                          <span className="chip subtle">
-                            {STATUS_LABEL[participant.status] ?? participant.status}
-                          </span>
-                        </div>
-                        <div className="mini-track wide" aria-hidden="true">
-                          <i style={{ width: `${participant.percent}%` }} />
-                        </div>
-                        <span className="participant-progress">
-                          {formatCount(participant.completed_chapters)}/
-                          {formatCount(participant.chapters_total)}장 ·{" "}
-                          {formatPercent(participant.percent)}
-                        </span>
-                      </li>
-                    ))
-                  )}
-                </ul>
-              )}
-              <p className="muted small">
-                진행률은 목표 범위 안에서 각자 읽은 장으로 계산해요. 남의 기록을 대신 체크할 수는
-                없어요.
-              </p>
-            </div>
-          </div>
-        )}
-      </section>
-
-      <section className="card panel goal-chat" aria-labelledby="goal-chat">
-        <div className="panel-head">
-          <h2 id="goal-chat">목표 대화</h2>
-          {selectedCard && (
-            <span className="chip subtle">
-              {selectedCard.mine
-                ? selectedCard.title
-                : `${selectedCard.ownerName}님 · ${selectedCard.title}`}
-            </span>
-          )}
-        </div>
-
-        {!selectedCard ? (
-          <p className="muted">목표를 고르면 함께 읽는 사람들과 이곳에서 이야기할 수 있어요.</p>
-        ) : (
-          <>
-            <ul className="goal-chat-body" aria-label="목표 대화 내용">
-              {!chat || chat.items.length === 0 ? (
-                <li className="muted small">
-                  아직 대화가 없어요. 함께 읽는 사람에게 첫 인사를 건네 보세요.
-                </li>
-              ) : (
-                chat.items.map((message) => (
-                  <li key={message.id} className={`bubble-row${message.mine ? " mine" : ""}`}>
-                    <div className={`bubble${message.mine ? " mine" : ""}`}>
-                      {!message.mine && <p className="bubble-author">{message.sender_name}</p>}
-                      <p>{message.body}</p>
-                    </div>
-                    <span className="bubble-time">{formatRelativeTime(message.created_at)}</span>
-                  </li>
-                ))
-              )}
-            </ul>
-            <form
-              className="goal-chat-form"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void sendChat();
-              }}
-            >
-              <input
-                type="text"
-                value={chatBody}
-                maxLength={2000}
-                onChange={(event) => setChatBody(event.target.value)}
-                placeholder="함께 읽는 사람에게 한마디"
-                aria-label="목표 대화 입력"
-              />
-              <button type="submit" className="primary-btn small-btn" disabled={!chatBody.trim() || sending}>
-                {sending ? "보내는 중…" : "보내기"}
-              </button>
-            </form>
-            {chat && chat.members.length > 0 && (
-              <p className="muted small">
-                참여자 {chat.members.map((member) => member.display_name).join(", ")}
-              </p>
-            )}
-          </>
-        )}
       </section>
     </div>
   );

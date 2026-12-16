@@ -4,6 +4,7 @@ import { supabase } from '../supabase.js';
 import { BOOKS, TOTAL_CHAPTERS, TRANSLATION, type BookMeta } from './catalog';
 import { normalizeScopeInput, resolveScope, scopeMetrics, type ScopeSpec } from './scope';
 import { APP_VERSION } from '../lib/settings';
+import { cohortsOf } from '../lib/cohort';
 import type {
   Book,
   BookBulk,
@@ -816,7 +817,11 @@ export const api = {
       allFollows(),
       progressCounts(rows.map((row) => row.user_id)),
     ]);
-    const items = rows.map((row) => cardOf(row, user.id, follows, counts) as UserSearchItem);
+    // 기수·교사 구분 — 공개 저장소에 원문을 두지 않으려고 이메일 해시 표로 판단한다.
+    const cohorts = await cohortsOf(rows);
+    const items = rows.map(
+      (row, index) => ({ ...cardOf(row, user.id, follows, counts), cohort: cohorts[index] }) as UserSearchItem,
+    );
     return { total: items.length, items };
   },
 
@@ -835,7 +840,14 @@ export const api = {
     if (error) fail(error, '사용자를 찾지 못했습니다.');
     const rows = (data ?? []) as ProfileRow[];
     const [follows, counts] = await Promise.all([allFollows(), progressCounts(rows.map((row) => row.user_id))]);
-    return { query: needle, items: rows.map((row) => cardOf(row, user.id, follows, counts) as UserSearchItem) };
+    const cohorts = await cohortsOf(rows);
+    return {
+      query: needle,
+      items: rows.map(
+        (row, index) =>
+          ({ ...cardOf(row, user.id, follows, counts), cohort: cohorts[index] }) as UserSearchItem,
+      ),
+    };
   },
 
   async getUserProfile(userId: string): Promise<PublicProfile> {
@@ -1153,6 +1165,19 @@ export const api = {
       .eq('invitee_id', user.id);
     if (error) fail(error, '응답하지 못했습니다.');
     return api.getGoalInvitations();
+  },
+
+  /** 내가 보낸(아직 응답 없는) 함께 읽기 제안을 거둔다 — 초대한 사람만 취소할 수 있다. */
+  async cancelGoalInvitation(goalId: string, inviteeId: string): Promise<void> {
+    const user = await authUser();
+    const { error } = await db
+      .from('goal_invitations')
+      .delete()
+      .eq('goal_id', goalId)
+      .eq('invitee_id', inviteeId)
+      .eq('inviter_id', user.id)
+      .eq('status', 'pending');
+    if (error) fail(error, '제안을 취소하지 못했습니다.');
   },
 
   async getGoalParticipants(goalId: string): Promise<GoalParticipants> {

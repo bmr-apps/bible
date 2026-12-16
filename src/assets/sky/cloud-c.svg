@@ -1,16 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 282.79 148.79" width="282.79" height="148.79">
-  <g opacity="0.8">
-    <g fill="none" stroke="#c1cfe0" stroke-width="6.79">
-      <circle cx="56.39" cy="82.39" r="52"/>
-      <circle cx="141.39" cy="82.39" r="62"/>
-      <circle cx="226.39" cy="90.39" r="52"/>
-      <circle cx="131.39" cy="50.39" r="46"/>
-    </g>
-    <g fill="#ffffff">
-      <circle cx="56.39" cy="82.39" r="52"/>
-      <circle cx="141.39" cy="82.39" r="62"/>
-      <circle cx="226.39" cy="90.39" r="52"/>
-      <circle cx="131.39" cy="50.39" r="46"/>
-    </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 246.6 65.76" width="246.6" height="65.76" preserveAspectRatio="xMidYMid meet" role="img" aria-label="구름">
+  <defs>
+    <linearGradient id="cloud-c-fill" x1="0" y1="-4.88" x2="0" y2="60.88" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.55" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e7f1fc"/>
+    </linearGradient>
+    <filter id="cloud-c-soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="2"/>
+    </filter>
+  </defs>
+  <g opacity="0.92" filter="url(#cloud-c-soft)" fill="url(#cloud-c-fill)">
+    <ellipse cx="31.3" cy="47.44" rx="25.3" ry="12.32"/>
+    <ellipse cx="65.8" cy="36.24" rx="34.5" ry="23.52"/>
+    <ellipse cx="102.6" cy="40.72" rx="32.2" ry="19.04"/>
+    <ellipse cx="139.4" cy="32.88" rx="34.5" ry="26.88"/>
+    <ellipse cx="176.2" cy="38.48" rx="32.2" ry="21.28"/>
+    <ellipse cx="213" cy="45.2" rx="27.6" ry="14.56"/>
+    <ellipse cx="125.6" cy="50.8" rx="69" ry="8.96"/>
   </g>
 </svg>

@@ -85,7 +85,7 @@ function fail(error: { message?: string; code?: string; details?: string } | nul
   if (error?.code === '42501' || /permission denied|row-level security/i.test(message)) {
     // 화면에는 짧게 알리고, 원인은 콘솔에 남긴다.
     console.error('[bible] 권한 오류', error?.code, message);
-    throw new ApiError(403, 'not_allowed', `이 작업을 할 수 없어요. @bmrschool.org 계정으로 로그인했는지 확인해 주세요. [debug ${error?.code}: ${message}]`);
+    throw new ApiError(403, 'not_allowed', '이 작업을 할 수 없어요. @bmrschool.org 계정으로 로그인했는지 확인해 주세요.');
   }
   if (error?.code === '23505') {
     throw new ApiError(409, 'duplicate', '이미 있는 기록이에요.');
@@ -1409,10 +1409,9 @@ export const api = {
   // ── 묵상 나눔 ────────────────────────────────────────────────
 
   async listMeditations(): Promise<MeditationList> {
-    // 작성자 정보를 가린 보기(bible.meditation_feed)로 읽는다 — 익명 글의 실제 작성자는 내려오지 않는다.
+    // 작성자 정보를 가려 주는 DB 함수(bible.meditation_feed)로 읽는다 — 익명 글의 실제 작성자는 내려오지 않는다.
     const { data, error } = await db
-      .from('meditation_feed')
-      .select('*')
+      .rpc('meditation_feed')
       .order('created_at', { ascending: false })
       .limit(200);
     if (error) fail(error, '묵상 나눔을 불러오지 못했어요.');
@@ -1440,7 +1439,7 @@ export const api = {
     const clean = cleanMeditation(input);
     // 고칠 수 있는 글인지(내 글인지)는 보기에서 확인한다 — 원본 표에서는 작성자 id 를 읽을 수 없다.
     const { data: current, error: readError } = await db
-      .from('meditation_feed')
+      .rpc('meditation_feed')
       .select('edited_count, mine')
       .eq('id', postId)
       .maybeSingle();
@@ -1552,13 +1551,14 @@ export const api = {
     const followingIds = follows.filter((f) => f.follower_id === user.id).map((f) => f.followed_id);
     if (followingIds.length === 0) return 0;
     // 익명 글은 작성자 id 가 가려져 오므로(관리자·본인 제외) 이 수에 들어가지 않는다.
-    const { count, error } = await db
-      .from('meditation_feed')
-      .select('id', { count: 'exact', head: true })
+    const { data, error } = await db
+      .rpc('meditation_feed')
+      .select('id')
       .in('author_id', followingIds)
-      .gt('created_at', since);
+      .gt('created_at', since)
+      .limit(500);
     if (error) fail(error, '팔로잉 새 묵상을 확인하지 못했어요.');
-    return count ?? 0;
+    return ((data ?? []) as { id: string }[]).length;
   },
 
   // ── 친구 응원(👏) ───────────────────────────────────────────
@@ -1658,10 +1658,11 @@ export const api = {
     const user = await authUser();
     const [posts, comments] = await Promise.all([
       db
-        .from('meditation_feed')
-        .select('id', { count: 'exact', head: true })
+        .rpc('meditation_feed')
+        .select('id')
         .eq('mine', false)
-        .gt('created_at', since),
+        .gt('created_at', since)
+        .limit(500),
       db
         .from('meditation_comments')
         .select('id', { count: 'exact', head: true })
@@ -1670,7 +1671,7 @@ export const api = {
     ]);
     if (posts.error) fail(posts.error, '새 묵상 소식을 확인하지 못했어요.');
     if (comments.error) fail(comments.error, '새 묵상 소식을 확인하지 못했어요.');
-    return (posts.count ?? 0) + (comments.count ?? 0);
+    return ((posts.data ?? []) as { id: string }[]).length + (comments.count ?? 0);
   },
 
   /** 오늘 다른 사람이 남긴 감사 중 이 시각 뒤에 올라온 수 */
@@ -2025,8 +2026,7 @@ async function meditationOut(rows: MeditationRow[]): Promise<MeditationPost[]> {
 
 async function meditationDetail(postId: string): Promise<MeditationPostDetail> {
   const { data, error } = await db
-    .from('meditation_feed')
-    .select('*')
+    .rpc('meditation_feed')
     .eq('id', postId)
     .maybeSingle();
   if (error) fail(error, '묵상 글을 불러오지 못했어요.');

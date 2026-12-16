@@ -45,6 +45,7 @@
   var frames = [].slice.call(document.querySelectorAll('iframe'));
   function apply(frame) {
     try {
+      frame.contentDocument.documentElement.style.scrollbarWidth = 'none';
       var y = Number(frame.dataset.scroll || 0);
       if (frame.contentWindow && Math.abs(frame.contentWindow.scrollY - y) > 1) frame.contentWindow.scrollTo(0, y);
     } catch (e) {}

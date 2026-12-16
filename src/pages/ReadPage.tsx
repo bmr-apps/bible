@@ -279,7 +279,7 @@ export function ReadPage() {
             </p>
             <h2 id="reader-title">
               {nameFor(content?.book ?? currentBook) || bi("성경", "Bible")}
-              {bi(` ${chapterNumber}장`, ` ${chapterNumber}`)}
+              {` ${chapterNumber}${bibleLang === "en" ? "" : "장"}`}
             </h2>
           </div>
           <div className="reader-nav">

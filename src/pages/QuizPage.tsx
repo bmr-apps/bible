@@ -9,7 +9,7 @@ import type {
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
-import { formatKoDateWithDay } from "../lib/format";
+import { countText, formatKoDateWithDay } from "../lib/format";
 import { tpl, bi } from "../lib/i18n";
 
 const CHOICE_MARKS = ["①", "②", "③", "④"];
@@ -458,7 +458,7 @@ function QuizManager() {
 
       <div className="panel-head sub-head">
         <h3>등록된 문제</h3>
-        <span className="chip">{rows.length}개</span>
+        <span className="chip">{countText(rows.length, "questions")}</span>
       </div>
 
       {loading && <p className="muted small">불러오는 중…</p>}

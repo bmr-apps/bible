@@ -16,7 +16,13 @@ import type {
 } from "../api/types";
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
-import { chapterHref, formatKoDateWithDay, formatRelativeTime } from "../lib/format";
+import {
+  chapterHref,
+  chapterLabel,
+  countText,
+  formatKoDateWithDay,
+  formatRelativeTime,
+} from "../lib/format";
 import { ROUTES, meditationPath, personPath } from "../lib/routes";
 import { tpl, bi } from "../lib/i18n";
 
@@ -630,7 +636,7 @@ function MeditationComposer({ initial, onDone, onCancel, submitLabel }: Composer
             <option value="">{book ? "장 선택" : "권 먼저"}</option>
             {chapters.map((number) => (
               <option key={number} value={number}>
-                {number}장
+                {chapterLabel(number)}
               </option>
             ))}
           </select>
@@ -963,7 +969,7 @@ export function MeditationDetailPage() {
           <section className="card panel" aria-label="댓글">
             <div className="panel-head">
               <h2>댓글</h2>
-              <span className="chip subtle">{post.comments.length}개</span>
+              <span className="chip subtle">{countText(post.comments.length, "comments")}</span>
             </div>
 
             {post.comments.length === 0 && (

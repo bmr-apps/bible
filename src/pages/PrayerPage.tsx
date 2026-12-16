@@ -4,7 +4,7 @@ import { api, ApiError } from "../api/client";
 import type { PrayerInput, PrayerRequest } from "../api/types";
 import { Avatar } from "../components/Avatar";
 import { useToast } from "../components/Toast";
-import { formatRelativeTime } from "../lib/format";
+import { countText, formatRelativeTime } from "../lib/format";
 import { personPath } from "../lib/routes";
 import { tpl, bi } from "../lib/i18n";
 
@@ -227,7 +227,7 @@ export function PrayerPage() {
                 팔로잉
               </button>
             </div>
-            <span className="chip">{visibleItems.length}개</span>
+            <span className="chip">{countText(visibleItems.length, "requests")}</span>
           </div>
         </div>
 

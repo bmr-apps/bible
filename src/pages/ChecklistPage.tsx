@@ -262,14 +262,19 @@ export function ChecklistPage() {
         </div>
         <div className="summary-split">
           <p>
-            구약 <b>{progress.old.completed.toLocaleString("ko-KR")}</b> / {progress.old.total.toLocaleString("ko-KR")}장
-            <span>{formatPercent(progress.old.percent)}</span>
+            {bi("구약", "Old Testament")} <b>{progress.old.completed.toLocaleString("ko-KR")}</b> /{" "}
+            {progress.old.total.toLocaleString("ko-KR")}
+            {bi("장", " chapters")} <span>{formatPercent(progress.old.percent)}</span>
           </p>
           <p>
-            신약 <b>{progress.new.completed.toLocaleString("ko-KR")}</b> / {progress.new.total.toLocaleString("ko-KR")}장
-            <span>{formatPercent(progress.new.percent)}</span>
+            {bi("신약", "New Testament")} <b>{progress.new.completed.toLocaleString("ko-KR")}</b> /{" "}
+            {progress.new.total.toLocaleString("ko-KR")}
+            {bi("장", " chapters")} <span>{formatPercent(progress.new.percent)}</span>
           </p>
-          <p className="muted">최근 완료일 {formatKoDate(progress.last_completed_at)}</p>
+          <p className="muted">
+            {bi("최근 완료일 ", "Last read on ")}
+            {formatKoDate(progress.last_completed_at)}
+          </p>
         </div>
       </div>
 

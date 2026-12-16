@@ -4,12 +4,12 @@ import { api, ApiError } from "../api/client";
 import type { Book, ChapterContent } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
-import { chapterHref, formatPercent } from "../lib/format";
+import { chapterHref, chapterLabel, formatPercent } from "../lib/format";
 import { ROUTES, readPath } from "../lib/routes";
 import { READER_SIZES, readerPx } from "../lib/settings";
 import { useSettings } from "../settings/SettingsContext";
 import { tpl, bi } from "../lib/i18n";
-import { BOOKS, type BibleLang } from "../api/catalog";
+import { BOOKS, bookNameEn, type BibleLang } from "../api/catalog";
 import { local } from "../store.js";
 
 function neighbor(
@@ -228,7 +228,7 @@ export function ReadPage() {
           </select>
         </label>
         <label className="field">
-          <span>장</span>
+          <span>{bi("장", "Chapter")}</span>
           <select
             value={chapterNumber}
             onChange={(event) => selectChapter(bookId, Number(event.target.value))}
@@ -237,7 +237,7 @@ export function ReadPage() {
             {Array.from({ length: currentBook?.chapter_count ?? 1 }, (_, index) => index + 1).map(
               (number) => (
                 <option key={number} value={number}>
-                  {number}장
+                  {chapterLabel(number)}
                 </option>
               ),
             )}
@@ -253,7 +253,7 @@ export function ReadPage() {
                   ? Math.round((currentBook.completed_chapters.length / currentBook.chapter_count) * 1000) / 10
                   : 0,
               )})`,
-              `${nameFor(currentBook)} · ${currentBook.chapter_count} chapters · ${
+              `${bookNameEn(currentBook.id, currentBook.name_ko)} · ${currentBook.chapter_count} chapters · ${
                 currentBook.completed_chapters.length
               } read (${formatPercent(
                 currentBook.chapter_count

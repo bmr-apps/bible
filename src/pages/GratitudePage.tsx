@@ -18,7 +18,7 @@ import type {
 import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
-import { formatKoDateWithDay } from "../lib/format";
+import { countText, formatKoDateWithDay } from "../lib/format";
 import { tpl, bi } from "../lib/i18n";
 
 // 오늘의 말씀 — 정확히 두 줄로 끊어 보여 준다.
@@ -580,7 +580,9 @@ export function GratitudePage() {
                     팔로잉
                   </button>
                 </div>
-                <span className="chip subtle">오늘 {feed?.total ?? 0}개</span>
+                <span className="chip subtle">
+                  {bi(`오늘 ${feed?.total ?? 0}개`, `${feed?.total ?? 0} today`)}
+                </span>
               </div>
             </div>
 
@@ -769,7 +771,7 @@ export function GratitudePage() {
               <div key={past.date} className="gratitude-history-day">
                 <div className="panel-head sub-head">
                   <h3>{formatKoDateWithDay(past.date)}</h3>
-                  <span className="muted small">{past.total}개</span>
+                  <span className="muted small">{countText(past.total, "entries")}</span>
                 </div>
                 <ul className="gratitude-list">
                   {past.items.map((entry) => (

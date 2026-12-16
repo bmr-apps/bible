@@ -6,7 +6,7 @@ import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
 import { formatRelativeTime } from "../lib/format";
 import { ROUTES, messagePath, personPath } from "../lib/routes";
-import { tpl } from "../lib/i18n";
+import { bi, tpl } from "../lib/i18n";
 
 export function MessagesPage() {
   const { conversationId } = useParams();
@@ -196,7 +196,11 @@ export function MessagesPage() {
               </Link>
               <div>
                 <strong>{thread?.partner.display_name ?? active?.partner.display_name ?? "대화"}</strong>
-                {active && <p className="muted small">읽지 않은 메시지 {active.unread_count}개</p>}
+                {active && (
+                  <p className="muted small">
+                    {bi(`읽지 않은 메시지 ${active.unread_count}개`, `${active.unread_count} unread messages`)}
+                  </p>
+                )}
               </div>
               <Link
                 className="text-link"

@@ -80,6 +80,11 @@ export const BOOKS: BookMeta[] = [
   { id: 'rev', canonical_code: 'rev', name_ko: '요한계시록', testament: 'new', canonical_order: 66, chapter_count: 22, name_en: 'Revelation' },
 ];
 
+/** 권 아이디로 영어 이름 — 없는 권이면 주어진 이름을 그대로 돌려준다. */
+export function bookNameEn(bookId: string, fallback = ''): string {
+  return BOOKS.find((book) => book.id === bookId)?.name_en ?? fallback;
+}
+
 export const TOTAL_CHAPTERS = 1189;
 export const TRANSLATION = {
   code: 'kor_rr',

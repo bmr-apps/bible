@@ -239,7 +239,7 @@ export function PersonPage() {
                 <p className="stat-label">전체 완독</p>
                 <p className="stat-value">
                   <b>{progress.total.completed.toLocaleString("ko-KR")}</b>
-                  <span> / {progress.total.total.toLocaleString("ko-KR")}장</span>
+                  <span> / {progress.total.total.toLocaleString("ko-KR")}{bi("장", " chapters")}</span>
                 </p>
                 <p className="stat-sub">{formatPercent(progress.total.percent)} 진행</p>
               </div>
@@ -250,7 +250,7 @@ export function PersonPage() {
                 <p className="stat-label">구약</p>
                 <p className="stat-value">
                   <b>{progress.old.completed.toLocaleString("ko-KR")}</b>
-                  <span> / {progress.old.total.toLocaleString("ko-KR")}장</span>
+                  <span> / {progress.old.total.toLocaleString("ko-KR")}{bi("장", " chapters")}</span>
                 </p>
                 <p className="stat-sub">{formatPercent(progress.old.percent)} 진행</p>
               </div>
@@ -261,7 +261,7 @@ export function PersonPage() {
                 <p className="stat-label">신약</p>
                 <p className="stat-value">
                   <b>{progress.new.completed.toLocaleString("ko-KR")}</b>
-                  <span> / {progress.new.total.toLocaleString("ko-KR")}장</span>
+                  <span> / {progress.new.total.toLocaleString("ko-KR")}{bi("장", " chapters")}</span>
                 </p>
                 <p className="stat-sub">{formatPercent(progress.new.percent)} 진행</p>
               </div>

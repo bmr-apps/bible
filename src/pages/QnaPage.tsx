@@ -5,7 +5,7 @@ import type { QnaAnswer, QnaQuestion, QnaQuestionInput } from "../api/types";
 import { Avatar } from "../components/Avatar";
 import { useToast } from "../components/Toast";
 import { useAuth } from "../auth/AuthContext";
-import { formatKoDateWithDay, formatRelativeTime } from "../lib/format";
+import { countText, formatKoDateWithDay, formatRelativeTime } from "../lib/format";
 import { ROUTES, personPath, qnaPath } from "../lib/routes";
 import { bi } from "../lib/i18n";
 
@@ -137,7 +137,7 @@ export function QnaPage() {
                 </button>
               ))}
             </div>
-            <span className="chip">{visible.length}개</span>
+            <span className="chip">{countText(visible.length, "questions")}</span>
           </div>
         </div>
 
@@ -549,7 +549,7 @@ export function QnaDetailPage() {
           <section className="card panel" aria-label="답변">
             <div className="panel-head">
               <h2>답변</h2>
-              <span className="chip subtle">{answers.length}개</span>
+              <span className="chip subtle">{countText(answers.length, "answers")}</span>
             </div>
 
             {answers.length === 0 && (

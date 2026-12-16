@@ -10,6 +10,7 @@ import { isLegacyDefaultGoal } from "../lib/goals";
 import {
   callName,
   chapterHref,
+  chapterLabel,
   daysLeftText,
   formatKoDate,
   formatKoDateWithDay,
@@ -19,6 +20,7 @@ import {
   todayIso,
 } from "../lib/format";
 import { ROUTES } from "../lib/routes";
+import { bookNameEn } from "../api/catalog";
 import { bi, tpl } from "../lib/i18n";
 
 export function HomePage() {
@@ -111,9 +113,9 @@ export function HomePage() {
             <p className="stat-label">전체 완독</p>
             <p className="stat-value">
               <b>{progress.total.completed.toLocaleString("ko-KR")}</b>
-              <span> / {progress.total.total.toLocaleString("ko-KR")}장</span>
+              <span> / {progress.total.total.toLocaleString("ko-KR")}{bi("장", " chapters")}</span>
             </p>
-            <p className="stat-sub">{formatPercent(progress.total.percent)} 진행</p>
+            <p className="stat-sub">{bi(`${formatPercent(progress.total.percent)} 진행`, `Progress ${formatPercent(progress.total.percent)}`)}</p>
           </div>
           <ProgressRing percent={progress.total.percent} size={78} label={formatPercent(progress.total.percent)} />
         </article>
@@ -122,9 +124,9 @@ export function HomePage() {
             <p className="stat-label">구약</p>
             <p className="stat-value">
               <b>{progress.old.completed.toLocaleString("ko-KR")}</b>
-              <span> / {progress.old.total.toLocaleString("ko-KR")}장</span>
+              <span> / {progress.old.total.toLocaleString("ko-KR")}{bi("장", " chapters")}</span>
             </p>
-            <p className="stat-sub">{formatPercent(progress.old.percent)} 진행</p>
+            <p className="stat-sub">{bi(`${formatPercent(progress.old.percent)} 진행`, `Progress ${formatPercent(progress.old.percent)}`)}</p>
           </div>
           <ProgressRing percent={progress.old.percent} size={78} tone="blue" label={formatPercent(progress.old.percent)} />
         </article>
@@ -133,9 +135,9 @@ export function HomePage() {
             <p className="stat-label">신약</p>
             <p className="stat-value">
               <b>{progress.new.completed.toLocaleString("ko-KR")}</b>
-              <span> / {progress.new.total.toLocaleString("ko-KR")}장</span>
+              <span> / {progress.new.total.toLocaleString("ko-KR")}{bi("장", " chapters")}</span>
             </p>
-            <p className="stat-sub">{formatPercent(progress.new.percent)} 진행</p>
+            <p className="stat-sub">{bi(`${formatPercent(progress.new.percent)} 진행`, `Progress ${formatPercent(progress.new.percent)}`)}</p>
           </div>
           <ProgressRing percent={progress.new.percent} size={78} tone="pink" label={formatPercent(progress.new.percent)} />
         </article>
@@ -153,8 +155,8 @@ export function HomePage() {
           {next ? (
             <Link to={nextHref} className="continue-card">
               <div>
-                <p className="continue-book">{next.book_name}</p>
-                <p className="continue-chapter">{next.chapter_number}장</p>
+                <p className="continue-book">{bi(next.book_name, bookNameEn(next.book_id, next.book_name))}</p>
+                <p className="continue-chapter">{chapterLabel(next.chapter_number)}</p>
               </div>
               <span className="continue-arrow" aria-hidden="true">
                 →
@@ -188,7 +190,8 @@ export function HomePage() {
                 <li key={`${item.book_id}-${item.chapter_number}`}>
                   <Link to={chapterHref(item.book_id, item.chapter_number)}>
                     <span className="recent-name">
-                      {item.book_name} <b>{item.chapter_number}장</b>
+                      {bi(item.book_name, bookNameEn(item.book_id, item.book_name))}{" "}
+                      <b>{chapterLabel(item.chapter_number)}</b>
                     </span>
                     <span className="recent-time">{formatRelativeTime(item.completed_at)}</span>
                   </Link>

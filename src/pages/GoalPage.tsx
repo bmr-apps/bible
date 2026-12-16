@@ -17,6 +17,7 @@ import { useToast } from "../components/Toast";
 import { isLegacyDefaultGoal } from "../lib/goals";
 import {
   addYearsIso,
+  chapterLabel,
   daysLeftText,
   formatCount,
   formatKoDate,
@@ -758,7 +759,8 @@ export function GoalPage() {
           </div>
           <div className="goal-card-figures">
             <span>
-              {formatCount(card.completed)}/{formatCount(card.total)}장
+              {formatCount(card.completed)}/{formatCount(card.total)}
+              {bi("장", " chapters")}
             </span>
             <strong>{formatPercent(card.percent)}</strong>
           </div>
@@ -985,7 +987,7 @@ export function GoalPage() {
           <div className="panel-head">
             <h2 id="goal-invitations">받은 함께 읽기 제안</h2>
             {pendingInvitations.length > 0 && (
-              <span className="chip">{pendingInvitations.length}개 기다림</span>
+              <span className="chip">{bi(`${pendingInvitations.length}개 기다림`, `${pendingInvitations.length} pending`)}</span>
             )}
           </div>
 
@@ -1231,7 +1233,7 @@ export function GoalPage() {
                       >
                         {chapterOptions(rangeStart.book_id).map((number) => (
                           <option key={number} value={number}>
-                            {number}장
+                            {chapterLabel(number)}
                           </option>
                         ))}
                       </select>
@@ -1272,7 +1274,7 @@ export function GoalPage() {
                       >
                         {chapterOptions(rangeEnd.book_id).map((number) => (
                           <option key={number} value={number}>
-                            {number}장
+                            {chapterLabel(number)}
                           </option>
                         ))}
                       </select>

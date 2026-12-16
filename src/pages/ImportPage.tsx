@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import { api, claimLegacyRecords, isStaff } from '../api/client';
+import { api, claimLegacyRecords, isAdmin } from '../api/client';
 import { supabase } from '../supabase.js';
 import { useToast } from '../components/Toast';
 import { tpl, bi } from "../lib/i18n";
@@ -193,7 +193,7 @@ export function ImportPage() {
   }, []);
 
   useEffect(() => {
-    void isStaff().then(setStaff);
+    void isAdmin().then(setStaff);
   }, []);
 
   useEffect(() => {

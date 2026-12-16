@@ -17,10 +17,8 @@ import {
   PowerIcon,
   PrayIcon,
   QnaIcon,
-  QuizIcon,
   TogetherIcon,
   UsersIcon,
-  VerseCardIcon,
 } from "./Icons";
 import { isLegacyDefaultGoal } from "../lib/goals";
 import { formatPercent } from "../lib/format";
@@ -37,9 +35,7 @@ const NAV = [
   { to: ROUTES.gratitude, label: "한줄감사", short: "한줄감사", icon: PencilIcon },
   { to: ROUTES.meditation, label: "묵상 나눔", short: "묵상", icon: MeditateIcon },
   { to: ROUTES.prayer, label: "기도 나눔", short: "기도", icon: PrayIcon },
-  { to: ROUTES.verseDraw, label: "말씀 뽑기", short: "말씀뽑기", icon: VerseCardIcon },
   { to: ROUTES.qna, label: "성경 Q&A", short: "Q&A", icon: QnaIcon },
-  { to: ROUTES.quiz, label: "성경 퀴즈", short: "퀴즈", icon: QuizIcon },
   { to: ROUTES.people, label: "멤버", short: "멤버", icon: UsersIcon },
   { to: ROUTES.messages, label: "메시지", short: "메시지", icon: MailIcon },
 ];
@@ -54,9 +50,7 @@ const TITLES: Record<string, string> = {
   "/gratitude": "오늘의 한줄감사",
   "/meditation": "묵상 나눔",
   "/prayers": "기도 나눔",
-  "/verse-draw": "말씀 뽑기",
   "/qna": "성경 Q&A",
-  "/quiz": "성경 퀴즈",
   "/people": "멤버",
   "/messages": "메시지",
 };
@@ -66,9 +60,7 @@ function currentTitle(pathname: string): string {
   if (pathname.startsWith("/gratitude")) return "오늘의 한줄감사";
   if (pathname.startsWith("/meditation")) return "묵상 나눔";
   if (pathname.startsWith("/prayers")) return "기도 나눔";
-  if (pathname.startsWith("/verse-draw")) return "말씀 뽑기";
   if (pathname.startsWith("/qna")) return "성경 Q&A";
-  if (pathname.startsWith("/quiz")) return "성경 퀴즈";
   if (pathname.startsWith("/people")) return "멤버";
   if (pathname.startsWith("/messages")) return "메시지";
   return TITLES[pathname] ?? "별무리 성경읽기";

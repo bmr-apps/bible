@@ -6,7 +6,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { api, ApiError } from "../api/client";
+import { api, ApiError, isAdmin } from "../api/client";
 import type {
   GratitudeChallenge,
   GratitudeDay,
@@ -74,6 +74,9 @@ export function GratitudePage() {
   const [savingEdit, setSavingEdit] = useState(false);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  // 관리자는 남이 쓴 감사도 지울 수 있다.
+  const [staff, setStaff] = useState(false);
+  const [confirmFeedId, setConfirmFeedId] = useState<string | null>(null);
 
   const [challenge, setChallenge] = useState<GratitudeChallenge | null>(null);
   const [loadingChallenge, setLoadingChallenge] = useState(false);
@@ -167,6 +170,19 @@ export function GratitudePage() {
       cancelled = true;
     };
   }, [challengeView, loadFeed]);
+
+  // 내 역할만으로 알 수 없는 관리자(이메일 해시로 정한 계정)를 DB 에 한 번 물어본다.
+  useEffect(() => {
+    let cancelled = false;
+    isAdmin()
+      .then((value) => {
+        if (!cancelled) setStaff(value);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // 오늘 학교 식구들이 남긴 감사 전부 — 30개 제한 없이 다 보여 주고, 팔로잉은 화면에서만 거른다.
   // 내 감사도 같은 목록에 넣고 (나) 표시로 구분한다.
@@ -267,6 +283,25 @@ export function GratitudePage() {
       setConfirmingId(null);
       setDay(await api.getMyGratitude());
       void loadFeed();
+      showToast("감사를 지웠어요.");
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : "감사를 지우지 못했어요.", {
+        tone: "error",
+      });
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  /** 관리자가 남의 감사를 지운다 — 지운 뒤 오늘 목록을 다시 읽는다. */
+  const removeFeedItem = async (entryId: string) => {
+    if (deletingId) return;
+    setDeletingId(entryId);
+    try {
+      await api.deleteGratitude(entryId);
+      setConfirmFeedId(null);
+      void loadFeed();
+      void loadDay();
       showToast("감사를 지웠어요.");
     } catch (caught) {
       showToast(caught instanceof ApiError ? caught.message : "감사를 지우지 못했어요.", {
@@ -606,6 +641,33 @@ export function GratitudePage() {
                     <time dateTime={item.created_at}>{clockText(item.created_at)}</time>
                   </div>
                   <p className="gratitude-feed-body">{item.body}</p>
+                  {!item.mine && (me?.user.role === "admin" || staff) && (
+                    <div className="gratitude-feed-admin">
+                      {confirmFeedId === item.id ? (
+                        <div className="gratitude-compose-actions">
+                          <button type="button" className="text-btn" onClick={() => setConfirmFeedId(null)}>
+                            취소
+                          </button>
+                          <button
+                            type="button"
+                            className="danger-btn"
+                            disabled={deletingId === item.id}
+                            onClick={() => void removeFeedItem(item.id)}
+                          >
+                            {deletingId === item.id ? "지우는 중…" : "지우기"}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="text-btn danger"
+                          onClick={() => setConfirmFeedId(item.id)}
+                        >
+                          삭제
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </article>
               ))}
             </div>

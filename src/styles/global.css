@@ -5130,6 +5130,17 @@ button.nav-btn {
   border-color: var(--green-tint);
 }
 
+/* 관리자가 남의 감사를 지울 때 — 카드 오른쪽 아래에 작게 둔다. */
+.gratitude-feed-admin {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.gratitude-feed-admin .text-btn {
+  font-size: 11.5px;
+}
+
 .gratitude-feed-body {
   font-size: 13.5px;
   line-height: 1.6;
@@ -5387,10 +5398,6 @@ html[data-theme="night"] .content {
   background: var(--paper);
 }
 
-.prayer-title {
-  font-size: 16px;
-}
-
 .prayer-foot {
   display: flex;
   align-items: center;
@@ -5450,160 +5457,16 @@ html[data-theme="night"] .content {
   color: var(--green-deep);
 }
 
-/* ── 오늘의 말씀 뽑기 ───────────────────────────────────────────────── */
-.verse-draw-stage {
-  display: flex;
-  justify-content: center;
+/* 기도제목은 한 덩어리 글 — 줄바꿈을 살리고, 200자를 넘으면 '더보기'로 펼친다. */
+.prayer-text {
+  white-space: pre-wrap;
 }
 
-.verse-card {
-  position: relative;
-  width: min(100%, 420px);
-  aspect-ratio: 4 / 5;
-  border-radius: 22px;
-  overflow: hidden;
-  isolation: isolate;
-  display: flex;
-  align-items: stretch;
-  color: var(--card-ink, #4b3f63);
-  box-shadow: 0 18px 44px rgba(24, 39, 32, 0.16);
-}
-
-.verse-card.theme-1 {
-  --card-ink: #4b3f63;
-  background: linear-gradient(160deg, #f6e7f3, #e9e6fb 55%, #dfeafb);
-}
-
-.verse-card.theme-2 {
-  --card-ink: #6b3f45;
-  background: linear-gradient(160deg, #fde6e0, #fbe7ee 55%, #f8ecd9);
-}
-
-.verse-card.theme-3 {
-  --card-ink: #2f4d59;
-  background: linear-gradient(160deg, #dceffb, #e5f6ef 55%, #f6f8e6);
-}
-
-.verse-card.theme-4 {
-  --card-ink: #3d4f3c;
-  background: linear-gradient(160deg, #e3f0e2, #f1f1e2 55%, #f9ecdd);
-}
-
-.verse-card.theme-5 {
-  --card-ink: #fdf8ef;
-  background: linear-gradient(160deg, #37335c, #57487a 55%, #7a5c8d);
-}
-
-.verse-card::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background:
-    radial-gradient(circle at 88% 12%, rgba(255, 255, 255, 0.55), transparent 55%),
-    radial-gradient(circle at 10% 92%, rgba(255, 255, 255, 0.4), transparent 52%);
-  pointer-events: none;
-}
-
-.verse-card.theme-5::before {
-  background:
-    radial-gradient(circle at 85% 10%, rgba(255, 255, 255, 0.22), transparent 55%),
-    radial-gradient(circle at 12% 90%, rgba(255, 255, 255, 0.14), transparent 52%);
-}
-
-.verse-card::after {
-  content: "";
-  position: absolute;
-  inset: 14px;
-  z-index: 1;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  pointer-events: none;
-}
-
-.verse-card.theme-5::after {
-  border-color: rgba(255, 255, 255, 0.22);
-}
-
-.verse-card-inner {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  height: 100%;
-  padding: 32px 26px 28px;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  align-items: center;
-  justify-items: center;
-  gap: 4px;
-  text-align: center;
-}
-
-.verse-card-head {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.verse-card-center {
-  align-self: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  max-width: 100%;
-}
-
-.verse-card-kicker {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.24em;
-  opacity: 0.78;
-}
-
-.verse-card-date {
-  font-size: 11px;
-  letter-spacing: 0.02em;
-  opacity: 0.6;
-}
-
-.verse-card-text {
-  max-width: 92%;
-  margin: 0;
-  font-family: var(--font-stack-myeongjo);
-  font-weight: 700;
-  font-size: clamp(17px, 5vw, 23px);
-  line-height: 1.62;
-  letter-spacing: -0.01em;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
-
-.verse-card.len-short .verse-card-text {
-  font-size: clamp(21px, 6.2vw, 29px);
-}
-
-.verse-card.len-long .verse-card-text {
-  font-size: clamp(15px, 4.4vw, 21px);
-  line-height: 1.58;
-}
-
-.verse-card.len-xlong .verse-card-text {
-  font-size: clamp(13px, 3.9vw, 18px);
-  line-height: 1.55;
-}
-
-.verse-card-ref {
-  font-family: var(--font-stack-myeongjo);
-  font-size: 13px;
-  opacity: 0.85;
-}
-
-.verse-card-mark {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  opacity: 0.55;
+.prayer-more {
+  align-self: flex-start;
+  padding: 0;
+  font-size: 12px;
+  color: var(--green-deep);
 }
 
 .verse-deco {
@@ -5623,61 +5486,6 @@ html[data-theme="night"] .content {
   bottom: 20px;
   left: 24px;
   font-size: 14px;
-}
-
-/* 아직 뽑기 전 — 두근거리는 카드 뒷면 */
-.verse-card-back {
-  --card-ink: #4a4358;
-  background: linear-gradient(160deg, #f5f0e6, #ece6f3 58%, #e4eef0);
-}
-
-.verse-card-back::before {
-  background: radial-gradient(circle at 50% 44%, rgba(255, 255, 255, 0.92), transparent 64%);
-}
-
-.verse-back-title {
-  align-self: center;
-  font-family: var(--font-stack-myeongjo);
-  font-weight: 700;
-  font-size: 27px;
-  letter-spacing: 0.06em;
-  opacity: 0.9;
-}
-
-.verse-back-copy {
-  max-width: 210px;
-  font-size: 12px;
-  line-height: 1.6;
-  opacity: 0.72;
-}
-
-.verse-draw-btn {
-  position: absolute;
-  left: 50%;
-  bottom: 24px;
-  z-index: 3;
-  transform: translateX(-50%);
-  padding: 11px 20px;
-  border: 0;
-  border-radius: 999px;
-  background: #5a4a7d;
-  color: #fff;
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-  box-shadow: 0 8px 20px rgba(90, 74, 125, 0.32);
-}
-
-.verse-draw-btn:hover {
-  background: #4b3f68;
-}
-
-.verse-card-back.drawing .verse-back-title {
-  animation: versePulse 1.2s ease-in-out infinite;
-}
-
-.verse-card.just-drawn {
-  animation: verseIn 0.62s cubic-bezier(0.2, 0.85, 0.3, 1);
 }
 
 @keyframes verseIn {
@@ -5711,12 +5519,6 @@ html[data-theme="night"] .content {
 
 .verse-actions .primary-btn {
   min-width: 190px;
-}
-
-.verse-copyright {
-  margin-top: 6px;
-  font-size: 11px;
-  color: var(--muted);
 }
 
 /* ── 성경 Q&A ──────────────────────────────────────────────────────── */
@@ -5759,11 +5561,6 @@ html[data-theme="night"] .content {
   padding-top: 7px;
   border-top: 1px solid var(--line-soft);
   font-size: 12px;
-}
-
-.chip.qna-resolved {
-  background: var(--green-tint);
-  color: var(--green-deep);
 }
 
 .qna-teacher-badge {
@@ -5814,353 +5611,24 @@ html[data-theme="night"] .content {
   gap: 10px;
 }
 
-/* ── 1분 성경 퀴즈 ─────────────────────────────────────────────────── */
-.quiz-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.quiz-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 13px 15px;
-  border: 1px solid var(--line-soft);
-  border-radius: 16px;
-  background: var(--paper);
-  box-shadow: var(--shadow);
-}
-
-.quiz-stat-label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--muted);
-}
-
-.quiz-stat strong {
-  font-size: 23px;
-  line-height: 1.25;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.quiz-stat strong small {
-  margin-left: 2px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.quiz-stat-sub {
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--muted);
-}
-
-.quiz-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.quiz-card {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-  padding: 15px 16px 16px;
-  border: 1px solid var(--line-soft);
-  border-radius: 16px;
-  background: var(--paper-2);
-}
-
-.quiz-question {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.5;
-  color: var(--ink);
-}
-
-.quiz-number {
-  flex: 0 0 auto;
-  padding-top: 2px;
-  font-size: 12px;
-  font-weight: 800;
-  color: var(--green-deep);
-}
-
-.quiz-choices {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.quiz-choice {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 11px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--paper);
-  color: var(--ink-2);
-  font-size: 13.5px;
-  font-weight: 500;
-  text-align: left;
-}
-
-.quiz-choice:hover:not(:disabled) {
-  border-color: var(--green);
-  background: var(--paper-2);
-}
-
-.quiz-choice:disabled {
-  cursor: default;
-}
-
-.quiz-choice-mark {
-  flex: 0 0 auto;
-  font-weight: 800;
-  color: var(--muted);
-}
-
-.quiz-choice.correct {
-  border-color: var(--green);
-  background: var(--green-tint);
-  color: var(--green-deep);
-  font-weight: 700;
-}
-
-.quiz-choice.correct .quiz-choice-mark {
-  color: var(--green-deep);
-}
-
-.quiz-choice.wrong {
-  border-color: var(--danger);
-  background: var(--danger-tint);
-  color: var(--danger);
-}
-
-.quiz-explain {
-  padding: 12px 14px;
-  border: 1px dashed var(--line);
-  border-radius: 12px;
-  background: var(--paper);
-}
-
-.quiz-explain.good {
-  border-style: solid;
-  border-color: var(--green-tint);
-  background: var(--paper-2);
-}
-
-.quiz-explain-head {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-.quiz-explain-body {
-  margin-top: 5px;
-  font-size: 13px;
-  line-height: 1.65;
-  color: var(--ink-2);
-}
-
-.quiz-reference {
-  margin-top: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-.quiz-done {
-  margin-top: 12px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--green-tint);
-  color: var(--green-deep);
-  font-size: 13px;
-  font-weight: 700;
-  text-align: center;
-}
-
-.quiz-form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--line-soft);
-  border-radius: 14px;
-  background: var(--paper-2);
-}
-
-.quiz-form-choices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.quiz-form-choice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.quiz-form-choice .checkline {
-  flex: 0 0 auto;
-  padding: 6px 8px;
-}
-
-.quiz-choice-field {
-  flex: 1 1 auto;
-}
-
-.quiz-wide-field {
-  flex: 1 1 220px;
-}
-
-.quiz-manage-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: 440px;
-  overflow: auto;
-  padding-right: 2px;
-}
-
-.quiz-manage-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 10px 12px;
-  border: 1px solid var(--line-soft);
-  border-radius: 12px;
-  background: var(--paper-2);
-}
-
-.quiz-manage-row.off {
-  opacity: 0.55;
-}
-
-.quiz-manage-main {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-
-.quiz-manage-title {
-  display: flex;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.45;
-  color: var(--ink);
-}
-
-.quiz-manage-no {
-  flex: 0 0 auto;
-  padding-top: 2px;
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.quiz-manage-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
 @media (max-width: 760px) {
-  .quiz-form-choices {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .quiz-stat {
-    padding: 11px 12px;
-  }
-
-  .quiz-stat strong {
-    font-size: 20px;
-  }
-
   .prayer-actions {
     margin-left: 0;
     width: 100%;
     justify-content: flex-end;
   }
-
-  .verse-card-inner {
-    padding: 26px 22px 22px;
-  }
-}
-
-/* 뽑기 전 카드 — 가운데 큰 반짝임과 안내를 세로로 고르게 둔다. */
-.verse-card-back .verse-card-inner {
-  grid-template-rows: auto auto 1fr auto;
-  padding-bottom: 74px;
-}
-
-.verse-back-star {
-  align-self: end;
-  font-size: 46px;
-  line-height: 1;
-  color: #8f7fb5;
-  opacity: 0.55;
-}
-
-.verse-back-center {
-  align-self: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
 }
 
 /* 새 메뉴의 한글 줄바꿈 — 낱말 중간에서 끊기지 않게 한다. */
 .prayer-card .meditation-body-full,
 .qna-body-preview,
-.qna-answer .meditation-comment-body,
-.quiz-question p,
-.quiz-choice-text,
-.quiz-explain-body,
-.verse-card-text {
+.qna-answer .meditation-comment-body {
   word-break: keep-all;
   overflow-wrap: anywhere;
-}
-
-/* 좁은 화면에서는 퀴즈 기록 카드 글씨를 한 단계 줄여 세 칸이 겹치지 않게 한다. */
-@media (max-width: 480px) {
-  .quiz-stat {
-    padding: 10px 10px 11px;
-  }
-
-  .quiz-stat-label {
-    font-size: 10px;
-  }
-
-  .quiz-stat strong {
-    font-size: 19px;
-  }
-
-  .quiz-stat-sub {
-    font-size: 10px;
-    line-height: 1.35;
-  }
 }
 
 /* 기도제목 카드의 '수정함' 표시가 카드 폭만큼 늘어나지 않게 한다. */
 .prayer-card > .gratitude-edited {
   align-self: flex-start;
 }
+

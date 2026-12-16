@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, ApiError, isStaff } from "../api/client";
+import { api, ApiError, isAdmin } from "../api/client";
 import type { QnaAnswer, QnaQuestion, QnaQuestionInput } from "../api/types";
 import { Avatar } from "../components/Avatar";
 import { useToast } from "../components/Toast";
@@ -59,7 +59,6 @@ export function QnaPage() {
   const [items, setItems] = useState<QnaQuestion[]>([]);
   const [loading, setLoading] = useState(true);
   const [composerOpen, setComposerOpen] = useState(false);
-  const [filter, setFilter] = useState<"all" | "open" | "resolved">("all");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -78,13 +77,6 @@ export function QnaPage() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  const visible =
-    filter === "open"
-      ? items.filter((item) => !item.is_resolved)
-      : filter === "resolved"
-        ? items.filter((item) => item.is_resolved)
-        : items;
 
   return (
     <div className="page">
@@ -117,27 +109,7 @@ export function QnaPage() {
         <div className="panel-head">
           <h2>질문 목록</h2>
           <div className="panel-head-actions">
-            <div className="seg" role="tablist" aria-label="질문 보기 범위">
-              {(
-                [
-                  ["all", "전체"],
-                  ["open", "답변 기다림"],
-                  ["resolved", "해결됨"],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="tab"
-                  aria-selected={filter === value}
-                  className={`seg-btn${filter === value ? " active" : ""}`}
-                  onClick={() => setFilter(value)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <span className="chip">{countText(visible.length, "questions")}</span>
+            <span className="chip">{countText(items.length, "questions")}</span>
           </div>
         </div>
 
@@ -153,17 +125,10 @@ export function QnaPage() {
           </div>
         )}
 
-        {!loading && items.length > 0 && visible.length === 0 && (
-          <div className="empty">
-            <h3>이 묶음에는 질문이 없어요</h3>
-            <p className="muted">다른 묶음을 눌러 보세요.</p>
-          </div>
-        )}
-
         <ul className="qna-list">
-          {visible.map((question) => (
+          {items.map((question) => (
             <li key={question.id}>
-              <article className={`qna-card${question.is_resolved ? " resolved" : ""}`}>
+              <article className="qna-card">
                 <header className="meditation-head">
                   <QnaAuthor
                     author={question.author}
@@ -171,7 +136,6 @@ export function QnaPage() {
                     stamp={question.created_at}
                   />
                   <div className="meditation-badges">
-                    {question.is_resolved && <span className="chip qna-resolved">✓ 해결됨</span>}
                     {question.verse_ref && (
                       <span className="chip meditation-verse">{question.verse_ref}</span>
                     )}
@@ -331,13 +295,12 @@ export function QnaDetailPage() {
   const [anonymousAnswer, setAnonymousAnswer] = useState(false);
   const [savingAnswer, setSavingAnswer] = useState(false);
   const [deletingAnswer, setDeletingAnswer] = useState<string | null>(null);
-  const [resolving, setResolving] = useState(false);
-  // 관리자(허브 staff 포함)는 남의 질문도 지우거나 해결 표시할 수 있다 — 역할과 staff 여부를 함께 본다.
+  // 관리자는 남의 질문도 지울 수 있다 — 역할과 관리자 여부를 함께 본다.
   const [staff, setStaff] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    isStaff()
+    isAdmin()
       .then((value: boolean) => {
         if (!cancelled) setStaff(value);
       })
@@ -380,22 +343,6 @@ export function QnaDetailPage() {
       });
     } finally {
       setDeleting(false);
-    }
-  };
-
-  const toggleResolved = async () => {
-    if (!question || resolving) return;
-    setResolving(true);
-    try {
-      const saved = await api.setQuestionResolved(question.id, !question.is_resolved);
-      setQuestion(saved);
-      showToast(saved.is_resolved ? "해결된 질문으로 표시했어요." : "표시를 풀었어요.");
-    } catch (caught) {
-      showToast(caught instanceof ApiError ? caught.message : "표시를 바꾸지 못했어요.", {
-        tone: "error",
-      });
-    } finally {
-      setResolving(false);
     }
   };
 
@@ -485,7 +432,6 @@ export function QnaDetailPage() {
                   stamp={question.created_at}
                 />
                 <div className="meditation-badges">
-                  {question.is_resolved && <span className="chip qna-resolved">✓ 해결됨</span>}
                   {question.verse_ref && (
                     <span className="chip meditation-verse">{question.verse_ref}</span>
                   )}
@@ -501,14 +447,6 @@ export function QnaDetailPage() {
                 <span className="muted small">답변 {answers.length}</span>
                 {(question.mine || canModerate) && (
                   <div className="meditation-owner-actions">
-                    <button
-                      type="button"
-                      className="text-btn"
-                      disabled={resolving}
-                      onClick={() => void toggleResolved()}
-                    >
-                      {question.is_resolved ? "해결 표시 풀기" : "해결됨 표시"}
-                    </button>
                     {question.mine && (
                       <button type="button" className="text-btn" onClick={() => setEditing(true)}>
                         수정

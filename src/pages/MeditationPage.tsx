@@ -5,7 +5,7 @@ import {
   type FormEvent,
 } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, ApiError } from "../api/client";
+import { api, ApiError, isAdmin } from "../api/client";
 import { BOOKS } from "../api/catalog";
 import type {
   MeditationComment,
@@ -14,6 +14,7 @@ import type {
   MeditationPostDetail,
   Passage,
 } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
 import {
@@ -748,7 +749,10 @@ function MeditationComposer({ initial, onDone, onCancel, submitLabel }: Composer
 
 export function MeditationDetailPage() {
   const { postId = "" } = useParams();
+  const { me } = useAuth();
   const { showToast } = useToast();
+  // 관리자는 남의 묵상도 지울 수 있다.
+  const [staff, setStaff] = useState(false);
   const navigate = useNavigate();
 
   const [post, setPost] = useState<MeditationPostDetail | null>(null);
@@ -777,6 +781,19 @@ export function MeditationDetailPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // 내 역할만으로 알 수 없는 관리자(이메일 해시로 정한 계정)를 DB 에 한 번 물어본다.
+  useEffect(() => {
+    let cancelled = false;
+    isAdmin()
+      .then((value) => {
+        if (!cancelled) setStaff(value);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const toggleLike = async () => {
     if (!post || busyLike) return;
@@ -932,11 +949,13 @@ export function MeditationDetailPage() {
                 <span className="muted small">
                   {bi(`댓글 ${post.comments.length}`, `${post.comments.length} comments`)}
                 </span>
-                {post.mine && (
+                {(post.mine || me?.user.role === "admin" || staff) && (
                   <div className="meditation-owner-actions">
-                    <button type="button" className="text-btn" onClick={() => setEditing(true)}>
-                      수정
-                    </button>
+                    {post.mine && (
+                      <button type="button" className="text-btn" onClick={() => setEditing(true)}>
+                        수정
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="text-btn danger"

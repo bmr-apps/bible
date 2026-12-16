@@ -156,18 +156,6 @@ export function PrayIcon(props: IconProps) {
   );
 }
 
-/** 말씀 뽑기 — 카드 + 반짝임 */
-export function VerseCardIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <rect x="3.4" y="3.6" width="12.6" height="16.8" rx="2.2" />
-      <path d="M6.8 8h5.8" />
-      <path d="M6.8 11.4h4" />
-      <path d="m18.2 12.9.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8Z" />
-    </Svg>
-  );
-}
-
 /** 성경 Q&A — 물음표 말풍선 */
 export function QnaIcon(props: IconProps) {
   return (
@@ -175,17 +163,6 @@ export function QnaIcon(props: IconProps) {
       <path d="M20.2 11.4c0 3.6-3.4 6.5-7.5 6.5-.9 0-1.8-.1-2.6-.4L5.8 19.2l1.1-3.3a6 6 0 0 1-1.7-4.5c0-3.6 3.4-6.5 7.5-6.5s7.5 2.9 7.5 6.5Z" />
       <path d="M10.4 9.9a1.8 1.8 0 1 1 2.6 1.6c-.5.3-.8.7-.8 1.2v.4" />
       <circle cx="12.2" cy="15.1" r=".7" fill="currentColor" stroke="none" />
-    </Svg>
-  );
-}
-
-/** 1분 성경 퀴즈 — 전구 */
-export function QuizIcon(props: IconProps) {
-  return (
-    <Svg {...props}>
-      <path d="M9.5 17.6h5" />
-      <path d="M10.3 20.4h3.4" />
-      <path d="M12 3.2a6 6 0 0 0-3.4 10.9c.4.3.6.8.6 1.3v2.2h5.6v-2.2c0-.5.2-1 .6-1.3A6 6 0 0 0 12 3.2Z" />
     </Svg>
   );
 }

@@ -533,6 +533,7 @@ export interface PrayerRequest {
   id: string;
   /** 익명 글은 id 가 빈 문자열 — 화면에서 이름을 누를 수 없게 하려는 표시다. */
   author: PublicUser;
+  /** 2026-12-17 이전에 쓴 글의 제목 — 이제는 빈 값이고, 화면은 title+body를 합쳐 보여 준다. */
   title: string;
   body: string;
   /** 익명으로 올린 글 — 작성자 이름이 '익명'으로 가려진다(관리자에게는 '익명 (실명)'). */
@@ -555,35 +556,10 @@ export interface PrayerList {
 }
 
 export interface PrayerInput {
-  title: string;
+  /** 기도제목 한 덩어리 — 제목과 내용을 나누지 않는다(2026-12-17 개편). */
   body: string;
   is_anonymous?: boolean;
   is_answered?: boolean;
-}
-
-// ── 오늘의 말씀 뽑기 ──────────────────────────────────────────────────────
-
-/** 뽑은 말씀 — 말씀 목록(src/api/verse-deck.ts)의 한 구절과 카드 테마. */
-export interface VerseDraw {
-  /** 한국 시간 뽑은 날짜 */
-  draw_date: string;
-  verse_key: string;
-  book_id: string | null;
-  chapter_number: number | null;
-  verse_start: number | null;
-  verse_end: number | null;
-  /** 화면에 보여 줄 표기 — '시편 23:1' */
-  verse_ref: string;
-  /** 개역개정 본문 */
-  verse_text: string;
-  /** 카드 배경 테마 1~5 */
-  theme: number;
-  created_at: string;
-}
-
-export interface VerseDrawState {
-  date: string;
-  draw: VerseDraw | null;
 }
 
 // ── 성경 Q&A ─────────────────────────────────────────────────────────────
@@ -632,75 +608,4 @@ export interface QnaQuestionInput {
   body: string;
   verse_ref?: string | null;
   is_anonymous?: boolean;
-}
-
-// ── 1분 성경 퀴즈 ────────────────────────────────────────────────────────
-
-export interface QuizItem {
-  id: number;
-  question: string;
-  /** 보기 4개 */
-  choices: string[];
-  testament: "old" | "new" | null;
-  reference: string | null;
-  /** 오늘의 몇 번째 문제인지(1부터) */
-  position: number;
-  /** 교사가 오늘 날짜로 정해 둔 문제인지 */
-  scheduled: boolean;
-  /** 내가 고른 보기 번호 — 아직 안 풀었으면 null */
-  answered_index: number | null;
-  /** 정답 번호 — 푼 뒤에만 채워진다 */
-  answer_index: number | null;
-  /** 해설 — 푼 뒤에만 채워진다 */
-  explanation: string | null;
-}
-
-export interface QuizToday {
-  date: string;
-  items: QuizItem[];
-}
-
-export interface QuizSubmitResult {
-  is_correct: boolean;
-  answer_index: number;
-  explanation: string | null;
-  reference: string | null;
-  /** 이미 풀었던 문제라 첫 답을 그대로 돌려줬는지 */
-  already: boolean;
-}
-
-export interface QuizStats {
-  /** 지금 이어지고 있는 연속 참여 일수 */
-  streak: number;
-  /** 가장 길게 이어 간 기록 */
-  best_streak: number;
-  total_answered: number;
-  total_correct: number;
-  /** 누적 정답률(%) */
-  accuracy: number;
-  today_answered: number;
-  today_correct: number;
-}
-
-export interface QuizTeacherQuestion {
-  id: number;
-  question: string;
-  choices: string[];
-  answer_index: number;
-  explanation: string | null;
-  reference: string | null;
-  testament: "old" | "new" | null;
-  scheduled_date: string | null;
-  is_active: boolean;
-  created_at: string;
-}
-
-export interface QuizQuestionInput {
-  question: string;
-  choices: string[];
-  answer_index: number;
-  explanation?: string | null;
-  reference?: string | null;
-  testament?: "old" | "new" | null;
-  scheduled_date?: string | null;
 }

@@ -60,20 +60,12 @@ import type {
   QnaQuestionDetail,
   QnaQuestionInput,
   QnaQuestionList,
-  QuizQuestionInput,
-  QuizStats,
-  QuizSubmitResult,
-  QuizTeacherQuestion,
-  QuizToday,
   User,
   UserCard,
   UserList,
   UserSearch,
   UserSearchItem,
-  VerseDraw,
-  VerseDrawState,
 } from './types';
-import { VERSE_DECK } from './verse-deck';
 import { tpl } from "../lib/i18n";
 
 const db = supabase;
@@ -83,7 +75,6 @@ const MAX_GRATITUDE = 50;
 const MAX_MEDITATION_TITLE = 80;
 const MAX_MEDITATION_BODY = 4000;
 const MAX_MEDITATION_COMMENT = 1000;
-const MAX_PRAYER_TITLE = 80;
 const MAX_PRAYER_BODY = 1500;
 const MAX_QNA_TITLE = 120;
 const MAX_QNA_BODY = 3000;
@@ -1411,9 +1402,10 @@ export const api = {
     return gratitudeDay(user.id);
   },
 
+  /** 감사 한 줄을 지운다 — 내 글은 누구나, 남의 글은 관리자만(RLS 가 함께 막는다). */
   async deleteGratitude(entryId: string): Promise<{ deleted: boolean; id: string }> {
-    const user = await authUser();
-    const { error } = await db.from('gratitude_entries').delete().eq('id', entryId).eq('user_id', user.id);
+    await authUser();
+    const { error } = await db.from('gratitude_entries').delete().eq('id', entryId);
     if (error) fail(error, '한줄감사를 지우지 못했어요.');
     return { deleted: true, id: entryId };
   },
@@ -1633,50 +1625,6 @@ export const api = {
     return row ?? { supported: false, support_count: 0 };
   },
 
-  // ── 오늘의 말씀 뽑기 ─────────────────────────────────────────
-
-  async getTodayVerse(): Promise<VerseDrawState> {
-    return todayVerse();
-  },
-
-  /**
-   * 오늘의 말씀 뽑기 — 하루에 한 번. 이미 뽑았으면 그 말씀을 그대로 돌려준다.
-   * (하루 1번은 DB 기본키 (user_id, draw_date)가 지킨다.)
-   */
-  async drawTodayVerse(): Promise<VerseDraw> {
-    const user = await authUser();
-    const before = await todayVerse();
-    if (before.draw) return before.draw;
-
-    const day = before.date;
-    const verse = VERSE_DECK[Math.floor(Math.random() * VERSE_DECK.length)];
-    const { data, error } = await db
-      .from('verse_draws')
-      .insert({
-        user_id: user.id,
-        draw_date: day,
-        verse_key: verse.key,
-        book_id: verse.book_id,
-        chapter_number: verse.chapter,
-        verse_start: verse.start,
-        verse_end: verse.end,
-        verse_ref: verse.ref,
-        verse_text: verse.text,
-        theme: verseTheme(verse.key, day),
-      })
-      .select('*')
-      .maybeSingle();
-    if (error) {
-      // 같은 날 두 번째 뽑기(이미 기록이 있음) — 먼저 뽑은 말씀을 그대로 보여 준다.
-      if (error.code === '23505') {
-        const again = await todayVerse();
-        if (again.draw) return again.draw;
-      }
-      fail(error, '오늘의 말씀을 뽑지 못했어요.');
-    }
-    return verseDrawOut(data as VerseDrawRow);
-  },
-
   // ── 성경 Q&A ────────────────────────────────────────────────
 
   async listQuestions(): Promise<QnaQuestionList> {
@@ -1733,17 +1681,6 @@ export const api = {
     return qnaQuestionOut(await qnaQuestionRow(questionId));
   },
 
-  /** 질문을 '해결됨'으로 표시한다(글쓴이 또는 관리자). */
-  async setQuestionResolved(questionId: string, resolved: boolean): Promise<QnaQuestion> {
-    await authUser();
-    const { error } = await db
-      .from('qna_questions')
-      .update({ is_resolved: resolved, updated_at: new Date().toISOString() })
-      .eq('id', questionId);
-    if (error) fail(error, '질문을 고치지 못했어요.');
-    return qnaQuestionOut(await qnaQuestionRow(questionId));
-  },
-
   async deleteQuestion(questionId: string): Promise<{ deleted: boolean; id: string }> {
     await authUser();
     const { error } = await db.from('qna_questions').delete().eq('id', questionId);
@@ -1782,135 +1719,6 @@ export const api = {
     const { error } = await db.from('qna_answers').delete().eq('id', answerId);
     if (error) fail(error, '답변을 지우지 못했어요.');
     return { deleted: true, id: answerId };
-  },
-
-  // ── 1분 성경 퀴즈 ───────────────────────────────────────────
-
-  async getQuizToday(): Promise<QuizToday> {
-    const { data, error } = await db.rpc('quiz_today');
-    if (error) fail(error, '오늘의 퀴즈를 불러오지 못했어요.');
-    const items = ((data ?? []) as QuizRow[]).map((row) => ({
-      id: Number(row.id),
-      question: row.question,
-      choices: (row.choices ?? []) as string[],
-      testament: (row.testament as 'old' | 'new' | null) ?? null,
-      reference: row.reference,
-      position: Number(row.slot ?? 1),
-      scheduled: Boolean(row.scheduled),
-      answered_index: row.answered_index ?? null,
-      answer_index: row.answer_index ?? null,
-      explanation: row.explanation ?? null,
-    }));
-    return { date: kstDay(), items };
-  },
-
-  /** 답을 보낸다 — 정답·해설이 함께 돌아온다. */
-  async submitQuiz(questionId: number, selectedIndex: number): Promise<QuizSubmitResult> {
-    const { data, error } = await db.rpc('quiz_submit', {
-      p_question: questionId,
-      p_selected: selectedIndex,
-    });
-    if (error) fail(error, '퀴즈 답을 보내지 못했어요.');
-    const row = ((data ?? []) as QuizSubmitRow[])[0];
-    if (!row) throw new ApiError(400, 'quiz_failed', '퀴즈 답을 보내지 못했어요.');
-    return {
-      is_correct: Boolean(row.is_correct),
-      answer_index: Number(row.answer_index),
-      explanation: row.explanation ?? null,
-      reference: row.reference ?? null,
-      already: Boolean(row.already),
-    };
-  },
-
-  async getQuizStats(): Promise<QuizStats> {
-    const { data, error } = await db.rpc('quiz_stats');
-    if (error) fail(error, '내 퀴즈 기록을 불러오지 못했어요.');
-    const row = ((data ?? []) as QuizStatsRow[])[0];
-    const zero: QuizStats = {
-      streak: 0,
-      best_streak: 0,
-      total_answered: 0,
-      total_correct: 0,
-      accuracy: 0,
-      today_answered: 0,
-      today_correct: 0,
-    };
-    if (!row) return zero;
-    return {
-      streak: Number(row.streak ?? 0),
-      best_streak: Number(row.best_streak ?? 0),
-      total_answered: Number(row.total_answered ?? 0),
-      total_correct: Number(row.total_correct ?? 0),
-      accuracy: Number(row.accuracy ?? 0),
-      today_answered: Number(row.today_answered ?? 0),
-      today_correct: Number(row.today_correct ?? 0),
-    };
-  },
-
-  // 교사·관리자만 — 문제 출제 / 관리
-
-  /** 교사용 문제 목록(정답·해설 포함). 교사가 아니면 42501 오류가 난다. */
-  async listQuizQuestions(): Promise<QuizTeacherQuestion[]> {
-    const { data, error } = await db.rpc('quiz_teacher_questions');
-    if (error) fail(error, '문제 목록을 불러오지 못했어요.');
-    return ((data ?? []) as QuizTeacherRow[]).map((row) => ({
-      id: Number(row.id),
-      question: row.question,
-      choices: (row.choices ?? []) as string[],
-      answer_index: Number(row.answer_index),
-      explanation: row.explanation ?? null,
-      reference: row.reference ?? null,
-      testament: (row.testament as 'old' | 'new' | null) ?? null,
-      scheduled_date: row.scheduled_date ?? null,
-      is_active: Boolean(row.is_active),
-      created_at: row.created_at,
-    }));
-  },
-
-  async createQuizQuestion(input: QuizQuestionInput): Promise<{ id: number }> {
-    const user = await authUser();
-    const question = input.question.trim();
-    const choices = input.choices.map((choice) => choice.trim());
-    if (!question) throw new ApiError(400, 'empty_question', '문제를 적어 주세요.');
-    if (choices.length !== 4 || choices.some((choice) => !choice)) {
-      throw new ApiError(400, 'choices_required', '보기 4개를 모두 채워 주세요.');
-    }
-    if (input.answer_index < 0 || input.answer_index > 3) {
-      throw new ApiError(400, 'answer_required', '정답 보기를 골라 주세요.');
-    }
-    const { data, error } = await db
-      .from('quiz_questions')
-      .insert({
-        question,
-        choices,
-        answer_index: input.answer_index,
-        explanation: input.explanation?.trim() || null,
-        reference: input.reference?.trim() || null,
-        testament: input.testament ?? null,
-        scheduled_date: input.scheduled_date || null,
-        created_by: user.id,
-      })
-      .select('id')
-      .single();
-    if (error) fail(error, '문제를 넣지 못했어요.');
-    return { id: Number((data as { id: number }).id) };
-  },
-
-  /** 문제를 켜거나 끈다(끄면 오늘의 퀴즈 후보에서 빠진다). */
-  async setQuizQuestionActive(questionId: number, active: boolean): Promise<void> {
-    await authUser();
-    const { error } = await db
-      .from('quiz_questions')
-      .update({ is_active: active })
-      .eq('id', questionId);
-    if (error) fail(error, '문제를 고치지 못했어요.');
-  },
-
-  async deleteQuizQuestion(questionId: number): Promise<{ deleted: boolean; id: number }> {
-    await authUser();
-    const { error } = await db.from('quiz_questions').delete().eq('id', questionId);
-    if (error) fail(error, '문제를 지우지 못했어요.');
-    return { deleted: true, id: questionId };
   },
 
   async health(): Promise<{ status: string; bible: { books: number; chapters: number } | null }> {
@@ -2768,9 +2576,12 @@ export async function claimLegacyRecords(force = false): Promise<string | null> 
     : '이전 성경읽기표 기록을 이어받았어요.';
 }
 
-/** 이 앱의 승인된 개발자인지(BMR APPS bmr.is_staff) — 이전 자료 등록 화면에서만 쓴다. */
-export async function isStaff(): Promise<boolean> {
-  const { data, error } = await db.rpc('is_staff');
+/**
+ * 이 앱의 관리자인지 — 허브 staff 이거나, 앱이 정한 관리자 계정(이메일 SHA-256 해시로만 비교)이다.
+ * 판별은 DB 함수 bible.is_admin() 이 하고, 앱은 참·거짓만 받는다(이메일 원문은 어디에도 남기지 않는다).
+ */
+export async function isAdmin(): Promise<boolean> {
+  const { data, error } = await db.rpc('is_admin');
   if (error) return false;
   return Boolean(data);
 }
@@ -2827,74 +2638,20 @@ async function prayerRow(prayerId: string): Promise<PrayerRow> {
   return data as PrayerRow;
 }
 
+// 제목과 내용을 나누지 않는다 — 쓴 글 전체가 body 이고 title 은 빈 값으로 둔다.
+// (2026-12-17 이전에 쓴 글은 title·body 가 따로 남아 있고, 화면에서 합쳐서 보여 준다.)
 function cleanPrayer(input: PrayerInput) {
-  const title = input.title.trim();
   const body = input.body.trim();
-  if (!title) throw new ApiError(400, 'empty_title', '기도 제목을 짧게 적어 주세요.');
-  if (title.length > MAX_PRAYER_TITLE) {
-    throw new ApiError(400, 'title_too_long', tpl`제목은 ${MAX_PRAYER_TITLE}자까지 쓸 수 있어요.`);
-  }
-  if (!body) throw new ApiError(400, 'empty_body', '기도 내용을 적어 주세요.');
+  if (!body) throw new ApiError(400, 'empty_body', '기도제목을 적어 주세요.');
   if (body.length > MAX_PRAYER_BODY) {
-    throw new ApiError(400, 'body_too_long', tpl`기도 내용은 ${MAX_PRAYER_BODY}자까지 쓸 수 있어요.`);
+    throw new ApiError(400, 'body_too_long', tpl`기도제목은 ${MAX_PRAYER_BODY}자까지 쓸 수 있어요.`);
   }
   return {
-    title,
+    title: '',
     body,
     is_anonymous: Boolean(input.is_anonymous),
     ...(input.is_answered === undefined ? {} : { is_answered: Boolean(input.is_answered) }),
   };
-}
-
-// ── 오늘의 말씀 뽑기 ────────────────────────────────────────────────────
-
-type VerseDrawRow = {
-  draw_date: string;
-  verse_key: string;
-  book_id: string | null;
-  chapter_number: number | null;
-  verse_start: number | null;
-  verse_end: number | null;
-  verse_ref: string;
-  verse_text: string;
-  theme: number;
-  created_at: string;
-};
-
-function verseDrawOut(row: VerseDrawRow): VerseDraw {
-  return {
-    draw_date: row.draw_date,
-    verse_key: row.verse_key,
-    book_id: row.book_id,
-    chapter_number: row.chapter_number,
-    verse_start: row.verse_start,
-    verse_end: row.verse_end,
-    verse_ref: row.verse_ref,
-    verse_text: row.verse_text,
-    theme: Number(row.theme ?? 1),
-    created_at: row.created_at,
-  };
-}
-
-/** 카드 배경 테마(1~5) — 말씀과 날짜로 정해, 같은 날 다시 열어도 같은 카드가 나온다. */
-function verseTheme(key: string, day: string): number {
-  let hash = 0;
-  for (const ch of `${key}#${day}`) hash = (hash * 31 + ch.codePointAt(0)!) % 100_000;
-  return (hash % 5) + 1;
-}
-
-/** 오늘(한국 시간) 뽑은 말씀 — 없으면 draw 가 null. */
-async function todayVerse(): Promise<VerseDrawState> {
-  const user = await authUser();
-  const day = kstDay();
-  const { data, error } = await db
-    .from('verse_draws')
-    .select('*')
-    .eq('user_id', user.id)
-    .eq('draw_date', day)
-    .maybeSingle();
-  if (error) fail(error, '오늘의 말씀을 불러오지 못했어요.');
-  return { date: day, draw: data ? verseDrawOut(data as VerseDrawRow) : null };
 }
 
 // ── 성경 Q&A ────────────────────────────────────────────────────────────
@@ -3008,49 +2765,3 @@ function cleanQuestion(input: QnaQuestionInput) {
     is_anonymous: input.is_anonymous ?? true,
   };
 }
-
-// ── 1분 성경 퀴즈 ───────────────────────────────────────────────────────
-
-type QuizRow = {
-  id: number | string;
-  question: string;
-  choices: string[] | null;
-  testament: string | null;
-  reference: string | null;
-  slot: number | string | null;
-  scheduled: boolean | null;
-  answered_index: number | null;
-  answer_index: number | null;
-  explanation: string | null;
-};
-
-type QuizSubmitRow = {
-  is_correct: boolean;
-  answer_index: number;
-  explanation: string | null;
-  reference: string | null;
-  already: boolean;
-};
-
-type QuizStatsRow = {
-  streak: number;
-  best_streak: number;
-  total_answered: number;
-  total_correct: number;
-  accuracy: number;
-  today_answered: number;
-  today_correct: number;
-};
-
-type QuizTeacherRow = {
-  id: number | string;
-  question: string;
-  choices: string[] | null;
-  answer_index: number;
-  explanation: string | null;
-  reference: string | null;
-  testament: string | null;
-  scheduled_date: string | null;
-  is_active: boolean;
-  created_at: string;
-};

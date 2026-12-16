@@ -1,15 +1,46 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { api, ApiError } from "../api/client";
+import { api, ApiError, isAdmin } from "../api/client";
 import type { PrayerInput, PrayerRequest } from "../api/types";
 import { Avatar } from "../components/Avatar";
+import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
 import { countText, formatRelativeTime } from "../lib/format";
 import { personPath } from "../lib/routes";
 import { tpl, bi } from "../lib/i18n";
 
-const MAX_TITLE = 80;
 const MAX_BODY = 1500;
+/** 카드에서 접어 보여 주는 길이 — 이보다 길면 '더보기'가 붙는다. */
+const PREVIEW_LENGTH = 200;
+
+/**
+ * 카드에 보여 줄 글 한 덩어리.
+ * 2026-12-17 전에 쓴 글은 제목(title)과 내용(body)이 따로 있어, 제목을 앞줄로 붙여 한 글로 읽히게 한다.
+ */
+function prayerText(prayer: PrayerRequest): string {
+  const title = (prayer.title ?? "").trim();
+  const body = (prayer.body ?? "").trim();
+  if (!title) return body;
+  if (!body) return title;
+  if (body.startsWith(title)) return body;
+  return `${title}\n${body}`;
+}
+
+/** 기도제목 카드의 글 — 200자를 넘는 글만 접어 두고 '더보기 / 접기'를 붙인다. */
+function PrayerBody({ text, open, onToggle }: { text: string; open: boolean; onToggle: () => void }) {
+  const long = text.length > PREVIEW_LENGTH;
+  const shown = long && !open ? `${text.slice(0, PREVIEW_LENGTH).trimEnd()}…` : text;
+  return (
+    <>
+      <p className="meditation-body-full prayer-text">{shown}</p>
+      {long && (
+        <button type="button" className="text-btn prayer-more" onClick={onToggle}>
+          {open ? bi("접기", "Collapse") : bi("더보기", "Read more")}
+        </button>
+      )}
+    </>
+  );
+}
 
 /** 기도제목 카드의 글쓴이 줄 — 익명 글은 이름을 눌러 그 사람의 읽기표로 갈 수 없다. */
 function PrayerAuthor({ prayer }: { prayer: PrayerRequest }) {
@@ -33,6 +64,7 @@ function PrayerAuthor({ prayer }: { prayer: PrayerRequest }) {
 }
 
 export function PrayerPage() {
+  const { me } = useAuth();
   const { showToast } = useToast();
   const [items, setItems] = useState<PrayerRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,8 +74,11 @@ export function PrayerPage() {
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [busyAnswer, setBusyAnswer] = useState<string | null>(null);
+  const [opened, setOpened] = useState<Set<string>>(new Set());
   const [scope, setScope] = useState<"all" | "following">("all");
   const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
+  // 관리자는 남의 기도 제목도 지울 수 있다(익명 글의 실제 작성자도 보인다).
+  const [admin, setAdmin] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -65,6 +100,18 @@ export function PrayerPage() {
 
   useEffect(() => {
     let cancelled = false;
+    isAdmin()
+      .then((value) => {
+        if (!cancelled) setAdmin(value);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
     api
       .getFollows()
       .then((data) => {
@@ -75,6 +122,17 @@ export function PrayerPage() {
       cancelled = true;
     };
   }, []);
+
+  const canModerate = me?.user.role === "admin" || admin;
+
+  const toggleOpen = (prayerId: string) => {
+    setOpened((current) => {
+      const next = new Set(current);
+      if (next.has(prayerId)) next.delete(prayerId);
+      else next.add(prayerId);
+      return next;
+    });
+  };
 
   const toggleSupport = async (prayer: PrayerRequest) => {
     if (busySupport) return;
@@ -265,8 +323,11 @@ export function PrayerPage() {
                   </div>
                 </header>
 
-                <h3 className="meditation-title prayer-title">{prayer.title}</h3>
-                <p className="meditation-body-full">{prayer.body}</p>
+                <PrayerBody
+                  text={prayerText(prayer)}
+                  open={opened.has(prayer.id)}
+                  onToggle={() => toggleOpen(prayer.id)}
+                />
 
                 {prayer.edited && <span className="gratitude-edited">수정함</span>}
 
@@ -284,19 +345,23 @@ export function PrayerPage() {
                     <b>{prayer.support_count}</b>
                   </button>
 
-                  {prayer.mine && (
+                  {(prayer.mine || canModerate) && (
                     <div className="prayer-actions">
-                      <button
-                        type="button"
-                        className="text-btn"
-                        disabled={busyAnswer === prayer.id}
-                        onClick={() => void toggleAnswered(prayer)}
-                      >
-                        {prayer.is_answered ? "응답 표시 풀기" : "응답받음 표시"}
-                      </button>
-                      <button type="button" className="text-btn" onClick={() => setEditing(prayer)}>
-                        수정
-                      </button>
+                      {prayer.mine && (
+                        <button
+                          type="button"
+                          className="text-btn"
+                          disabled={busyAnswer === prayer.id}
+                          onClick={() => void toggleAnswered(prayer)}
+                        >
+                          {prayer.is_answered ? "응답 표시 풀기" : "응답받음 표시"}
+                        </button>
+                      )}
+                      {prayer.mine && (
+                        <button type="button" className="text-btn" onClick={() => setEditing(prayer)}>
+                          수정
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="text-btn danger"
@@ -335,6 +400,7 @@ export function PrayerPage() {
   );
 }
 
+/** 새 기도제목 쓰기 · 고치기 — 제목과 내용을 나누지 않고 한 칸에 적는다. */
 function PrayerComposer({
   initial,
   onDone,
@@ -345,15 +411,14 @@ function PrayerComposer({
   onCancel?: () => void;
 }) {
   const { showToast } = useToast();
-  const [title, setTitle] = useState(initial?.title ?? "");
-  const [body, setBody] = useState(initial?.body ?? "");
+  const [text, setText] = useState(initial ? prayerText(initial) : "");
   const [anonymous, setAnonymous] = useState(initial?.is_anonymous ?? false);
   const [saving, setSaving] = useState(false);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (saving) return;
-    const input: PrayerInput = { title, body, is_anonymous: anonymous };
+    const input: PrayerInput = { body: text, is_anonymous: anonymous };
     setSaving(true);
     try {
       const saved = initial
@@ -362,8 +427,7 @@ function PrayerComposer({
       showToast(initial ? "기도 제목을 고쳤어요." : "기도 제목을 나눴어요.");
       onDone(saved);
       if (!initial) {
-        setTitle("");
-        setBody("");
+        setText("");
         setAnonymous(false);
       }
     } catch (caught) {
@@ -378,7 +442,7 @@ function PrayerComposer({
   return (
     <form className="card meditation-composer" onSubmit={(event) => void submit(event)}>
       <div className="meditation-composer-head">
-        <strong>{initial ? "기도 제목 고치기" : "새 기도 제목"}</strong>
+        <strong>{initial ? "기도제목 고치기" : "새 기도제목"}</strong>
         <span className="muted small">
           {anonymous
             ? "익명으로 올라가요 — 다른 사람에게 내 이름이 보이지 않아요"
@@ -387,23 +451,13 @@ function PrayerComposer({
       </div>
 
       <label className="meditation-field">
-        <span>기도 제목</span>
-        <input
-          value={title}
-          maxLength={MAX_TITLE}
-          placeholder="예) 기말고사를 앞둔 마음이 평안하도록"
-          onChange={(event) => setTitle(event.target.value)}
-        />
-      </label>
-
-      <label className="meditation-field">
-        <span>기도 내용</span>
+        <span>기도제목</span>
         <textarea
-          value={body}
+          value={text}
           maxLength={MAX_BODY}
-          rows={4}
+          rows={6}
           placeholder="함께 기도해 주기를 바라는 마음을 적어 보세요."
-          onChange={(event) => setBody(event.target.value)}
+          onChange={(event) => setText(event.target.value)}
         />
       </label>
 
@@ -418,10 +472,7 @@ function PrayerComposer({
 
       <div className="gratitude-compose-foot">
         <span className="gratitude-counter">
-          {bi(
-            `${title.length} / ${MAX_TITLE}자 · ${body.length} / ${MAX_BODY}자`,
-            `${title.length}/${MAX_TITLE} title · ${body.length}/${MAX_BODY} body`,
-          )}
+          {bi(`${text.length} / ${MAX_BODY}자`, `${text.length} / ${MAX_BODY} characters`)}
         </span>
         <div className="gratitude-compose-actions">
           {onCancel && (
@@ -429,11 +480,7 @@ function PrayerComposer({
               취소
             </button>
           )}
-          <button
-            type="submit"
-            className="primary-btn"
-            disabled={saving || !title.trim() || !body.trim()}
-          >
+          <button type="submit" className="primary-btn" disabled={saving || !text.trim()}>
             {saving ? "저장 중…" : initial ? "고치기" : "나누기"}
           </button>
         </div>

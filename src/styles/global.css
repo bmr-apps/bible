@@ -2330,8 +2330,6 @@ html[data-theme="dark"] .brand-mark {
 
 .messages-layout:not(.has-thread) .conv-panel {
   width: 100%;
-  max-width: 720px;
-  margin-inline: auto;
   min-height: 0;
   max-height: none;
 }

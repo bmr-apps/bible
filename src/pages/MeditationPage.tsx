@@ -426,7 +426,7 @@ export function MeditationPage() {
                     {post.like_count}
                   </button>
                   <Link className="meditation-comment-link" to={meditationPath(post.id)}>
-                    <span aria-hidden="true">💬</span> 댓글 {post.comment_count}
+                    <span aria-hidden="true">💬</span> {countText(post.comment_count, "comments")}
                   </Link>
                   {post.mine && <span className="meditation-mine">내 글</span>}
                 </footer>
@@ -926,9 +926,10 @@ export function MeditationDetailPage() {
                   disabled={busyLike}
                   onClick={() => void toggleLike()}
                 >
-                  <span aria-hidden="true">{post.liked ? "♥" : "♡"}</span> 공감 {post.like_count}
+                  <span aria-hidden="true">{post.liked ? "♥" : "♡"}</span>{" "}
+                  {countText(post.like_count, "likes")}
                 </button>
-                <span className="muted small">댓글 {post.comments.length}</span>
+                <span className="muted small">{countText(post.comments.length, "comments")}</span>
                 {post.mine && (
                   <div className="meditation-owner-actions">
                     <button type="button" className="text-btn" onClick={() => setEditing(true)}>

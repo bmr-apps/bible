@@ -2,7 +2,7 @@
 import { local } from "../store.js";
 import type { Lang } from "./i18n";
 
-export const APP_VERSION = "2026.12.16";
+export const APP_VERSION = "2026.12.17";
 
 export const THEMES = [
   { id: "default", name: "Sage Green", desc: "선명한 세이지그린 · 또렷한 대비" },

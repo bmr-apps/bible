@@ -1485,7 +1485,8 @@ html[data-theme="dark"] .brand-mark {
 /* ── 목표 카드(넓은 판) — 카드 한 장 안에 참여자·대화·초대를 모두 담는다 ──── */
 .goal-board {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  /* auto-fit — 목표가 하나뿐이면 카드가 넓게 펼쳐지고, 여러 개면 나란히 선다. */
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
   gap: 14px;
   align-items: start;
   margin-top: 10px;
@@ -1572,6 +1573,9 @@ html[data-theme="dark"] .brand-mark {
 
 .goal-board-add {
   min-height: 120px;
+  width: 100%;
+  max-width: 240px;
+  justify-self: start;
 }
 
 @media (max-width: 520px) {

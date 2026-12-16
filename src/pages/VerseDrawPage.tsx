@@ -92,28 +92,40 @@ async function drawVerseCard(draw: VerseDraw, day: string): Promise<HTMLCanvasEl
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // 부드러운 원 두 개 — 종이 위에 빛이 번진 느낌
+  // 부드러운 원 두 개 — 종이 위에 빛이 번진 느낌(어두운 테마는 더 옅게)
+  const glow = draw.theme === 5 ? 0.16 : 0.3;
   ctx.save();
-  ctx.globalAlpha = 0.45;
   ctx.fillStyle = "#ffffff";
+  ctx.globalAlpha = glow;
   ctx.beginPath();
-  ctx.arc(940, 150, 300, 0, Math.PI * 2);
+  ctx.arc(950, 140, 260, 0, Math.PI * 2);
   ctx.fill();
-  ctx.globalAlpha = 0.3;
+  ctx.globalAlpha = glow * 0.7;
   ctx.beginPath();
-  ctx.arc(120, 1220, 240, 0, Math.PI * 2);
+  ctx.arc(110, 1230, 210, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  // 작은 반짝임
+  // 작은 반짝임 — 화면 카드의 ✧ 자리와 같게
   ctx.save();
-  ctx.globalAlpha = 0.75;
+  ctx.fillStyle = theme.ink;
+  ctx.globalAlpha = 0.5;
+  ctx.textAlign = "center";
+  ctx.font = '400 44px "나눔명조", serif';
+  ctx.fillText("✧", 928, 142);
+  ctx.font = '400 30px "나눔명조", serif';
+  ctx.fillText("✧", 152, 1224);
+  ctx.restore();
+
+  // 작은 점 몇 개
+  ctx.save();
+  ctx.globalAlpha = 0.55;
   ctx.fillStyle = theme.soft;
   for (const [x, y, r] of [
-    [150, 230, 7],
-    [930, 1120, 9],
-    [880, 380, 5],
-    [210, 1050, 5],
+    [150, 250, 6],
+    [905, 360, 5],
+    [200, 1050, 5],
+    [880, 1150, 6],
   ] as const) {
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -133,23 +145,24 @@ async function drawVerseCard(draw: VerseDraw, day: string): Promise<HTMLCanvasEl
   ctx.fillText(formatKoDateWithDay(day), 540, 234);
   ctx.globalAlpha = 1;
 
-  // 본문 — 길이에 따라 글씨 크기를 줄인다.
+  // 본문 — 길이에 따라 글씨 크기를 줄이고, 본문·구절을 한 덩어리로 가운데에 둔다.
   const size = draw.verse_text.length <= 34 ? 78 : draw.verse_text.length <= 70 ? 62 : draw.verse_text.length <= 110 ? 52 : 44;
   ctx.font = `700 ${size}px "나눔명조", "Nanum Myeongjo", serif`;
   const lines = wrapLines(ctx, draw.verse_text, 800);
   const lineHeight = Math.round(size * 1.62);
   const blockHeight = lines.length * lineHeight;
-  let y = 675 - blockHeight / 2 + size;
+  const refGap = 66;
+  const total = blockHeight + refGap;
+  let y = 660 - total / 2 + size;
   for (const line of lines) {
     ctx.fillText(line, 540, y);
     y += lineHeight;
   }
 
-  // 구절 표기
-  y += 26;
+  // 구절 표기 — 본문 바로 아래
   ctx.font = '400 40px "나눔명조", "Nanum Myeongjo", serif';
   ctx.globalAlpha = 0.9;
-  ctx.fillText(draw.verse_ref, 540, y);
+  ctx.fillText(draw.verse_ref, 540, 660 + total / 2 - 6);
   ctx.globalAlpha = 1;
 
   // 아래 표기
@@ -311,10 +324,14 @@ export function VerseDrawPage() {
                   ✧
                 </span>
                 <div className="verse-card-inner">
-                  <p className="verse-card-kicker">오늘의 말씀</p>
-                  <p className="verse-card-date">{formatKoDateWithDay(draw.draw_date)}</p>
-                  <blockquote className="verse-card-text">{draw.verse_text}</blockquote>
-                  <p className="verse-card-ref">{draw.verse_ref}</p>
+                  <div className="verse-card-head">
+                    <p className="verse-card-kicker">오늘의 말씀</p>
+                    <p className="verse-card-date">{formatKoDateWithDay(draw.draw_date)}</p>
+                  </div>
+                  <div className="verse-card-center">
+                    <blockquote className="verse-card-text">{draw.verse_text}</blockquote>
+                    <p className="verse-card-ref">{draw.verse_ref}</p>
+                  </div>
                   <p className="verse-card-mark">별무리 성경읽기</p>
                 </div>
               </div>

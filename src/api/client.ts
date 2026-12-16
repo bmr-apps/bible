@@ -758,21 +758,24 @@ export const api = {
     if (body.end_date < body.start_date) {
       throw new ApiError(400, 'invalid_goal_dates', '종료일은 시작일보다 빠를 수 없어요.');
     }
-    const { data, error } = await db
-      .from('goals')
-      .insert({
-        user_id: user.id,
-        title: (body.title ?? '').trim() || DEFAULT_GOAL_TITLE,
-        goal_type: 'whole_bible_once',
-        start_date: body.start_date,
-        end_date: body.end_date,
-        status: 'active',
-        scope_preset: preset,
-        scope_spec: spec,
-      })
-      .select('*')
-      .single();
+    // INSERT … RETURNING 은 새 행에 목표 SELECT 정책(bible.is_goal_member)을 다시 적용하는데,
+    // 같은 문장 안에서는 방금 넣은 행이 보이지 않아 'row-level security policy for table goals'(42501)로
+    // 거절된다. 그래서 id 를 미리 정해 넣고, 다음 문장에서 읽어 온다(SELECT 정책은 이번엔 통과한다).
+    const goalId = crypto.randomUUID();
+    const { error } = await db.from('goals').insert({
+      id: goalId,
+      user_id: user.id,
+      title: (body.title ?? '').trim() || DEFAULT_GOAL_TITLE,
+      goal_type: 'whole_bible_once',
+      start_date: body.start_date,
+      end_date: body.end_date,
+      status: 'active',
+      scope_preset: preset,
+      scope_spec: spec,
+    });
     if (error) fail(error, '목표를 저장하지 못했어요.');
+    const { data, error: readError } = await db.from('goals').select('*').eq('id', goalId).single();
+    if (readError) fail(readError, '목표를 저장하지 못했어요.');
     return goalOut(data as GoalRow, groupByBook(await myCompletions(user.id)));
   },
 

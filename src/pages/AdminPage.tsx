@@ -574,9 +574,6 @@ export function AdminPage() {
             )}
           </p>
         </div>
-        <Link className="secondary-btn" to={ROUTES.people}>
-          {bi("멤버 보기", "See members")}
-        </Link>
       </div>
 
       <section className="card panel admin-mode-panel" aria-label={bi("관리자 모드", "Admin mode")}>

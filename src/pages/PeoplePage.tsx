@@ -7,7 +7,7 @@ import { Avatar } from "../components/Avatar";
 import { useAuth } from "../auth/AuthContext";
 import { COHORT_ORDER, type Cohort } from "../lib/cohort";
 import { formatPercent, nameWithNickname } from "../lib/format";
-import { ROUTES, personPath } from "../lib/routes";
+import { personPath } from "../lib/routes";
 import { tpl, bi } from "../lib/i18n";
 
 type Tab = "search" | "following" | "followers";
@@ -222,9 +222,6 @@ export function PeoplePage() {
           <h1>멤버</h1>
           <p className="page-copy">별무리 공동체 일원</p>
         </div>
-        <Link className="secondary-btn" to={ROUTES.messages}>
-          메시지함
-        </Link>
       </div>
 
       <section className="card panel" aria-label="사람 찾기">

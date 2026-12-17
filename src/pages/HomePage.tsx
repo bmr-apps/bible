@@ -104,7 +104,6 @@ export function HomePage() {
   const goal = me.active_goal && !isLegacyDefaultGoal(me.active_goal) ? me.active_goal : null;
   const next = progress.next_chapter;
   const nextHref = next ? chapterHref(next.book_id, next.chapter_number) : "/read";
-  const started = progress.total.completed > 0;
 
   return (
     <div className="page">
@@ -132,9 +131,6 @@ export function HomePage() {
           </h1>
           <p className="page-copy">한 장씩 쌓이는 읽음이 3년 뒤 큰 숲이 돼요.</p>
         </div>
-        <Link className="primary-btn" to={nextHref}>
-          {started ? "이어 읽기 →" : "첫 장 읽기 →"}
-        </Link>
       </div>
 
       <div className="stats">

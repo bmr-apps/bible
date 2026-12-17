@@ -1061,18 +1061,7 @@ export function GoalPage() {
             <p>아직 목표가 없어요. [＋ 새 목표]를 눌러 첫 목표를 만들어 보세요.</p>
           </div>
         ) : (
-          <div className="goal-board">
-            {cards.map(renderGoalCard)}
-            <button
-              type="button"
-              className="goal-card add goal-board-add"
-              onClick={startNewGoal}
-              aria-label="새 목표 만들기"
-            >
-              <span aria-hidden="true">＋</span>
-              <span>새 목표 만들기</span>
-            </button>
-          </div>
+          <div className="goal-board">{cards.map(renderGoalCard)}</div>
         )}
       </section>
 

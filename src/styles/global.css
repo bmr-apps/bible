@@ -88,8 +88,8 @@ button:disabled {
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   /* 비치는 무늬는 살짝 흐리게 — 그림 결은 남기고 글자 뒤는 부드럽게. */
-  backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
 }
 
 .primary-btn,
@@ -1018,8 +1018,8 @@ html[data-theme="dark"] .brand-mark {
   /* 오른쪽 끝은 카드와 같은 반투명 종이 — 뒤 구름·꽃이 은은하게 비친다. */
   background: linear-gradient(120deg, var(--green-tint), var(--card-bg));
   box-shadow: var(--shadow);
-  backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
 }
 
 .tp-head {

@@ -72,7 +72,7 @@ export function WelcomeDialog({ open, onDone }: { open: boolean; onDone: () => v
   };
   startRef.current = (withDefaults: boolean) => void start(withDefaults);
 
-  const themeName = themes.find((item) => item.id === settings.theme)?.name ?? "Sage Green";
+  const themeName = themes.find((item) => item.id === settings.theme)?.name ?? "Sage";
   const fontName = READER_FONTS.find((item) => item.id === settings.reader.font)?.name ?? "기본 명조";
   const sizeName = READER_SIZES.find((item) => item.id === settings.reader.size)?.name ?? "보통";
 

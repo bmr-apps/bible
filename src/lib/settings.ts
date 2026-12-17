@@ -5,7 +5,7 @@ import type { Lang } from "./i18n";
 export const APP_VERSION = "2026.12.17";
 
 export const THEMES = [
-  { id: "default", name: "Sage Green", desc: "선명한 세이지그린 · 또렷한 대비" },
+  { id: "default", name: "Sage", desc: "선명한 세이지그린 · 또렷한 대비" },
   { id: "classic", name: "Navy", desc: "흰 배경 · 차분한 네이비" },
   { id: "dark", name: "Dark", desc: "어두운 배경, 눈이 편하게" },
   { id: "night", name: "Space", desc: "별이 반짝이는 우주, 별빛 골드" },

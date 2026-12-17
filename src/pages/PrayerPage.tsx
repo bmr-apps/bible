@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { api, ApiError, isAdmin } from "../api/client";
+import { api, ApiError, isAdmin, setPostHidden } from "../api/client";
 import type { PrayerInput, PrayerRequest } from "../api/types";
 import { Avatar } from "../components/Avatar";
 import { MutedNotice } from "../components/MutedNotice";
 import { useAuth } from "../auth/AuthContext";
+import { useAdminMode } from "../auth/AdminModeContext";
+import { AdminPostMenu } from "../components/AdminPostMenu";
 import { useToast } from "../components/Toast";
 import { countText, formatRelativeTime } from "../lib/format";
 import { personPath } from "../lib/routes";
 import { tpl, bi } from "../lib/i18n";
+import { displayAuthorName, hiddenLabel } from "../lib/moderation";
 import { useBoardSettings } from "../lib/boards";
 
 const MAX_BODY = 1500;
@@ -45,12 +48,13 @@ function PrayerBody({ text, open, onToggle }: { text: string; open: boolean; onT
 }
 
 /** 기도제목 카드의 글쓴이 줄 — 익명 글은 이름을 눌러 그 사람의 읽기표로 갈 수 없다. */
-function PrayerAuthor({ prayer }: { prayer: PrayerRequest }) {
+function PrayerAuthor({ prayer, adminMode }: { prayer: PrayerRequest; adminMode: boolean }) {
+  const name = displayAuthorName(prayer.author.display_name, prayer.is_anonymous, adminMode);
   const inner = (
     <>
-      <Avatar name={prayer.author.display_name} url={prayer.author.avatar_url} />
+      <Avatar name={name} url={prayer.author.avatar_url} />
       <span className="meditation-author-text">
-        <strong>{prayer.author.display_name}</strong>
+        <strong>{name}</strong>
         <small className="muted">{formatRelativeTime(prayer.created_at)}</small>
       </span>
     </>
@@ -82,6 +86,7 @@ export function PrayerPage() {
   const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
   // 관리자는 남의 기도 제목도 지울 수 있다(익명 글의 실제 작성자도 보인다).
   const [admin, setAdmin] = useState(false);
+  const { adminMode } = useAdminMode();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -210,12 +215,30 @@ export function PrayerPage() {
     }
   };
 
-  const visibleItems =
-    scope === "following"
-      ? items.filter(
-          (prayer) => prayer.mine || (!prayer.is_anonymous && followingIds.has(prayer.author.id)),
-        )
-      : items;
+  /** 관리자 모드 — 기도제목 숨기기/숨김 해제. */
+  const toggleHidden = async (prayer: PrayerRequest) => {
+    try {
+      const next = await setPostHidden("prayer", prayer.id, !prayer.is_hidden);
+      setItems((current) => current.map((row) => (row.id === prayer.id ? { ...row, is_hidden: next } : row)));
+      showToast(
+        next
+          ? bi("이 기도제목을 숨겼어요. 관리자 모드에서만 보여요.", "Prayer request hidden. Only admin mode shows it now.")
+          : bi("이 기도제목을 다시 보이게 했어요.", "Prayer request is visible again."),
+      );
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : bi("글을 숨기지 못했어요.", "Couldn't hide the post."), {
+        tone: "error",
+      });
+    }
+  };
+
+  const visibleItems = items.filter(
+    (prayer) =>
+      (adminMode || !prayer.is_hidden) &&
+      (scope !== "following" ||
+        prayer.mine ||
+        (!prayer.is_anonymous && followingIds.has(prayer.author.id))),
+  );
 
   const formOpen = composerOpen || Boolean(editing);
 
@@ -321,10 +344,20 @@ export function PrayerPage() {
             <li key={prayer.id}>
               <article className={`prayer-card${prayer.is_answered ? " answered" : ""}`}>
                 <header className="meditation-head">
-                  <PrayerAuthor prayer={prayer} />
+                  <PrayerAuthor prayer={prayer} adminMode={adminMode} />
                   <div className="meditation-badges">
                     {prayer.is_answered && <span className="chip prayer-answered">🌱 응답받음</span>}
                     {prayer.is_anonymous && <span className="chip meditation-private">익명</span>}
+                    {prayer.is_hidden && <span className="chip admin-hidden-chip">{hiddenLabel()}</span>}
+                    {adminMode && (
+                      <AdminPostMenu
+                        hidden={prayer.is_hidden}
+                        label={bi("기도제목", "Prayer request")}
+                        disabled={deleting === prayer.id}
+                        onToggleHidden={() => void toggleHidden(prayer)}
+                        onDelete={() => void remove(prayer.id)}
+                      />
+                    )}
                   </div>
                 </header>
 
@@ -350,7 +383,7 @@ export function PrayerPage() {
                     <b>{prayer.support_count}</b>
                   </button>
 
-                  {(prayer.mine || canModerate) && (
+                  {(prayer.mine || (canModerate && adminMode)) && (
                     <div className="prayer-actions">
                       {prayer.mine && (
                         <button

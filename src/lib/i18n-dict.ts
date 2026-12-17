@@ -64,7 +64,7 @@ export const DICT: Record<string, string> = {
   "홈": "Home",
   "성경 읽기": "Read",
   "성경읽기": "Read",
-  "읽기표": "Checklist",
+  "읽기표": "Reading log",
   "목표": "Goals",
   "한줄감사": "Gratitude",
   "묵상 나눔": "Devotions",
@@ -224,7 +224,7 @@ export const DICT: Record<string, string> = {
   // ── 홈 ──────────────────────────────────────────────────
   "최근 기록을 불러오지 못했어요.": "Couldn't load recent records.",
   "한 장씩 쌓이는 읽음이 3년 뒤 큰 숲이 돼요.":
-    "One chapter at a time grows into a forest in three years.",
+    "One chapter a day. In three years, a whole forest.",
   "첫 장 읽기 →": "Read the first chapter →",
   "전체 완독": "Whole Bible",
   "진행": "Progress",
@@ -232,10 +232,10 @@ export const DICT: Record<string, string> = {
   "성경 읽기 →": "Read →",
   "모든 장을 한 번씩 읽었어요. 참 잘했어요! 🎉": "You've read every chapter once. Well done! 🎉",
   "최근 읽은 장": "Recently read",
-  "읽기표 →": "Checklist →",
+  "읽기표 →": "Reading log →",
   "아직 기록이 없어요.": "No records yet.",
   "첫 장 읽으러 가기": "Go read the first chapter",
-  "🌱 함께 읽기": "🌱 Reading together",
+  "🌱 함께 읽기": "🌱 Reading goals",
   "자세히 →": "Details →",
   "목표 진행률은 목표 범위(": "Goal progress counts the chapters read within the goal range (",
   "아직 목표가 없어요. 읽을 범위와 기간을 정해 목표를 세워 볼까요?":
@@ -245,7 +245,7 @@ export const DICT: Record<string, string> = {
   "멤버 →": "Members →",
   "멤버 화면에서 학교 식구를 찾아 팔로우하고, 읽기표를 구경하거나 메시지를 보낼 수 있어요. 함께 읽기에서는 함께 읽을 사람을 초대해요.":
     "Find school members and follow them, browse their checklists or send a message. In reading goals you can invite people to read with you.",
-  "함께 읽는 친구": "Friends reading along",
+  "함께 읽는 친구": "Friends reading with you",
   "👏 응원": "👏 Cheer",
   "응원함 ✓": "Cheered ✓",
   "같은 사람에게는 하루 한 번 응원할 수 있어요. 멤버 화면에서 더 많은 사람을 만나요.":
@@ -254,7 +254,7 @@ export const DICT: Record<string, string> = {
   // ── 읽기 화면 ────────────────────────────────────────────
   "말씀 한 장": "One chapter",
   "성경 본문을 읽고 기록해요.": "Read the text and keep your record.",
-  "읽기표 보기": "View checklist",
+  "읽기표 보기": "View reading log",
   "성경과 장 선택": "Choose book and chapter",
   "성경 선택": "Choose a book",
   "이 장": "this chapter",
@@ -272,7 +272,7 @@ export const DICT: Record<string, string> = {
     "The text is shown exactly as published. Verse numbers are added for easier reading.",
   "· 저작권 만료(퍼블릭 도메인)": "· Public domain",
   "· 사용 허가": "· Used by permission",
-  "읽기표 보기 →": "View checklist →",
+  "읽기표 보기 →": "View reading log →",
   "읽기 완료 체크하고 읽기표 보기": "Mark as read and view checklist",
   "다음 장으로 →": "Next chapter →",
   "읽기 완료 체크 후 다음 장": "Mark as read, then next chapter",
@@ -288,7 +288,7 @@ export const DICT: Record<string, string> = {
   "읽음": "Read",
   "안 읽음": "Unread",
   "읽지 않음": "Unread",
-  "나의 읽기표": "My checklist",
+  "나의 읽기표": "My reading log",
   "창세기부터 요한계시록까지": "Genesis to Revelation",
   "성경 전체 읽기 기록을 한눈에 확인해요.": "See your whole reading record at a glance.",
   "이어 읽기 →": "Continue reading →",
@@ -304,8 +304,8 @@ export const DICT: Record<string, string> = {
   "모두 접기": "Collapse all",
   "모두 펼치기": "Expand all",
   "전체 표": "Whole table",
-  "읽기표를 불러오는 중…": "Loading your checklist…",
-  "읽기표를 불러오지 못했어요.": "Couldn't load the checklist.",
+  "읽기표를 불러오는 중…": "Loading your reading log…",
+  "읽기표를 불러오지 못했어요.": "Couldn't load the reading log.",
   "조건에 맞는 성경이 없어요. 검색어나 필터를 바꿔 보세요.":
     "No books match. Try another search or filter.",
   "전체 해제": "Clear all",
@@ -451,7 +451,7 @@ export const DICT: Record<string, string> = {
   "이 장 전체 읽기 →": "Read this whole chapter →",
   "말씀 접기": "Hide the text",
   "말씀 펼치기 (이 장 전체)": "Show the text (whole chapter)",
-  "말씀 나눔": "Devotion share",
+  "말씀 나눔": "Share a devotion",
   "읽은 말씀에서 받은 은혜를 나눠 보세요.": "Share what the passage gave you.",
   "✎ 글쓰기": "✎ Write",
   "묵상 나눔 글 목록": "Devotion list",
@@ -559,7 +559,7 @@ export const DICT: Record<string, string> = {
   "기도 제목을 불러오지 못했어요.": "Couldn't load prayer requests.",
   "기도 제목을 짧게 적어 주세요.": "Please write a short title.",
   "기도 내용을 적어 주세요.": "Please write the prayer details.",
-  "함께 읽기": "Reading together",
+  "함께 읽기": "Reading goals",
   "이전 성경읽기표 기록을 이어받았어요.": "Imported your reading record from the old checklist.",
   "⠿ 끌어서 옮기기": "⠿ Drag to move",
   "기도 나눔을 불러오지 못했어요.": "Couldn't load prayer requests.",
@@ -570,7 +570,7 @@ export const DICT: Record<string, string> = {
   "함께 기도함을 남기지 못했어요.": "Couldn't record your prayer.",
 
   // ── 성경 Q&A ────────────────────────────────────────────
-  "궁금한 것을 함께": "Ask together",
+  "궁금한 것을 함께": "Ask anything",
   "성경 Q&amp;A": "Bible Q&amp;A",
   "성경과 신앙에 대해 궁금한 점을 편하게 물어요.":
     "Ask freely about the Bible and faith.",
@@ -632,14 +632,14 @@ export const DICT: Record<string, string> = {
   "내 읽기표 ·": "My checklist ·",
   "내 읽기표": "My checklist",
   "팔로우": "Follow",
-  "함께 읽는 사람들": "People reading along",
+  "함께 읽는 사람들": "People reading with you",
   "별무리 공동체 일원": "Part of the BMR community",
-  "메시지함": "Messages inbox",
+  "메시지함": "Inbox",
   "사람 찾기": "Find people",
   "멤버 화면 구분": "Member groups",
   "이름으로 찾기 (예: 박하늘)": "Search by name (e.g. Haneul Park)",
   "학교 구성원 이름 검색": "Search school member names",
-  "기수·교사로 나눠 보기": "Filter by class year or teachers",
+  "기수·교사로 나눠 보기": "Filter by cohort or teachers",
   "아직 함께 읽는 사람이 없어요.": "No members yet.",
   "친구가 가입하면 이곳에 이름이 나타납니다.": "Names appear here as people join.",
   "전체 명단 보기": "See everyone",
@@ -658,10 +658,10 @@ export const DICT: Record<string, string> = {
   "아직 읽기 기록이 없어요": "No reading record yet",
   "이 사람이 성경을 읽기 시작하면 진행률과 읽기표가 여기에 보여요.":
     "Once this person starts reading, their progress and checklist appear here.",
-  "10기": "Class of 10",
-  "11기": "Class of 11",
-  "12기": "Class of 12",
-  "교사": "Teachers",
+  "11기": "Cohort 11",
+  "12기": "Cohort 12",
+  "13기": "Cohort 13",
+  "교사": "Teacher",
   "선생님": "Teacher",
   "운영자": "Operator",
   "학생": "Student",
@@ -677,7 +677,7 @@ export const DICT: Record<string, string> = {
   "대화 목록을 불러오지 못했어요.": "Couldn't load conversations.",
   "대화를 불러오지 못했어요.": "Couldn't load the conversation.",
   "한 줄 응원": "A line of cheer",
-  "함께 읽는 친구와 짧은 응원을 나눠 보세요.": "Share a short cheer with friends reading along.",
+  "함께 읽는 친구와 짧은 응원을 나눠 보세요.": "Share a short cheer with friends reading with you.",
   "친구 찾기": "Find friends",
   "대화 목록": "Conversations",
   "대화": "Conversation",
@@ -844,35 +844,35 @@ export const DICT: Record<string, string> = {
 
   // ── 홈 인사말 ────────────────────────────────────────────
   "오늘 하루도 말씀 한 장으로 가볍게 시작해 볼까요?":
-    "Shall we start today lightly with one chapter?",
+    "Start today light: one chapter.",
   "잠깐 숨 고르고, 오늘의 말씀 한 모금 어떠세요?":
-    "Take a breath — how about a sip of today's word?",
+    "Take a breath and read a verse.",
   "바쁜 하루 속에서도 여기 들러 주셔서 반가워요!":
-    "Glad you stopped by in a busy day!",
+    "Glad you stopped by.",
   "잘 안 읽히는 날도 그냥 한 절이면 충분해요.":
-    "On days when it won't soak in, one verse is enough.",
+    "On hard days, one verse is enough.",
   "오늘도 주님 안에서 평안한 하루 보내세요.":
     "Have a peaceful day in the Lord today.",
   "지친 마음 내려놓고 편하게 말씀 읽어 보세요.":
-    "Set your tired heart down and read at ease.",
+    "Set your worries down and read.",
   "오늘의 작은 묵상이 내일의 힘이 되어 줄 거예요.":
-    "A small meditation today will be tomorrow's strength.",
+    "A small devotion today becomes tomorrow's strength.",
   "오늘 성경책 펼치신 것만으로도 이미 절반은 성공이에요!":
-    "Just opening the Bible today is already half the way there!",
+    "Opening the Bible is half the battle.",
   "스마트폰 켠 김에 한 장만 슬쩍 읽고 가실래요?":
-    "While your phone is open, care to read one chapter?",
+    "Already on your phone — read one chapter.",
   "오늘의 출석 도장, 말씀 한 장으로 꾹 찍어 볼까요?":
-    "Let's stamp today's attendance with one chapter.",
+    "Mark today with one chapter.",
   "하루 3분 투자로 마음 배터리 100% 충전해요!":
-    "Three minutes a day charges your heart to 100%!",
+    "Three minutes a day recharges your heart.",
   "어제 읽은 장 다음이 기다리고 있어요, 얼른 오세요!":
-    "The next chapter after yesterday's is waiting — come on in!",
+    "The next chapter is waiting.",
   "커피 한 잔처럼 오늘도 말씀 한 잔 딱 좋네요.":
-    "Like a cup of coffee, a cup of the word fits today.",
+    "A chapter goes well with your coffee.",
   "밀린 게 좀 있어도 괜찮아요, 오늘 한 장부터 다시!":
-    "Behind a little? That's fine — start again with one chapter today!",
+    "Behind? Start again with one chapter.",
   "잠깐 딴짓 멈추고 말씀 한 장 읽으면 딱 개운할걸요?":
-    "Pause the distractions and read one chapter — you'll feel refreshed.",
+    "Pause and read a chapter — it clears your head.",
   "오늘도 주의 말씀이 발에 등이 되고 길에 빛이 되길 바라요.":
     "May the Lord's word be a lamp to your feet and a light to your path today.",
   "오늘 나에게 들려주실 하나님의 이야기가 기다리고 있어요.":

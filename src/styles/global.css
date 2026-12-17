@@ -5944,3 +5944,258 @@ html[data-theme="night"] .content {
 .composer .muted-notice {
   flex: 1 1 100%;
 }
+
+/* ── 17차 개편 — 관리자 모드·게시글 ⋯ 메뉴·메뉴 설정 드래그 ─────────────── */
+
+/* 관리자 모드 표시(상단 바) — 누르면 바로 일반 모드로 돌아간다. */
+.admin-mode-chip {
+  border: 1px solid var(--accent);
+  background: var(--green-tint);
+  color: var(--green-deep);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.admin-mode-chip:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+.admin-mode-panel .admin-actions {
+  margin-top: 10px;
+}
+
+/* 숨김 배지 — 관리자 모드에서만 보인다. */
+.admin-hidden-chip {
+  border: 1px dashed var(--danger);
+  color: var(--danger);
+  background: var(--danger-tint);
+  font-weight: 700;
+}
+
+/* 게시글 우측의 ⋯ 메뉴 */
+.admin-post-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.admin-post-menu-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: 17px;
+  line-height: 1;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.admin-post-menu-btn:hover {
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+.admin-post-menu-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 14;
+  min-width: 130px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+
+.admin-post-menu-list button {
+  border: 0;
+  background: none;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.admin-post-menu-list button:hover {
+  background: var(--paper-2);
+}
+
+.admin-post-menu-list button.danger {
+  color: var(--danger);
+}
+
+.admin-post-menu-confirm {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.admin-post-menu-confirm > div {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.admin-post-menu-confirm button {
+  padding: 5px 9px !important;
+  font-size: 12px !important;
+  border: 1px solid var(--line) !important;
+}
+
+.admin-post-menu-confirm button.danger {
+  border-color: var(--danger) !important;
+  color: var(--danger);
+}
+
+/* 숨긴 글은 관리자 모드에서 살짝 흐리게 — 배지와 함께 눈에 띄게. */
+.qna-card.is-hidden-post,
+.gratitude-feed-item .chip.admin-hidden-chip {
+  opacity: 0.9;
+}
+
+/* 메뉴 설정 — 끌기 손잡이 */
+.admin-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: -1px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.admin-drag-handle:hover,
+.admin-drag-handle:focus-visible {
+  background: var(--paper);
+  color: var(--ink-2);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--green-tint);
+}
+
+.admin-menu-row.is-dragging {
+  opacity: 0.55;
+}
+
+.admin-menu-row.is-over {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--green-tint);
+}
+
+.admin-menu-label {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.admin-menu-label input {
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.admin-menu-label input::placeholder {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* 회원 행 ⋯ 메뉴 */
+.admin-member-menu-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.admin-member-menu-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: 18px;
+  line-height: 1;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.admin-member-menu-btn:hover {
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+.admin-member-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 16;
+  min-width: 158px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+
+.admin-member-menu button {
+  border: 0;
+  background: none;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.admin-member-menu button:hover {
+  background: var(--paper-2);
+}
+
+.admin-member-menu button.danger {
+  color: var(--danger);
+}
+
+.admin-member-menu-note {
+  padding: 7px 10px;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+/* 닉네임 변경·멤버 삭제 작은 창 */
+.admin-name-modal {
+  max-width: 420px;
+  width: calc(100% - 32px);
+  display: grid;
+  gap: 12px;
+}
+
+@media (max-width: 720px) {
+  .admin-mode-chip {
+    font-size: 10.5px;
+    padding: 3px 8px;
+  }
+}

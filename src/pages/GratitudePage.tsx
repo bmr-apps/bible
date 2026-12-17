@@ -6,7 +6,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { api, ApiError, isAdmin } from "../api/client";
+import { api, ApiError, setPostHidden } from "../api/client";
 import type {
   GratitudeChallenge,
   GratitudeDay,
@@ -16,11 +16,14 @@ import type {
   GratitudeRankItem,
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { useAdminMode } from "../auth/AdminModeContext";
+import { AdminPostMenu } from "../components/AdminPostMenu";
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
 import { MutedNotice } from "../components/MutedNotice";
 import { countText, formatKoDateWithDay } from "../lib/format";
 import { tpl, bi } from "../lib/i18n";
+import { hiddenLabel } from "../lib/moderation";
 
 // 오늘의 말씀 — 정확히 두 줄로 끊어 보여 준다.
 const VERSE_LINES = [
@@ -57,6 +60,7 @@ type RankDialog = {
 export function GratitudePage() {
   const { me } = useAuth();
   const { showToast } = useToast();
+  const { adminMode } = useAdminMode();
   const muted = Boolean(me?.user.is_muted);
   const location = useLocation();
   const navigate = useNavigate();
@@ -76,9 +80,6 @@ export function GratitudePage() {
   const [savingEdit, setSavingEdit] = useState(false);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  // 관리자는 남이 쓴 감사도 지울 수 있다.
-  const [staff, setStaff] = useState(false);
-  const [confirmFeedId, setConfirmFeedId] = useState<string | null>(null);
 
   const [challenge, setChallenge] = useState<GratitudeChallenge | null>(null);
   const [loadingChallenge, setLoadingChallenge] = useState(false);
@@ -173,23 +174,13 @@ export function GratitudePage() {
     };
   }, [challengeView, loadFeed]);
 
-  // 내 역할만으로 알 수 없는 관리자(이메일 해시로 정한 계정)를 DB 에 한 번 물어본다.
-  useEffect(() => {
-    let cancelled = false;
-    isAdmin()
-      .then((value) => {
-        if (!cancelled) setStaff(value);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   // 오늘 학교 식구들이 남긴 감사 전부 — 30개 제한 없이 다 보여 주고, 팔로잉은 화면에서만 거른다.
   // 내 감사도 같은 목록에 넣고 (나) 표시로 구분한다.
+  // 관리자 모드가 꺼져 있으면 숨긴 감사는 감춘다(관리자에게만 내려오는 글).
   const feedItems = (feed?.items ?? []).filter(
-    (item) => scope === "all" || item.mine || followingIds.has(item.user.id),
+    (item) =>
+      (adminMode || !item.is_hidden) &&
+      (scope === "all" || item.mine || followingIds.has(item.user.id)),
   );
   const rankItems = (challenge?.items ?? []).filter(
     (row) => scope === "all" || followingIds.has(row.user.id) || row.user.id === me?.user.id,
@@ -301,7 +292,6 @@ export function GratitudePage() {
     setDeletingId(entryId);
     try {
       await api.deleteGratitude(entryId);
-      setConfirmFeedId(null);
       void loadFeed();
       void loadDay();
       showToast("감사를 지웠어요.");
@@ -311,6 +301,30 @@ export function GratitudePage() {
       });
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  /** 관리자 모드 — 감사 한 줄 숨기기/숨김 해제. */
+  const toggleHidden = async (entryId: string, hidden: boolean) => {
+    try {
+      const next = await setPostHidden("gratitude", entryId, !hidden);
+      setFeed((current) =>
+        current
+          ? {
+              ...current,
+              items: current.items.map((item) => (item.id === entryId ? { ...item, is_hidden: next } : item)),
+            }
+          : current,
+      );
+      showToast(
+        next
+          ? bi("이 감사를 숨겼어요. 관리자 모드에서만 보여요.", "Gratitude hidden. Only admin mode shows it now.")
+          : bi("이 감사를 다시 보이게 했어요.", "Gratitude is visible again."),
+      );
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : bi("글을 숨기지 못했어요.", "Couldn't hide the post."), {
+        tone: "error",
+      });
     }
   };
 
@@ -644,31 +658,16 @@ export function GratitudePage() {
                     <time dateTime={item.created_at}>{clockText(item.created_at)}</time>
                   </div>
                   <p className="gratitude-feed-body">{item.body}</p>
-                  {!item.mine && (me?.user.role === "admin" || staff) && (
+                  {adminMode && !item.mine && (
                     <div className="gratitude-feed-admin">
-                      {confirmFeedId === item.id ? (
-                        <div className="gratitude-compose-actions">
-                          <button type="button" className="text-btn" onClick={() => setConfirmFeedId(null)}>
-                            취소
-                          </button>
-                          <button
-                            type="button"
-                            className="danger-btn"
-                            disabled={deletingId === item.id}
-                            onClick={() => void removeFeedItem(item.id)}
-                          >
-                            {deletingId === item.id ? "지우는 중…" : "지우기"}
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          className="text-btn danger"
-                          onClick={() => setConfirmFeedId(item.id)}
-                        >
-                          삭제
-                        </button>
-                      )}
+                      {item.is_hidden && <span className="chip admin-hidden-chip">{hiddenLabel()}</span>}
+                      <AdminPostMenu
+                        hidden={item.is_hidden}
+                        label={bi("한줄감사", "Gratitude")}
+                        disabled={deletingId === item.id}
+                        onToggleHidden={() => void toggleHidden(item.id, item.is_hidden)}
+                        onDelete={() => void removeFeedItem(item.id)}
+                      />
                     </div>
                   )}
                 </article>

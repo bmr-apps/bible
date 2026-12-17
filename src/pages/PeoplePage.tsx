@@ -18,23 +18,23 @@ const TAB_LABEL: Record<Tab, string> = {
   followers: "팔로워",
 };
 
-/** 전체 회원 명단의 묶음 필터 — 전체 / 10기 / 11기 / 12기 / 교사. */
+/** 전체 회원 명단의 묶음 필터 — 전체 / 11기 / 12기 / 13기 / 교사. */
 type Group = "all" | Cohort;
 const GROUP_ORDER: Group[] = ["all", ...COHORT_ORDER];
 const GROUP_LABEL: Record<Group, string> = {
   all: "전체",
-  "10기": "10기",
   "11기": "11기",
   "12기": "12기",
+  "13기": "13기",
   교사: "교사",
 };
 
-/** 영어 화면에 쓰는 같은 묶음 이름. */
+/** 영어 화면에 쓰는 같은 묶음 이름 — 기수는 Cohort 11 처럼 적는다(졸업 연도로 읽히지 않게). */
 const GROUP_LABEL_EN: Record<Group, string> = {
   all: "Everyone",
-  "10기": "Class of 10",
-  "11기": "Class of 11",
-  "12기": "Class of 12",
+  "11기": "Cohort 11",
+  "12기": "Cohort 12",
+  "13기": "Cohort 13",
   교사: "Teachers",
 };
 
@@ -87,7 +87,8 @@ export function PeoplePage() {
 
   const needle = query.trim();
   const groupCounts = useMemo(() => {
-    const counts: Record<Group, number> = { all: members?.length ?? 0, "10기": 0, "11기": 0, "12기": 0, 교사: 0 };
+    const counts = { all: members?.length ?? 0 } as Record<Group, number>;
+    for (const key of COHORT_ORDER) counts[key] = 0;
     for (const member of members ?? []) {
       if (member.cohort) counts[member.cohort] += 1;
     }
@@ -275,7 +276,7 @@ export function PeoplePage() {
                 aria-pressed={group === key}
                 onClick={() => setGroup(key)}
               >
-                {GROUP_LABEL[key]}
+                {groupName(key)}
                 <span className="group-count">{groupCounts[key]}</span>
               </button>
             ))}
@@ -331,7 +332,7 @@ export function PeoplePage() {
                 <p className="muted small list-count">
                   {needle
                     ? tpl`‘${needle}’로 찾은 ${results.length}명`
-                    : tpl`${group === "all" ? bi("함께 읽는 사람", "People reading along") : groupName(group)} ${results.length}명`}
+                    : tpl`${group === "all" ? bi("함께 읽는 사람", "People reading with you") : groupName(group)} ${results.length}명`}
                 </p>
                 <ul className="user-list">{results.map(renderRow)}</ul>
               </>

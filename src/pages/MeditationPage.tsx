@@ -5,7 +5,7 @@ import {
   type FormEvent,
 } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, ApiError, isAdmin } from "../api/client";
+import { api, ApiError, isAdmin, setPostHidden } from "../api/client";
 import { BOOKS } from "../api/catalog";
 import type {
   MeditationComment,
@@ -15,6 +15,8 @@ import type {
   Passage,
 } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { useAdminMode } from "../auth/AdminModeContext";
+import { AdminPostMenu } from "../components/AdminPostMenu";
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
 import { MutedNotice } from "../components/MutedNotice";
@@ -28,6 +30,7 @@ import {
 } from "../lib/format";
 import { ROUTES, meditationPath, personPath } from "../lib/routes";
 import { tpl, bi } from "../lib/i18n";
+import { displayAuthorName, hiddenLabel } from "../lib/moderation";
 
 const MAX_TITLE = 80;
 const MAX_BODY = 4000;
@@ -207,12 +210,21 @@ function MeditationVerseSection({ post }: { post: VerseRef }) {
  * 글쓴이 줄 — 익명 글은 이름을 눌러 그 사람의 읽기표로 갈 수 없다(작성자가 드러나지 않게).
  * 관리자에게는 '익명 (실명)'으로 오므로 이름은 그대로 보여 주되 링크는 걸지 않는다.
  */
-function MeditationAuthor({ post, detail = false }: { post: MeditationPost; detail?: boolean }) {
+function MeditationAuthor({
+  post,
+  detail = false,
+  adminMode,
+}: {
+  post: MeditationPost;
+  detail?: boolean;
+  adminMode: boolean;
+}) {
+  const name = displayAuthorName(post.author.display_name, post.is_anonymous, adminMode);
   const inner = (
     <>
-      <Avatar name={post.author.display_name} url={post.author.avatar_url} />
+      <Avatar name={name} url={post.author.avatar_url} />
       <span className="meditation-author-text">
-        <strong>{post.author.display_name}</strong>
+        <strong>{name}</strong>
         <small className="muted">
           {detail
             ? `${kstStamp(post.created_at)} · ${formatRelativeTime(post.created_at)}`
@@ -235,6 +247,7 @@ export function MeditationPage() {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const boards = useBoardSettings();
+  const { adminMode } = useAdminMode();
 
   const [posts, setPosts] = useState<MeditationPost[]>([]);
   const [loading, setLoading] = useState(true);
@@ -313,10 +326,40 @@ export function MeditationPage() {
     }
   };
 
+  /** 관리자 모드 — 글 숨기기/숨김 해제. */
+  const toggleHidden = async (post: MeditationPost) => {
+    try {
+      const next = await setPostHidden("meditation", post.id, !post.is_hidden);
+      setPosts((current) => current.map((row) => (row.id === post.id ? { ...row, is_hidden: next } : row)));
+      showToast(
+        next
+          ? bi("이 묵상을 숨겼어요. 관리자 모드에서만 보여요.", "Devotion hidden. Only admin mode shows it now.")
+          : bi("이 묵상을 다시 보이게 했어요.", "Devotion is visible again."),
+      );
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : bi("글을 숨기지 못했어요.", "Couldn't hide the post."), {
+        tone: "error",
+      });
+    }
+  };
+
+  /** 관리자 모드 — 남의 글도 지운다. */
+  const removePost = async (post: MeditationPost) => {
+    try {
+      await api.deleteMeditation(post.id);
+      setPosts((current) => current.filter((row) => row.id !== post.id));
+      showToast(bi("묵상을 지웠어요.", "Devotion deleted."));
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : bi("묵상을 지우지 못했어요.", "Couldn't delete the devotion."), {
+        tone: "error",
+      });
+    }
+  };
+
   const visiblePosts =
     scope === "following"
-      ? posts.filter((post) => post.mine || followingIds.has(post.author.id))
-      : posts;
+      ? posts.filter((post) => (adminMode || !post.is_hidden) && (post.mine || followingIds.has(post.author.id)))
+      : posts.filter((post) => adminMode || !post.is_hidden);
 
   return (
     <div className="page">
@@ -401,11 +444,22 @@ export function MeditationPage() {
             <li key={post.id}>
               <article className="meditation-card">
                 <header className="meditation-head">
-                  <MeditationAuthor post={post} />
+                  <MeditationAuthor post={post} adminMode={adminMode} />
                   <div className="meditation-badges">
                     {post.is_private && <span className="chip meditation-private">🔒 나만 보기</span>}
+                    {post.is_hidden && (
+                      <span className="chip admin-hidden-chip">{hiddenLabel()}</span>
+                    )}
                     {post.book_name && (
                       <span className="chip meditation-verse">{verseLabel(post)}</span>
+                    )}
+                    {adminMode && (
+                      <AdminPostMenu
+                        hidden={post.is_hidden}
+                        label={post.title}
+                        onToggleHidden={() => void toggleHidden(post)}
+                        onDelete={() => void removePost(post)}
+                      />
                     )}
                   </div>
                 </header>
@@ -789,6 +843,7 @@ export function MeditationDetailPage() {
   const [savingComment, setSavingComment] = useState(false);
   const [busyLike, setBusyLike] = useState(false);
   const [deletingComment, setDeletingComment] = useState<string | null>(null);
+  const { adminMode } = useAdminMode();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -840,6 +895,45 @@ export function MeditationDetailPage() {
       });
     } finally {
       setBusyLike(false);
+    }
+  };
+
+  /** 관리자 모드 — 이 글 숨기기/숨김 해제. */
+  const togglePostHidden = async () => {
+    if (!post) return;
+    try {
+      const next = await setPostHidden("meditation", post.id, !post.is_hidden);
+      setPost({ ...post, is_hidden: next });
+      showToast(
+        next
+          ? bi("이 묵상을 숨겼어요. 관리자 모드에서만 보여요.", "Devotion hidden. Only admin mode shows it now.")
+          : bi("이 묵상을 다시 보이게 했어요.", "Devotion is visible again."),
+      );
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : bi("글을 숨기지 못했어요.", "Couldn't hide the post."), {
+        tone: "error",
+      });
+    }
+  };
+
+  /** 관리자 모드 — 댓글 숨기기/숨김 해제. */
+  const toggleCommentHidden = async (comment: MeditationComment) => {
+    if (!post) return;
+    try {
+      const next = await setPostHidden("meditation_comment", comment.id, !comment.is_hidden);
+      setPost({
+        ...post,
+        comments: post.comments.map((row) => (row.id === comment.id ? { ...row, is_hidden: next } : row)),
+      });
+      showToast(
+        next
+          ? bi("댓글을 숨겼어요.", "Comment hidden.")
+          : bi("댓글을 다시 보이게 했어요.", "Comment is visible again."),
+      );
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : bi("댓글을 숨기지 못했어요.", "Couldn't hide the comment."), {
+        tone: "error",
+      });
     }
   };
 
@@ -943,11 +1037,22 @@ export function MeditationDetailPage() {
           ) : (
             <article className="card panel meditation-post">
               <header className="meditation-head">
-                <MeditationAuthor post={post} detail />
-                {post.is_private && <span className="chip meditation-private">🔒 나만 보기</span>}
-                {post.book_name && (
-                  <span className="chip meditation-verse">{verseLabel(post)}</span>
-                )}
+                <MeditationAuthor post={post} detail adminMode={adminMode} />
+                <div className="meditation-badges">
+                  {post.is_private && <span className="chip meditation-private">🔒 나만 보기</span>}
+                  {post.is_hidden && <span className="chip admin-hidden-chip">{hiddenLabel()}</span>}
+                  {post.book_name && (
+                    <span className="chip meditation-verse">{verseLabel(post)}</span>
+                  )}
+                  {adminMode && (
+                    <AdminPostMenu
+                      hidden={post.is_hidden}
+                      label={post.title}
+                      onToggleHidden={() => void togglePostHidden()}
+                      onDelete={() => void remove()}
+                    />
+                  )}
+                </div>
               </header>
 
               {/* 5절 이하는 바로, 6절 이상·장 전체는 [말씀 펼치기]로 — 글 목록과 같은 규칙.
@@ -974,7 +1079,7 @@ export function MeditationDetailPage() {
                 <span className="muted small">
                   {bi(`댓글 ${post.comments.length}`, `${post.comments.length} comments`)}
                 </span>
-                {(post.mine || me?.user.role === "admin" || staff) && (
+                {(post.mine || ((me?.user.role === "admin" || staff) && adminMode)) && (
                   <div className="meditation-owner-actions">
                     {post.mine && (
                       <button type="button" className="text-btn" onClick={() => setEditing(true)}>
@@ -1019,17 +1124,20 @@ export function MeditationDetailPage() {
               <span className="chip subtle">{countText(post.comments.length, "comments")}</span>
             </div>
 
-            {post.comments.length === 0 && (
+            {post.comments.filter((comment) => adminMode || !comment.is_hidden).length === 0 && (
               <p className="muted small">첫 번째 댓글을 남겨 보세요.</p>
             )}
 
             <ul className="meditation-comment-list">
-              {post.comments.map((comment) => (
+              {post.comments
+                .filter((comment) => adminMode || !comment.is_hidden)
+                .map((comment) => (
                 <li key={comment.id} className="meditation-comment">
                   <div className="meditation-comment-head">
                     <Avatar small name={comment.author.display_name} url={comment.author.avatar_url} />
                     <strong>{comment.author.display_name}</strong>
                     <span className="muted small">{formatRelativeTime(comment.created_at)}</span>
+                    {comment.is_hidden && <span className="chip admin-hidden-chip">{hiddenLabel()}</span>}
                     {comment.mine && (
                       <button
                         type="button"
@@ -1039,6 +1147,15 @@ export function MeditationDetailPage() {
                       >
                         {deletingComment === comment.id ? "지우는 중…" : "삭제"}
                       </button>
+                    )}
+                    {adminMode && (
+                      <AdminPostMenu
+                        hidden={comment.is_hidden}
+                        label={bi("댓글", "Comment")}
+                        disabled={deletingComment === comment.id}
+                        onToggleHidden={() => void toggleCommentHidden(comment)}
+                        onDelete={() => void removeComment(comment)}
+                      />
                     )}
                   </div>
                   <p className="meditation-comment-body">{comment.body}</p>

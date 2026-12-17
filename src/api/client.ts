@@ -4,7 +4,7 @@ import { supabase } from '../supabase.js';
 import { BOOKS, TOTAL_CHAPTERS, TRANSLATION, TRANSLATION_EN, type BibleLang, type BookMeta } from './catalog';
 import { normalizeScopeInput, resolveScope, scopeMetrics, type ScopeSpec } from './scope';
 import { APP_VERSION } from '../lib/settings';
-import { cohortsOf } from '../lib/cohort';
+import { cohortsOf, type MemberRoleChoice } from '../lib/cohort';
 import type {
   AdminFlag,
   BoardSettings,
@@ -199,6 +199,8 @@ type ProfileRow = {
   checklist_visibility: string;
   hide_follow_counts: boolean;
   is_muted: boolean;
+  /** 관리자가 /admin 에서 직접 정한 기수 — 없으면 null(이메일 해시로 추론). */
+  cohort: string | null;
   is_active: boolean;
   created_at: string;
   last_login_at: string | null;
@@ -831,7 +833,7 @@ export const api = {
     let request = db
       .from('profiles')
       .select(
-        'user_id, email, display_name, nickname, avatar_url, role, checklist_visibility, hide_follow_counts, is_active, created_at, last_login_at',
+        'user_id, email, display_name, nickname, avatar_url, role, checklist_visibility, hide_follow_counts, is_active, created_at, last_login_at, cohort',
       )
       .eq('is_active', true);
     const needle = (query ?? '').trim();
@@ -1552,16 +1554,14 @@ export const api = {
       body: row.body,
       mine: true,
       created_at: row.created_at,
+      is_hidden: Boolean(row.is_hidden),
     };
   },
 
   async deleteMeditationComment(commentId: string): Promise<{ deleted: boolean; id: string }> {
-    const user = await authUser();
-    const { error } = await db
-      .from('meditation_comments')
-      .delete()
-      .eq('id', commentId)
-      .eq('user_id', user.id);
+    await authUser();
+    // 지우기는 RLS 가 막아 준다(내 댓글 또는 관리자).
+    const { error } = await db.from('meditation_comments').delete().eq('id', commentId);
     if (error) fail(error, '댓글을 지우지 못했어요.');
     return { deleted: true, id: commentId };
   },
@@ -1832,6 +1832,7 @@ export const api = {
       created_at: string;
       entry_index: number;
       mine: boolean;
+      is_hidden: boolean;
     }[];
     const items: GratitudeFeedItem[] = rows.map((row) => ({
       id: row.id,
@@ -1846,6 +1847,7 @@ export const api = {
       created_at: row.created_at,
       index: Number(row.entry_index),
       mine: Boolean(row.mine),
+      is_hidden: Boolean(row.is_hidden),
     }));
     return { date: day, total: items.length, items };
   },
@@ -2223,6 +2225,8 @@ type MeditationRow = {
   created_at: string;
   updated_at: string;
   edited_count: number;
+  /** 관리자가 숨긴 글 — 관리자에게만 내려온다. */
+  is_hidden: boolean;
 };
 
 type MeditationCommentRow = {
@@ -2231,6 +2235,7 @@ type MeditationCommentRow = {
   user_id: string;
   body: string;
   created_at: string;
+  is_hidden: boolean;
 };
 
 function fallbackUser(id: string): PublicUser {
@@ -2287,6 +2292,7 @@ async function meditationOut(rows: MeditationRow[]): Promise<MeditationPost[]> {
       created_at: row.created_at,
       updated_at: row.updated_at,
       edited: Number(row.edited_count ?? 0) > 0,
+      is_hidden: Boolean(row.is_hidden),
     };
   });
 }
@@ -2317,6 +2323,7 @@ async function meditationDetail(postId: string): Promise<MeditationPostDetail> {
       body: row.body,
       mine: row.user_id === me,
       created_at: row.created_at,
+      is_hidden: Boolean(row.is_hidden),
     };
   });
   return { ...post, comments };
@@ -2607,22 +2614,38 @@ export async function isAdmin(): Promise<boolean> {
 export async function getNavConfig(): Promise<NavConfig> {
   const { data, error } = await db.rpc('nav_config');
   if (error || !data || typeof data !== 'object') return DEFAULT_NAV_CONFIG;
-  const value = data as { order?: unknown; hidden?: unknown };
+  return navConfigOut(data);
+}
+
+/** DB 가 돌려준 메뉴 설정을 화면용 값으로 정리한다(순서·숨김·사용자 지정 이름). */
+function navConfigOut(value: unknown): NavConfig {
+  const row = (value ?? {}) as { order?: unknown; hidden?: unknown; labels?: unknown };
+  const labels: Record<string, string> = {};
+  if (row.labels && typeof row.labels === 'object') {
+    for (const [key, label] of Object.entries(row.labels as Record<string, unknown>)) {
+      if (typeof label === 'string' && label.trim()) labels[key] = label.trim();
+    }
+  }
   return {
-    order: Array.isArray(value.order) ? value.order.map(String) : DEFAULT_NAV_ORDER,
-    hidden: Array.isArray(value.hidden) ? value.hidden.map(String) : [],
+    order: Array.isArray(row.order) ? row.order.map(String) : DEFAULT_NAV_ORDER,
+    hidden: Array.isArray(row.hidden) ? row.hidden.map(String) : [],
+    labels,
   };
 }
 
 /** 메뉴 순서·숨김을 저장한다(관리자만). 저장값을 정리해서 돌려받는다. */
-export async function saveNavConfig(order: string[], hidden: string[]): Promise<NavConfig> {
-  const { data, error } = await db.rpc('save_nav_config', { p_order: order, p_hidden: hidden });
+export async function saveNavConfig(
+  order: string[],
+  hidden: string[],
+  labels: Record<string, string> = {},
+): Promise<NavConfig> {
+  const { data, error } = await db.rpc('save_nav_config', {
+    p_order: order,
+    p_hidden: hidden,
+    p_labels: labels,
+  });
   if (error) fail(error, '메뉴 설정을 저장하지 못했어요.');
-  const value = (data ?? {}) as { order?: unknown; hidden?: unknown };
-  return {
-    order: Array.isArray(value.order) ? value.order.map(String) : order,
-    hidden: Array.isArray(value.hidden) ? value.hidden.map(String) : hidden,
-  };
+  return navConfigOut(data ?? { order, hidden, labels });
 }
 
 /** 회원별 관리자 여부·직접 지정한 역할인지 — 관리자만 받을 수 있다. */
@@ -2636,6 +2659,7 @@ export async function getAdminFlags(): Promise<AdminFlag[]> {
     is_db_admin: boolean;
     role_manual: boolean;
     is_muted: boolean;
+    cohort: string | null;
   };
   return ((data ?? []) as Row[]).map((row) => ({
     user_id: row.m_user_id,
@@ -2644,6 +2668,7 @@ export async function getAdminFlags(): Promise<AdminFlag[]> {
     is_db_admin: Boolean(row.is_db_admin),
     role_manual: Boolean(row.role_manual),
     is_muted: Boolean(row.is_muted),
+    cohort: row.cohort === '11기' || row.cohort === '12기' || row.cohort === '13기' ? row.cohort : null,
   }));
 }
 
@@ -2737,11 +2762,60 @@ export async function setDbAdmin(userId: string, admin: boolean): Promise<boolea
   return Boolean(data);
 }
 
-/** 회원 역할을 바꾼다(관리자만). role 에 null 을 주면 '자동 판정'으로 되돌린다. */
-export async function setMemberRole(userId: string, role: 'student' | 'teacher' | null): Promise<string> {
+/**
+ * 회원 역할을 바꾼다(관리자만) — 교사 / 11기 / 12기 / 13기.
+ * null 을 주면 '자동 판정'으로 되돌린다(교사 이메일 규칙 + 학번 추론).
+ */
+export async function setMemberRole(
+  userId: string,
+  role: MemberRoleChoice | null,
+): Promise<{ role: string; cohort: '11기' | '12기' | '13기' | null; role_manual: boolean }> {
   const { data, error } = await db.rpc('set_member_role', { p_user: userId, p_role: role });
   if (error) fail(error, '역할을 바꾸지 못했어요.');
-  return typeof data === 'string' ? data : role ?? 'student';
+  const row = (data ?? {}) as { role?: unknown; cohort?: unknown; role_manual?: unknown };
+  const cohort = row.cohort === '11기' || row.cohort === '12기' || row.cohort === '13기' ? row.cohort : null;
+  return {
+    role: typeof row.role === 'string' ? row.role : role === '교사' ? 'teacher' : 'student',
+    cohort,
+    role_manual: row.role_manual !== false,
+  };
+}
+
+/** 회원 닉네임을 관리자가 직접 정한다(관리자만). 비우면 성명 표시로 돌아간다. */
+export async function setMemberNickname(userId: string, nickname: string): Promise<string> {
+  const { data, error } = await db.rpc('set_member_nickname', {
+    p_user: userId,
+    p_nickname: nickname.trim(),
+  });
+  if (error) fail(error, '닉네임을 바꾸지 못했어요.');
+  return typeof data === 'string' ? data : nickname.trim();
+}
+
+/** 멤버를 삭제한다(관리자만) — 앱 안의 프로필과 그 회원의 글·기록이 함께 지워진다. */
+export async function deleteMember(userId: string): Promise<boolean> {
+  const { data, error } = await db.rpc('delete_member', { p_user: userId });
+  if (error) fail(error, '멤버를 삭제하지 못했어요.');
+  return Boolean(data);
+}
+
+/** 게시글 종류 — 관리자 모드에서 숨기기·삭제에 쓴다. */
+export type PostKind =
+  | 'meditation'
+  | 'meditation_comment'
+  | 'prayer'
+  | 'gratitude'
+  | 'qna_question'
+  | 'qna_answer';
+
+/** 게시글을 숨기거나 숨김을 푼다(관리자만). 숨긴 글은 관리자에게만 내려간다. */
+export async function setPostHidden(kind: PostKind, id: string, hidden: boolean): Promise<boolean> {
+  const { data, error } = await db.rpc('set_post_hidden', {
+    p_kind: kind,
+    p_id: id,
+    p_hidden: hidden,
+  });
+  if (error) fail(error, '글을 숨기지 못했어요.');
+  return Boolean(data);
 }
 
 // ── 기도 나눔 ──────────────────────────────────────────────────────────
@@ -2764,6 +2838,7 @@ type PrayerRow = {
   created_at: string;
   updated_at: string;
   edited_count: number;
+  is_hidden: boolean;
 };
 
 function prayerOut(row: PrayerRow): PrayerRequest {
@@ -2786,6 +2861,7 @@ function prayerOut(row: PrayerRow): PrayerRequest {
     created_at: row.created_at,
     updated_at: row.updated_at,
     edited: Number(row.edited_count ?? 0) > 0,
+    is_hidden: Boolean(row.is_hidden),
   };
 }
 
@@ -2830,6 +2906,7 @@ type QnaQuestionRow = {
   created_at: string;
   updated_at: string;
   edited_count: number;
+  is_hidden: boolean;
 };
 
 type QnaAnswerRow = {
@@ -2846,6 +2923,7 @@ type QnaAnswerRow = {
   created_at: string;
   updated_at: string;
   edited_count: number;
+  is_hidden: boolean;
 };
 
 function qnaQuestionOut(row: QnaQuestionRow): QnaQuestion {
@@ -2868,6 +2946,7 @@ function qnaQuestionOut(row: QnaQuestionRow): QnaQuestion {
     created_at: row.created_at,
     updated_at: row.updated_at,
     edited: Number(row.edited_count ?? 0) > 0,
+    is_hidden: Boolean(row.is_hidden),
   };
 }
 
@@ -2889,6 +2968,7 @@ function qnaAnswerOut(row: QnaAnswerRow): QnaAnswer {
     created_at: row.created_at,
     updated_at: row.updated_at,
     edited: Number(row.edited_count ?? 0) > 0,
+    is_hidden: Boolean(row.is_hidden),
   };
 }
 

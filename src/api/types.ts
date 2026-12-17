@@ -218,6 +218,8 @@ export interface AdminFlag {
   role_manual: boolean;
   /** 관리자가 글쓰기를 제한한 회원인지. */
   is_muted: boolean;
+  /** 관리자가 직접 정한 기수(11기·12기·13기). 교사이거나 아직 안 정했으면 null. */
+  cohort: "11기" | "12기" | "13기" | null;
 }
 
 /** 홈 화면 위에 띄우는 전체 공지 배너 — 관리자 화면에서 정한다. */
@@ -243,7 +245,7 @@ export interface UserCard extends PublicUser {
   is_following: boolean;
   is_followed_by: boolean;
   /** 기수·교사 구분 — 명단(listMembers)·검색에서 채운다. 알 수 없으면 null. */
-  cohort?: "10기" | "11기" | "12기" | "교사" | null;
+  cohort?: "11기" | "12기" | "13기" | "교사" | null;
 }
 
 export interface UserSearchItem extends UserCard {
@@ -480,6 +482,8 @@ export interface MeditationPost {
   created_at: string;
   updated_at: string;
   edited: boolean;
+  /** 관리자가 숨긴 글 — 관리자에게만 내려오고, 앱은 관리자 모드에서만 보여 준다. */
+  is_hidden: boolean;
 }
 
 export interface MeditationComment {
@@ -488,6 +492,7 @@ export interface MeditationComment {
   body: string;
   mine: boolean;
   created_at: string;
+  is_hidden: boolean;
 }
 
 export interface MeditationList {
@@ -557,6 +562,8 @@ export interface GratitudeFeedItem {
   index: number;
   /** 내가 쓴 감사인지 */
   mine: boolean;
+  /** 관리자가 숨긴 감사 — 관리자에게만 내려온다. */
+  is_hidden: boolean;
 }
 
 export interface GratitudeFeed {
@@ -587,6 +594,7 @@ export interface PrayerRequest {
   created_at: string;
   updated_at: string;
   edited: boolean;
+  is_hidden: boolean;
 }
 
 export interface PrayerList {
@@ -617,6 +625,7 @@ export interface QnaQuestion {
   created_at: string;
   updated_at: string;
   edited: boolean;
+  is_hidden: boolean;
 }
 
 export interface QnaAnswer {
@@ -630,6 +639,7 @@ export interface QnaAnswer {
   created_at: string;
   updated_at: string;
   edited: boolean;
+  is_hidden: boolean;
 }
 
 export interface QnaQuestionList {

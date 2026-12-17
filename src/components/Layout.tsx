@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { api, getNavConfig } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { useAdminMode } from "../auth/AdminModeContext";
 import { SettingsDialog } from "./SettingsDialog";
 import { WelcomeDialog } from "./WelcomeDialog";
 import { Avatar } from "./Avatar";
@@ -24,7 +25,7 @@ import {
 } from "./Icons";
 import { isLegacyDefaultGoal } from "../lib/goals";
 import { formatPercent } from "../lib/format";
-import { visibleNav, type NavConfig, type NavKey } from "../lib/nav";
+import { navItemOf, navKeyForPath, normalizeNavConfig, visibleNav, withCustomLabel, type NavConfig, type NavKey } from "../lib/nav";
 import { ROUTES } from "../lib/routes";
 import { useSettings } from "../settings/SettingsContext";
 import { local } from "../store.js";
@@ -71,6 +72,20 @@ function currentTitle(pathname: string): string {
   return TITLES[pathname] ?? "별무리 성경읽기";
 }
 
+/** 상단 길잡이 이름 — 관리자가 메뉴 이름을 바꿨으면 그 이름을 쓴다. */
+function pageTitle(pathname: string, config: NavConfig | null): string {
+  const key = navKeyForPath(pathname);
+  const item = key ? navItemOf(key) : undefined;
+  const label = key ? normalizeNavConfig(config).labels[key] : undefined;
+  if (item) {
+    // 감사 화면만 메뉴 이름(한줄감사)과 화면 이름(오늘의 한줄감사)이 다르다.
+    if (item.key === "gratitude") return bi("오늘의 한줄감사", "Today's gratitude");
+    const custom = label ? withCustomLabel(item, { [item.key]: label }) : item;
+    return bi(custom.ko, custom.en);
+  }
+  return bi(currentTitle(pathname), currentTitle(pathname));
+}
+
 const ONBOARDED_KEY = "onboarded";
 
 const SEEN_KEYS = {
@@ -88,6 +103,7 @@ function seenAt(key: string): string {
 
 export function Layout() {
   const { me, logout, admin } = useAuth();
+  const { adminMode, canToggle, toggleAdminMode } = useAdminMode();
   const { settings } = useSettings();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -427,17 +443,30 @@ export function Layout() {
 
         <header className="topbar">
           <div className="crumb">
-            {bi("나의 공간", "My space")}&nbsp; / &nbsp;<b>{currentTitle(location.pathname)}</b>
+            {bi("나의 공간", "My space")}&nbsp; / &nbsp;<b>{pageTitle(location.pathname, navConfig)}</b>
           </div>
           {/* 상단 바 정중앙의 학교 이름 — 좁은 화면에서는 숨긴다. */}
           <div className="topbar-brand" aria-hidden="true">
             BMR SCHOOL
           </div>
           <div className="top-actions">
+            {adminMode && (
+              <button
+                type="button"
+                className="chip admin-mode-chip"
+                onClick={toggleAdminMode}
+                disabled={!canToggle}
+                title={bi("누르면 일반 모드로 돌아가요.", "Press to go back to normal mode.")}
+              >
+                {bi("관리자 모드 ON", "Admin mode ON")} · {bi("해제", "turn off")}
+              </button>
+            )}
             <span className="chip progress-chip">
-              {bi("완독 ", "Read ")}
-              {progress.completed.toLocaleString("ko-KR")}
-              {bi("장", " chapters")} · {formatPercent(progress.percent)}
+              {bi(
+                `${progress.completed.toLocaleString("ko-KR")}장 완독`,
+                `${progress.completed.toLocaleString("en-US")} chapters read`,
+              )}{" "}
+              · {formatPercent(progress.percent)}
             </span>
             <div className="profile-wrap" ref={menuRef}>
               <button

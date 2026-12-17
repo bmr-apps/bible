@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, ApiError, isAdmin } from "../api/client";
+import { api, ApiError, isAdmin, setPostHidden } from "../api/client";
 import type { QnaAnswer, QnaQuestion, QnaQuestionInput } from "../api/types";
 import { Avatar } from "../components/Avatar";
 import { MutedNotice } from "../components/MutedNotice";
 import { useToast } from "../components/Toast";
 import { useAuth } from "../auth/AuthContext";
+import { useAdminMode } from "../auth/AdminModeContext";
+import { AdminPostMenu } from "../components/AdminPostMenu";
 import { countText, formatKoDateWithDay, formatRelativeTime } from "../lib/format";
 import { ROUTES, personPath, qnaPath } from "../lib/routes";
 import { bi } from "../lib/i18n";
+import { displayAuthorName, hiddenLabel } from "../lib/moderation";
 import { useBoardSettings } from "../lib/boards";
 
 const MAX_TITLE = 120;
@@ -27,18 +30,21 @@ function QnaAuthor({
   isAnonymous,
   stamp,
   badge,
+  adminMode,
 }: {
   author: QnaQuestion["author"];
   isAnonymous: boolean;
   stamp: string;
   badge?: string;
+  adminMode: boolean;
 }) {
+  const name = displayAuthorName(author.display_name, isAnonymous, adminMode);
   const inner = (
     <>
-      <Avatar name={author.display_name} url={author.avatar_url} />
+      <Avatar name={name} url={author.avatar_url} />
       <span className="meditation-author-text">
         <strong>
-          {author.display_name}
+          {name}
           {badge && <span className="qna-teacher-badge">{badge}</span>}
         </strong>
         <small className="muted">{formatRelativeTime(stamp)}</small>
@@ -59,6 +65,7 @@ export function QnaPage() {
   const { showToast } = useToast();
   const navigate = useNavigate();
   const boards = useBoardSettings();
+  const { adminMode } = useAdminMode();
   const [items, setItems] = useState<QnaQuestion[]>([]);
   const [loading, setLoading] = useState(true);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -80,6 +87,40 @@ export function QnaPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  /** 관리자 모드 — 질문 숨기기/숨김 해제. */
+  const toggleHidden = async (question: QnaQuestion) => {
+    try {
+      const next = await setPostHidden("qna_question", question.id, !question.is_hidden);
+      setItems((current) =>
+        current.map((row) => (row.id === question.id ? { ...row, is_hidden: next } : row)),
+      );
+      showToast(
+        next
+          ? bi("이 질문을 숨겼어요. 관리자 모드에서만 보여요.", "Question hidden. Only admin mode shows it now.")
+          : bi("이 질문을 다시 보이게 했어요.", "Question is visible again."),
+      );
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : bi("글을 숨기지 못했어요.", "Couldn't hide the post."), {
+        tone: "error",
+      });
+    }
+  };
+
+  /** 관리자 모드 — 남의 질문도 지운다. */
+  const removeQuestion = async (question: QnaQuestion) => {
+    try {
+      await api.deleteQuestion(question.id);
+      setItems((current) => current.filter((row) => row.id !== question.id));
+      showToast(bi("질문을 지웠어요.", "Question deleted."));
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : bi("질문을 지우지 못했어요.", "Couldn't delete the question."), {
+        tone: "error",
+      });
+    }
+  };
+
+  const shownItems = items.filter((question) => adminMode || !question.is_hidden);
 
   return (
     <div className="page">
@@ -113,13 +154,13 @@ export function QnaPage() {
         <div className="panel-head">
           <h2>질문 목록</h2>
           <div className="panel-head-actions">
-            <span className="chip">{countText(items.length, "questions")}</span>
+            <span className="chip">{countText(shownItems.length, "questions")}</span>
           </div>
         </div>
 
         {loading && <p className="muted">불러오는 중…</p>}
 
-        {!loading && items.length === 0 && (
+        {!loading && shownItems.length === 0 && (
           <div className="empty">
             <div className="coming-mark" aria-hidden="true">
               ?
@@ -130,18 +171,28 @@ export function QnaPage() {
         )}
 
         <ul className="qna-list">
-          {items.map((question) => (
+          {shownItems.map((question) => (
             <li key={question.id}>
-              <article className="qna-card">
+              <article className={`qna-card${question.is_hidden ? " is-hidden-post" : ""}`}>
                 <header className="meditation-head">
                   <QnaAuthor
                     author={question.author}
                     isAnonymous={question.is_anonymous}
                     stamp={question.created_at}
+                    adminMode={adminMode}
                   />
                   <div className="meditation-badges">
                     {question.verse_ref && (
                       <span className="chip meditation-verse">{question.verse_ref}</span>
+                    )}
+                    {question.is_hidden && <span className="chip admin-hidden-chip">{hiddenLabel()}</span>}
+                    {adminMode && (
+                      <AdminPostMenu
+                        hidden={question.is_hidden}
+                        label={question.title}
+                        onToggleHidden={() => void toggleHidden(question)}
+                        onDelete={() => void removeQuestion(question)}
+                      />
                     )}
                   </div>
                 </header>
@@ -316,6 +367,7 @@ export function QnaDetailPage() {
   const [deletingAnswer, setDeletingAnswer] = useState<string | null>(null);
   // 관리자는 남의 질문도 지울 수 있다 — 역할과 관리자 여부를 함께 본다.
   const [staff, setStaff] = useState(false);
+  const { adminMode } = useAdminMode();
 
   useEffect(() => {
     let cancelled = false;
@@ -348,6 +400,41 @@ export function QnaDetailPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  /** 관리자 모드 — 질문 숨기기/숨김 해제. */
+  const toggleQuestionHidden = async () => {
+    if (!question) return;
+    try {
+      const next = await setPostHidden("qna_question", question.id, !question.is_hidden);
+      setQuestion({ ...question, is_hidden: next });
+      showToast(
+        next
+          ? bi("이 질문을 숨겼어요. 관리자 모드에서만 보여요.", "Question hidden. Only admin mode shows it now.")
+          : bi("이 질문을 다시 보이게 했어요.", "Question is visible again."),
+      );
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : bi("글을 숨기지 못했어요.", "Couldn't hide the post."), {
+        tone: "error",
+      });
+    }
+  };
+
+  /** 관리자 모드 — 답변 숨기기/숨김 해제. */
+  const toggleAnswerHidden = async (answer: QnaAnswer) => {
+    try {
+      const next = await setPostHidden("qna_answer", answer.id, !answer.is_hidden);
+      setAnswers((current) =>
+        current.map((row) => (row.id === answer.id ? { ...row, is_hidden: next } : row)),
+      );
+      showToast(
+        next ? bi("답변을 숨겼어요.", "Answer hidden.") : bi("답변을 다시 보이게 했어요.", "Answer is visible again."),
+      );
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : bi("답변을 숨기지 못했어요.", "Couldn't hide the answer."), {
+        tone: "error",
+      });
+    }
+  };
 
   const remove = async () => {
     if (!question || deleting) return;
@@ -454,10 +541,21 @@ export function QnaDetailPage() {
                   author={question.author}
                   isAnonymous={question.is_anonymous}
                   stamp={question.created_at}
+                  adminMode={adminMode}
                 />
                 <div className="meditation-badges">
                   {question.verse_ref && (
                     <span className="chip meditation-verse">{question.verse_ref}</span>
+                  )}
+                  {question.is_hidden && <span className="chip admin-hidden-chip">{hiddenLabel()}</span>}
+                  {adminMode && (
+                    <AdminPostMenu
+                      hidden={question.is_hidden}
+                      label={question.title}
+                      disabled={deleting}
+                      onToggleHidden={() => void toggleQuestionHidden()}
+                      onDelete={() => void remove()}
+                    />
                   )}
                 </div>
               </header>
@@ -469,7 +567,7 @@ export function QnaDetailPage() {
                 {question.edited && <span className="gratitude-edited">수정함</span>}
                 <span className="muted small">{formatKoDateWithDay(kstDay(question.created_at))}</span>
                 <span className="muted small">답변 {answers.length}</span>
-                {(question.mine || canModerate) && (
+                {(question.mine || (canModerate && adminMode)) && (
                   <div className="meditation-owner-actions">
                     {question.mine && (
                       <button type="button" className="text-btn" onClick={() => setEditing(true)}>
@@ -519,14 +617,23 @@ export function QnaDetailPage() {
             )}
 
             <ul className="qna-answer-list">
-              {answers.map((answer) => (
+              {answers
+                .filter((answer) => adminMode || !answer.is_hidden)
+                .map((answer) => {
+                  const answerName = displayAuthorName(
+                    answer.author.display_name,
+                    answer.is_anonymous,
+                    adminMode,
+                  );
+                  return (
                 <li key={answer.id} className="qna-answer">
                   <div className="meditation-comment-head">
-                    <Avatar small name={answer.author.display_name} url={answer.author.avatar_url} />
-                    <strong>{answer.author.display_name}</strong>
+                    <Avatar small name={answerName} url={answer.author.avatar_url} />
+                    <strong>{answerName}</strong>
                     {answer.is_teacher_answer && <span className="qna-teacher-badge">교사</span>}
                     <span className="muted small">{formatRelativeTime(answer.created_at)}</span>
-                    {(answer.mine || canModerate) && (
+                    {answer.is_hidden && <span className="chip admin-hidden-chip">{hiddenLabel()}</span>}
+                    {(answer.mine || (canModerate && adminMode)) && (
                       <button
                         type="button"
                         className="text-btn danger"
@@ -536,10 +643,20 @@ export function QnaDetailPage() {
                         {deletingAnswer === answer.id ? "지우는 중…" : "삭제"}
                       </button>
                     )}
+                    {adminMode && (
+                      <AdminPostMenu
+                        hidden={answer.is_hidden}
+                        label={bi("답변", "Answer")}
+                        disabled={deletingAnswer === answer.id}
+                        onToggleHidden={() => void toggleAnswerHidden(answer)}
+                        onDelete={() => void removeAnswer(answer)}
+                      />
+                    )}
                   </div>
                   <p className="meditation-comment-body">{answer.body}</p>
                 </li>
-              ))}
+                  );
+                })}
             </ul>
 
             <form className="meditation-comment-form" onSubmit={(event) => void addAnswer(event)}>

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { AuthProvider } from './auth/AuthContext';
+import { AdminModeProvider } from './auth/AdminModeContext';
 import { ToastProvider } from './components/Toast';
 import { SettingsProvider } from './settings/SettingsContext';
 import { bootAppearance } from './lib/settings';
@@ -24,9 +25,11 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter basename={basename}>
       <SettingsProvider>
         <AuthProvider>
-          <ToastProvider>
-            <App />
-          </ToastProvider>
+          <AdminModeProvider>
+            <ToastProvider>
+              <App />
+            </ToastProvider>
+          </AdminModeProvider>
         </AuthProvider>
       </SettingsProvider>
     </BrowserRouter>

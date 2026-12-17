@@ -1,24 +1,27 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Link } from "react-router-dom";
 import {
   api,
   ApiError,
+  deleteMember,
   getAdminFlags,
   getBoardSettings,
   getNavConfig,
   getSiteBanner,
-  resetMemberNickname,
   saveBoardSettings,
   saveNavConfig,
   saveSiteBanner,
   setDbAdmin,
   setMemberMuted,
+  setMemberNickname,
   setMemberRole,
 } from "../api/client";
 import type { AdminFlag, BoardSettings, SiteBanner, UserSearchItem } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { useAdminMode } from "../auth/AdminModeContext";
 import { Avatar } from "../components/Avatar";
 import { useToast } from "../components/Toast";
+import { MEMBER_ROLE_CHOICES, type MemberRoleChoice } from "../lib/cohort";
 import { nameWithNickname } from "../lib/format";
 import { bi, tpl } from "../lib/i18n";
 import {
@@ -32,14 +35,17 @@ import { ROUTES, personPath } from "../lib/routes";
 
 /**
  * 관리자 전용 화면(/admin).
+ *  · 관리자 모드를 켜고 끈다 — 켜야만 익명 글의 실명과 게시글 ⋯(숨기기·삭제)가 보인다.
  *  · 홈 위 전체 공지 배너를 켜고 글·색을 정한다 — 모든 사용자의 홈 위에 보인다.
+ *  · 메뉴 설정 — 드래그로 순서를 바꾸고, 숨기고, 메뉴 이름을 직접 정한다.
  *  · 게시판별(묵상·기도·Q&A) 익명 작성을 허용할지 정한다.
- *  · 사이드바·하단 탭의 메뉴 순서를 바꾸고 숨긴다 — DB(bible.app_config)에 저장돼 모두에게 함께 적용된다.
- *  · 회원을 관리자로 지정/해제하고, 역할(학생/교사)을 직접 정하며, 닉네임을 초기화하고 글쓰기를 제한한다.
+ *  · 회원을 관리자로 지정/해제하고, 역할(교사·11기·12기·13기)을 정하며, 닉네임을 바꾸고,
+ *    글쓰기를 제한하거나 멤버를 삭제한다(⋯ 메뉴 하나로 모았다).
  * 관리자가 아니면 안내만 보여 주고 접근을 막는다(DB 함수도 같은 기준으로 막는다).
  */
 export function AdminPage() {
   const { admin, me } = useAuth();
+  const { adminMode, canToggle, toggleAdminMode } = useAdminMode();
   const { showToast } = useToast();
 
   // ── 홈 전체 공지 배너 ─────────────────────────────────────────────────
@@ -67,12 +73,17 @@ export function AdminPage() {
   const [boardsLoading, setBoardsLoading] = useState(true);
   const [boardsBusy, setBoardsBusy] = useState(false);
 
-  // ── 메뉴 관리 ─────────────────────────────────────────────────────────
+  // ── 메뉴 설정 (순서·숨김·이름) ─────────────────────────────────────────
   const [config, setConfig] = useState<NavConfig | null>(null);
   const [order, setOrder] = useState<NavKey[]>([...DEFAULT_NAV_ORDER]);
   const [hidden, setHidden] = useState<Set<NavKey>>(new Set());
+  const [labels, setLabels] = useState<Record<string, string>>({});
   const [navLoading, setNavLoading] = useState(true);
   const [navBusy, setNavBusy] = useState(false);
+  const [draggingKey, setDraggingKey] = useState<NavKey | null>(null);
+  const [overKey, setOverKey] = useState<NavKey | null>(null);
+  const dragKeyRef = useRef<NavKey | null>(null);
+  const pointerKeyRef = useRef<NavKey | null>(null);
 
   // ── 관리자·역할 관리 ──────────────────────────────────────────────────
   const [members, setMembers] = useState<UserSearchItem[] | null>(null);
@@ -81,6 +92,13 @@ export function AdminPage() {
   const [membersLoading, setMembersLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // 행마다 하나씩 열리는 ⋯ 메뉴 — 한 번에 하나만 연다.
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [nicknameTarget, setNicknameTarget] = useState<UserSearchItem | null>(null);
+  const [nicknameDraft, setNicknameDraft] = useState("");
+  const [nicknameBusy, setNicknameBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<UserSearchItem | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const loadNav = useCallback(async () => {
     setNavLoading(true);
@@ -90,6 +108,7 @@ export function AdminPage() {
       setConfig(loaded);
       setOrder(norm.order);
       setHidden(norm.hidden);
+      setLabels(norm.labels);
     } finally {
       setNavLoading(false);
     }
@@ -137,10 +156,37 @@ export function AdminPage() {
     void loadSettings();
   }, [admin, loadNav, loadMembers, loadSettings]);
 
+  // ⋯ 메뉴는 바깥을 누르면 닫는다.
+  useEffect(() => {
+    if (!menuId) return;
+    const handle = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("[data-member-menu]")) return;
+      setMenuId(null);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuId(null);
+    };
+    document.addEventListener("mousedown", handle);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("mousedown", handle);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [menuId]);
+
   const saved = useMemo(() => normalizeNavConfig(config), [config]);
+  const labelsMatch = (left: Record<string, string>, right: Record<string, string>) => {
+    const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+    for (const key of keys) {
+      if ((left[key] ?? "").trim() !== (right[key] ?? "").trim()) return false;
+    }
+    return true;
+  };
   const dirty =
     order.join(",") !== saved.order.join(",") ||
-    [...hidden].sort().join(",") !== [...saved.hidden].sort().join(",");
+    [...hidden].sort().join(",") !== [...saved.hidden].sort().join(",") ||
+    !labelsMatch(labels, saved.labels);
 
   const bannerDirty =
     banner.enabled !== bannerSaved.enabled ||
@@ -194,14 +240,65 @@ export function AdminPage() {
     }
   };
 
-  const move = (index: number, delta: number) => {
+  // ── 메뉴 설정 — 드래그로 순서 바꾸기 ──────────────────────────────────
+  const moveTo = useCallback((key: NavKey, targetKey: NavKey) => {
     setOrder((current) => {
-      const target = index + delta;
-      if (target < 0 || target >= current.length) return current;
+      const from = current.indexOf(key);
+      const to = current.indexOf(targetKey);
+      if (from < 0 || to < 0 || from === to) return current;
       const next = [...current];
-      const value = next[index];
-      next[index] = next[target];
-      next[target] = value;
+      next.splice(from, 1);
+      next.splice(to, 0, key);
+      return next;
+    });
+  }, []);
+
+  /** 마우스는 HTML5 끌어놓기, 손가락·펜은 포인터 끌기로 순서를 바꾼다. */
+  useEffect(() => {
+    if (!draggingKey) return;
+    const move = (event: PointerEvent) => {
+      const source = pointerKeyRef.current;
+      if (!source) return;
+      const row = (document.elementFromPoint(event.clientX, event.clientY) as Element | null)?.closest(
+        "[data-nav-row]",
+      );
+      const target = row?.getAttribute("data-nav-key") as NavKey | null;
+      if (target) {
+        moveTo(source, target);
+        setOverKey(target);
+      }
+    };
+    const end = () => {
+      pointerKeyRef.current = null;
+      setDraggingKey(null);
+      setOverKey(null);
+    };
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", end);
+    document.addEventListener("pointercancel", end);
+    return () => {
+      document.removeEventListener("pointermove", move);
+      document.removeEventListener("pointerup", end);
+      document.removeEventListener("pointercancel", end);
+    };
+  }, [draggingKey, moveTo]);
+
+  const onHandlePointerDown = (event: ReactPointerEvent<HTMLSpanElement>, key: NavKey) => {
+    // 마우스는 HTML5 끌어놓기가 맡는다(둘이 겹치면 두 번 움직인다).
+    if (event.pointerType === "mouse") return;
+    pointerKeyRef.current = key;
+    setDraggingKey(key);
+  };
+
+  /** 손잡이에 포커스를 두고 방향키로도 옮길 수 있게 한다(키보드만 쓰는 사람). */
+  const nudge = (key: NavKey, delta: number) => {
+    setOrder((current) => {
+      const from = current.indexOf(key);
+      const to = from + delta;
+      if (from < 0 || to < 0 || to >= current.length) return current;
+      const next = [...current];
+      next.splice(from, 1);
+      next.splice(to, 0, key);
       return next;
     });
   };
@@ -217,20 +314,22 @@ export function AdminPage() {
     });
   };
 
-  const resetOrder = () => {
+  const resetMenu = () => {
     setOrder([...DEFAULT_NAV_ORDER]);
     setHidden(new Set());
+    setLabels({});
   };
 
   const saveMenu = async () => {
     if (navBusy) return;
     setNavBusy(true);
     try {
-      const next = await saveNavConfig(order, [...hidden]);
+      const next = await saveNavConfig(order, [...hidden], labels);
       const norm = normalizeNavConfig(next);
       setConfig(next);
       setOrder(norm.order);
       setHidden(norm.hidden);
+      setLabels(norm.labels);
       // 사이드바·하단 탭이 바로 다시 읽게 한다.
       window.dispatchEvent(new Event("bmr:nav"));
       showToast(
@@ -246,23 +345,42 @@ export function AdminPage() {
     }
   };
 
-  const changeRole = async (member: UserSearchItem, role: "student" | "teacher" | null) => {
+  // ── 회원 ────────────────────────────────────────────────────────────
+  const roleChoiceOf = (member: UserSearchItem): MemberRoleChoice | "" => {
+    if (member.role === "teacher" || member.role === "admin") return "교사";
+    if (member.cohort === "11기" || member.cohort === "12기" || member.cohort === "13기") {
+      return member.cohort;
+    }
+    return "";
+  };
+
+  const roleChoiceLabel = (choice: MemberRoleChoice): string => {
+    if (choice === "교사") return bi("교사", "Teacher");
+    return bi(choice, `Cohort ${choice.replace("기", "")}`);
+  };
+
+  const changeRole = async (member: UserSearchItem, choice: MemberRoleChoice | null) => {
     setBusyId(member.id);
     try {
-      const nextRole = await setMemberRole(member.id, role);
+      const next = await setMemberRole(member.id, choice);
       setMembers((current) =>
-        (current ?? []).map((item) => (item.id === member.id ? { ...item, role: nextRole } : item)),
+        (current ?? []).map((item) =>
+          item.id === member.id ? { ...item, role: next.role, cohort: next.cohort } : item,
+        ),
       );
       setFlags((current) => {
-        const next = new Map(current);
-        const flag = next.get(member.id);
-        if (flag) next.set(member.id, { ...flag, role_manual: role !== null });
-        return next;
+        const map = new Map(current);
+        const flag = map.get(member.id);
+        if (flag) map.set(member.id, { ...flag, role_manual: next.role_manual, cohort: next.cohort });
+        return map;
       });
       showToast(
-        role === null
+        choice === null
           ? bi("역할을 자동 판정으로 되돌렸어요.", "Role reverted to automatic.")
-          : tpl`${member.display_name}님 역할을 ${role === "teacher" ? bi("교사", "teacher") : bi("학생", "student")}로 바꿨어요.`,
+          : bi(
+              `${member.display_name}님을 ${roleChoiceLabel(choice)}로 바꿨어요.`,
+              `${member.display_name} is now ${roleChoiceLabel(choice)}.`,
+            ),
       );
     } catch (caught) {
       showToast(
@@ -275,6 +393,7 @@ export function AdminPage() {
   };
 
   const changeAdmin = async (member: UserSearchItem, grant: boolean) => {
+    setMenuId(null);
     setBusyId(member.id);
     try {
       await setDbAdmin(member.id, grant);
@@ -302,6 +421,7 @@ export function AdminPage() {
   };
 
   const changeMute = async (member: UserSearchItem, muted: boolean) => {
+    setMenuId(null);
     setBusyId(member.id);
     try {
       const next = await setMemberMuted(member.id, muted);
@@ -329,26 +449,62 @@ export function AdminPage() {
     }
   };
 
-  const resetNickname = async (member: UserSearchItem) => {
-    setBusyId(member.id);
+  const openNickname = (member: UserSearchItem) => {
+    setMenuId(null);
+    setNicknameTarget(member);
+    setNicknameDraft(member.nickname ?? "");
+  };
+
+  const saveNickname = async () => {
+    if (!nicknameTarget || nicknameBusy) return;
+    const member = nicknameTarget;
+    setNicknameBusy(true);
     try {
-      await resetMemberNickname(member.id);
+      const savedNickname = await setMemberNickname(member.id, nicknameDraft);
+      const value = savedNickname.trim() ? savedNickname.trim() : null;
       setMembers((current) =>
-        (current ?? []).map((item) => (item.id === member.id ? { ...item, nickname: null } : item)),
+        (current ?? []).map((item) => (item.id === member.id ? { ...item, nickname: value } : item)),
       );
+      setNicknameTarget(null);
+      showToast(
+        value
+          ? bi(`${member.display_name}님의 닉네임을 '${value}'로 바꿨어요.`, `${member.display_name} is now '${value}'.`)
+          : bi(
+              `${member.display_name}님의 닉네임을 지웠어요. 이제 성명으로 보여요.`,
+              `${member.display_name}'s nickname was cleared. Their name shows instead.`,
+            ),
+      );
+    } catch (caught) {
+      showToast(
+        caught instanceof ApiError ? caught.message : bi("닉네임을 바꾸지 못했어요.", "Couldn't change the nickname."),
+        { tone: "error" },
+      );
+    } finally {
+      setNicknameBusy(false);
+    }
+  };
+
+  const removeMember = async () => {
+    if (!deleteTarget || deleteBusy) return;
+    const member = deleteTarget;
+    setDeleteBusy(true);
+    try {
+      await deleteMember(member.id);
+      setMembers((current) => (current ?? []).filter((item) => item.id !== member.id));
+      setDeleteTarget(null);
       showToast(
         bi(
-          `${member.display_name}님의 닉네임을 지웠어요. 이제 성명으로 보여요.`,
-          `${member.display_name}'s nickname was cleared. Their name shows instead.`,
+          `${member.display_name}님을 멤버에서 지웠어요. 같은 계정으로 다시 로그인하면 새로 시작해요.`,
+          `${member.display_name} was removed. Signing in again with the same account starts fresh.`,
         ),
       );
     } catch (caught) {
       showToast(
-        caught instanceof ApiError ? caught.message : bi("닉네임을 초기화하지 못했어요.", "Couldn't reset the nickname."),
+        caught instanceof ApiError ? caught.message : bi("멤버를 삭제하지 못했어요.", "Couldn't delete the member."),
         { tone: "error" },
       );
     } finally {
-      setBusyId(null);
+      setDeleteBusy(false);
     }
   };
 
@@ -358,7 +514,9 @@ export function AdminPage() {
     const filtered = needle
       ? list.filter(
           (member) =>
-            member.display_name.includes(needle) || (member.nickname ?? "").includes(needle),
+            member.display_name.includes(needle) ||
+            (member.nickname ?? "").includes(needle) ||
+            (member.cohort ?? "").includes(needle),
         )
       : list;
     // 내 계정은 늘 맨 위, 나머지는 이름 가나다순 — 멤버 화면과 같은 순서로 본다.
@@ -391,8 +549,8 @@ export function AdminPage() {
           <h2>{bi("관리자만 열 수 있는 화면이에요", "Only administrators can open this")}</h2>
           <p className="muted">
             {bi(
-              "메뉴 순서와 회원 역할은 앱 관리자만 바꿀 수 있어요. 관리자가 필요하면 선생님께 알려 주세요.",
-              "Only app administrators can change menu order and member roles. Ask a teacher if you need one.",
+              "메뉴 설정과 회원 역할은 앱 관리자만 바꿀 수 있어요. 관리자가 필요하면 선생님께 알려 주세요.",
+              "Only app administrators can change menu settings and member roles. Ask a teacher if you need one.",
             )}
           </p>
           <Link className="primary-btn" to={ROUTES.home}>
@@ -411,8 +569,8 @@ export function AdminPage() {
           <h1>{bi("관리자", "Admin")}</h1>
           <p className="page-copy">
             {bi(
-              "홈 공지·게시판 익명 설정과 메뉴·회원을 관리해요.",
-              "Manage the home banner, anonymous posting, menus, and members.",
+              "관리자 모드·공지·게시판·메뉴·회원을 관리해요.",
+              "Manage admin mode, the home banner, boards, menus, and members.",
             )}
           </p>
         </div>
@@ -420,6 +578,35 @@ export function AdminPage() {
           {bi("멤버 보기", "See members")}
         </Link>
       </div>
+
+      <section className="card panel admin-mode-panel" aria-label={bi("관리자 모드", "Admin mode")}>
+        <div className="panel-head">
+          <div>
+            <h2>{bi("관리자 모드", "Admin mode")}</h2>
+            <p className="muted small">
+              {bi(
+                "켜면 익명 글의 실명이 보이고, 게시글마다 ⋯(숨기기·삭제) 메뉴가 나타나요. 평소에는 일반 사용자와 똑같이 보여요.",
+                "When on, anonymous posts show real names and every post gets a ⋯ menu (hide, delete). Off, the screens look exactly as they do for everyone else.",
+              )}
+            </p>
+          </div>
+          <span className={`chip${adminMode ? "" : " subtle"}`}>
+            {adminMode ? bi("관리자 모드 ON", "Admin mode ON") : bi("일반 모드", "Normal mode")}
+          </span>
+        </div>
+        <div className="admin-actions">
+          <button
+            type="button"
+            className={adminMode ? "secondary-btn" : "primary-btn"}
+            onClick={toggleAdminMode}
+            disabled={!canToggle}
+          >
+            {adminMode
+              ? bi("일반 모드로 돌아가기", "Back to normal mode")
+              : bi("관리자 모드로 전환하기", "Switch to admin mode")}
+          </button>
+        </div>
+      </section>
 
       <section className="card panel" aria-label={bi("홈 전체 공지 배너", "Home announcement banner")}>
         <div className="panel-head">
@@ -546,14 +733,14 @@ export function AdminPage() {
         )}
       </section>
 
-      <section className="card panel" aria-label={bi("메뉴 관리", "Menu settings")}>
+      <section className="card panel" aria-label={bi("메뉴 설정", "Menu settings")}>
         <div className="panel-head">
           <div>
-            <h2>{bi("메뉴 순서 · 숨기기", "Menu order & visibility")}</h2>
+            <h2>{bi("메뉴 설정", "Menu settings")}</h2>
             <p className="muted small">
               {bi(
-                "저장하면 모든 사용자의 사이드바와 모바일 하단 탭에 함께 반영돼요.",
-                "Saving applies to everyone's sidebar and mobile tab bar.",
+                "손잡이(⋮⋮)를 끌어 순서를 바꾸고, 이름을 고치고, 숨길 메뉴를 정해요. 저장하면 모든 사용자의 사이드바와 하단 탭에 함께 반영돼요.",
+                "Drag the ⋮⋮ handle to reorder, rename a menu, and choose what to hide. Saving applies to everyone's sidebar and tab bar.",
               )}
             </p>
           </div>
@@ -569,39 +756,89 @@ export function AdminPage() {
               if (!item) return null;
               const isHidden = hidden.has(key);
               const canHide = key !== "home";
+              const dragging = draggingKey === key;
+              const isOver = draggingKey !== null && overKey === key && !dragging;
               return (
-                <li key={key} className={`admin-menu-row${isHidden ? " is-hidden" : ""}`}>
+                <li
+                  key={key}
+                  data-nav-row
+                  data-nav-key={key}
+                  className={`admin-menu-row${isHidden ? " is-hidden" : ""}${dragging ? " is-dragging" : ""}${
+                    isOver ? " is-over" : ""
+                  }`}
+                  onDragOver={(event) => {
+                    if (!dragKeyRef.current) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "move";
+                    if (overKey !== key) setOverKey(key);
+                  }}
+                  onDrop={(event) => {
+                    const source = dragKeyRef.current;
+                    if (!source) return;
+                    event.preventDefault();
+                    moveTo(source, key);
+                    dragKeyRef.current = null;
+                    setDraggingKey(null);
+                    setOverKey(null);
+                  }}
+                >
+                  <span
+                    className="admin-drag-handle"
+                    role="button"
+                    tabIndex={0}
+                    draggable
+                    aria-label={`${bi(item.ko, item.en)} ${bi("순서 바꾸기", "reorder")}`}
+                    title={bi("끌어서 순서 바꾸기 (방향키도 돼요)", "Drag to reorder (arrow keys work too)")}
+                    onDragStart={(event) => {
+                      dragKeyRef.current = key;
+                      setDraggingKey(key);
+                      event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData("text/plain", key);
+                    }}
+                    onDragEnd={() => {
+                      dragKeyRef.current = null;
+                      setDraggingKey(null);
+                      setOverKey(null);
+                    }}
+                    onPointerDown={(event) => onHandlePointerDown(event, key)}
+                    onKeyDown={(event) => {
+                      if (event.key === "ArrowUp") {
+                        event.preventDefault();
+                        nudge(key, -1);
+                      } else if (event.key === "ArrowDown") {
+                        event.preventDefault();
+                        nudge(key, 1);
+                      }
+                    }}
+                  >
+                    ⋮⋮
+                  </span>
                   <span className="admin-menu-index" aria-hidden="true">
                     {index + 1}
                   </span>
                   <span className="admin-menu-name">
-                    {bi(item.ko, item.en)}
+                    <label className="admin-menu-label">
+                      <span className="sr-only">{`${bi(item.ko, item.en)} ${bi("이름", "name")}`}</span>
+                      <input
+                        type="text"
+                        value={labels[key] ?? ""}
+                        maxLength={20}
+                        placeholder={item.ko}
+                        onChange={(event) =>
+                          setLabels((current) => {
+                            const next = { ...current };
+                            const value = event.target.value;
+                            if (value.trim()) next[key] = value;
+                            else delete next[key];
+                            return next;
+                          })
+                        }
+                      />
+                    </label>
                     {key === "home" && (
                       <span className="chip subtle small">{bi("항상 표시", "Always shown")}</span>
                     )}
                     {isHidden && <span className="chip subtle small">{bi("숨김", "Hidden")}</span>}
-                  </span>
-                  <span className="admin-move">
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      onClick={() => move(index, -1)}
-                      disabled={index === 0}
-                      aria-label={`${bi(item.ko, item.en)} ${bi("위로", "move up")}`}
-                      title={bi("위로", "Move up")}
-                    >
-                      ↑
-                    </button>
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      onClick={() => move(index, 1)}
-                      disabled={index === order.length - 1}
-                      aria-label={`${bi(item.ko, item.en)} ${bi("아래로", "move down")}`}
-                      title={bi("아래로", "Move down")}
-                    >
-                      ↓
-                    </button>
                   </span>
                   <label
                     className={`admin-hide${canHide ? "" : " is-locked"}`}
@@ -630,8 +867,8 @@ export function AdminPage() {
           <button type="button" className="primary-btn" onClick={() => void saveMenu()} disabled={!dirty || navBusy}>
             {navBusy ? bi("저장하는 중…", "Saving…") : bi("저장", "Save")}
           </button>
-          <button type="button" className="secondary-btn" onClick={resetOrder} disabled={navBusy}>
-            {bi("기본 순서로 되돌리기", "Reset to default")}
+          <button type="button" className="secondary-btn" onClick={resetMenu} disabled={navBusy}>
+            {bi("기본 순서·이름으로 되돌리기", "Reset order and names")}
           </button>
           {dirty && (
             <span className="muted small">
@@ -662,7 +899,7 @@ export function AdminPage() {
             <ul className="admin-board-list">
               {(
                 [
-                  { key: "allow_anonymous_meditation", ko: "묵상 나눔", en: "Meditation" },
+                  { key: "allow_anonymous_meditation", ko: "묵상 나눔", en: "Devotions" },
                   { key: "allow_anonymous_prayer", ko: "기도 나눔", en: "Prayer" },
                   { key: "allow_anonymous_qna", ko: "성경 Q&A", en: "Bible Q&A" },
                 ] as const
@@ -712,8 +949,8 @@ export function AdminPage() {
             <h2>{bi("관리자 · 회원 역할", "Admins & member roles")}</h2>
             <p className="muted small">
               {bi(
-                "관리자로 지정하면 이 화면과 삭제 권한이 함께 열려요. 역할을 직접 정하면 로그인할 때 자동 판정이 덮어쓰지 않아요.",
-                "Making someone an admin opens this screen and delete rights. A role you set here is not overwritten at sign-in.",
+                "역할은 교사·11기·12기·13기 중에서 고르고, 나머지 관리는 오른쪽 ⋯ 메뉴에서 해요. 직접 정한 역할은 로그인할 때 자동 판정이 덮어쓰지 않아요.",
+                "Pick a role from teacher or a cohort; everything else is under the ⋯ menu. Roles you set here are not overwritten at sign-in.",
               )}
             </p>
           </div>
@@ -730,7 +967,7 @@ export function AdminPage() {
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={bi("이름으로 찾기 (예: 박하늘)", "Find by name (e.g. Haneul Park)")}
+              placeholder={bi("이름·기수로 찾기 (예: 박하늘)", "Find by name or cohort (e.g. Haneul Park)")}
               aria-label={bi("회원 이름 검색", "Search member names")}
             />
           </label>
@@ -759,6 +996,8 @@ export function AdminPage() {
                 const flag = flags.get(member.id);
                 const isMe = member.id === me?.user.id;
                 const busy = busyId === member.id;
+                const menuOpen = menuId === member.id;
+                const cannotAdmin = Boolean(flag?.is_builtin_admin) || isMe;
                 return (
                   <li key={member.id} className="user-row">
                     <Avatar name={member.display_name} url={member.avatar_url} />
@@ -766,7 +1005,7 @@ export function AdminPage() {
                       <div className="user-row-name">
                         <Link to={personPath(member.id)}>{nameWithNickname(member)}</Link>
                         {member.cohort && <span className="chip cohort-chip">{member.cohort}</span>}
-                        {isMe && <span className="chip">(나)</span>}
+                        {isMe && <span className="chip">({bi("나", "me")})</span>}
                         {flag?.is_builtin_admin && (
                           <span className="chip subtle">{bi("기본 관리자", "Built-in admin")}</span>
                         )}
@@ -789,79 +1028,96 @@ export function AdminPage() {
                     <div className="user-row-actions admin-member-actions">
                       <select
                         className="admin-role-select"
-                        value={member.role === "teacher" || member.role === "admin" ? "teacher" : "student"}
-                        onChange={(event) =>
-                          void changeRole(member, event.target.value === "teacher" ? "teacher" : "student")
-                        }
+                        value={roleChoiceOf(member)}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          void changeRole(member, value ? (value as MemberRoleChoice) : null);
+                        }}
                         disabled={busy}
                         aria-label={`${member.display_name} ${bi("역할", "role")}`}
                       >
-                        <option value="student">{bi("학생", "Student")}</option>
-                        <option value="teacher">{bi("교사", "Teacher")}</option>
-                      </select>
-                      {flag?.role_manual && (
-                        <button
-                          type="button"
-                          className="text-link"
-                          onClick={() => void changeRole(member, null)}
-                          disabled={busy}
-                        >
-                          {bi("자동 판정", "Automatic")}
-                        </button>
-                      )}
-                      {flag?.is_builtin_admin ? (
-                        <span className="muted small">{bi("해제 불가", "Fixed")}</span>
-                      ) : isMe ? (
-                        <span className="muted small">{bi("나 자신은 해제 불가", "Can't remove yourself")}</span>
-                      ) : flag?.is_db_admin ? (
-                        <button
-                          type="button"
-                          className="text-btn danger"
-                          onClick={() => void changeAdmin(member, false)}
-                          disabled={busy}
-                        >
-                          {bi("관리자 해제", "Remove admin")}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="secondary-btn small-btn"
-                          onClick={() => void changeAdmin(member, true)}
-                          disabled={busy}
-                        >
-                          {bi("관리자 지정", "Make admin")}
-                        </button>
-                      )}
-                      {member.nickname && (
-                        <button
-                          type="button"
-                          className="text-btn"
-                          onClick={() => void resetNickname(member)}
-                          disabled={busy}
-                        >
-                          {bi("닉네임 초기화", "Reset nickname")}
-                        </button>
-                      )}
-                      {!isMe &&
-                        (flag?.is_muted ? (
-                          <button
-                            type="button"
-                            className="text-btn"
-                            onClick={() => void changeMute(member, false)}
-                            disabled={busy}
-                          >
-                            {bi("제한 해제", "Unmute")}
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className="text-btn danger"
-                            onClick={() => void changeMute(member, true)}
-                            disabled={busy}
-                          >
-                            {bi("글쓰기 제한", "Mute")}
-                          </button>
+                        <option value="">{bi("자동", "Auto")}</option>
+                        {MEMBER_ROLE_CHOICES.map((choice) => (
+                          <option key={choice} value={choice}>
+                            {roleChoiceLabel(choice)}
+                          </option>
                         ))}
+                      </select>
+                      <div className="admin-member-menu-wrap" data-member-menu>
+                        <button
+                          type="button"
+                          className="icon-btn admin-member-menu-btn"
+                          aria-haspopup="menu"
+                          aria-expanded={menuOpen}
+                          aria-label={`${member.display_name} ${bi("더보기", "more")}`}
+                          title={bi("더보기", "More")}
+                          disabled={busy}
+                          onClick={() => setMenuId((current) => (current === member.id ? null : member.id))}
+                        >
+                          ⋯
+                        </button>
+                        {menuOpen && (
+                          <div className="admin-member-menu" role="menu">
+                            {flag?.is_builtin_admin ? (
+                              <span className="admin-member-menu-note">
+                                {bi("기본 관리자 — 해제 불가", "Built-in admin — can't remove")}
+                              </span>
+                            ) : isMe ? (
+                              <span className="admin-member-menu-note">
+                                {bi("나 자신 — 해제 불가", "That's you — can't remove")}
+                              </span>
+                            ) : flag?.is_db_admin ? (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => void changeAdmin(member, false)}
+                              >
+                                {bi("관리자 해제", "Remove admin")}
+                              </button>
+                            ) : (
+                              <button type="button" role="menuitem" onClick={() => void changeAdmin(member, true)}>
+                                {bi("관리자 지정", "Make admin")}
+                              </button>
+                            )}
+
+                            {isMe ? (
+                              <span className="admin-member-menu-note">
+                                {bi("나 자신은 제한할 수 없어요", "You can't mute yourself")}
+                              </span>
+                            ) : flag?.is_muted ? (
+                              <button type="button" role="menuitem" onClick={() => void changeMute(member, false)}>
+                                {bi("제한 해제", "Unmute")}
+                              </button>
+                            ) : (
+                              <button type="button" role="menuitem" onClick={() => void changeMute(member, true)}>
+                                {bi("글쓰기 제한", "Mute posting")}
+                              </button>
+                            )}
+
+                            <button type="button" role="menuitem" onClick={() => openNickname(member)}>
+                              {bi("닉네임 변경", "Change nickname")}
+                            </button>
+
+                            {cannotAdmin ? (
+                              <span className="admin-member-menu-note">
+                                {bi("삭제할 수 없는 계정이에요", "This account can't be deleted")}
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="danger"
+                                onClick={() => {
+                                  setMenuId(null);
+                                  setDeleteTarget(member);
+                                }}
+                              >
+                                {bi("멤버 삭제", "Delete member")}
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </li>
                 );
@@ -880,8 +1136,8 @@ export function AdminPage() {
 
         <p className="muted small admin-note">
           {bi(
-            "허브에서 승인된 개발자 계정은 앱 기본 관리자와 마찬가지로 이 목록과 상관없이 늘 관리자예요. 앱 기본 관리자 계정은 해제할 수 없어요.",
-            "Approved hub developers stay admins regardless of this list, like the app's built-in admins. Built-in admins can't be removed.",
+            "허브에서 승인된 개발자 계정은 앱 기본 관리자와 마찬가지로 이 목록과 상관없이 늘 관리자예요. 앱 기본 관리자 계정은 해제하거나 삭제할 수 없어요.",
+            "Approved hub developers stay admins regardless of this list, like the app's built-in admins. Built-in admins can't be removed or deleted.",
           )}
         </p>
       </section>
@@ -900,6 +1156,110 @@ export function AdminPage() {
           {bi("이전 자료 가져오기 열기", "Open legacy import")}
         </Link>
       </section>
+
+      {nicknameTarget && (
+        <div className="modal-backdrop" onClick={() => (nicknameBusy ? null : setNicknameTarget(null))}>
+          <div
+            className="card modal admin-name-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={bi("닉네임 변경", "Change nickname")}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="modal-head">
+              <div>
+                <p className="eyebrow">{nicknameTarget.display_name}</p>
+                <h2>{bi("닉네임 변경", "Change nickname")}</h2>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setNicknameTarget(null)}
+                aria-label={bi("닫기", "Close")}
+                disabled={nicknameBusy}
+              >
+                ✕
+              </button>
+            </div>
+            <label className="meditation-field">
+              <span>{bi("새 닉네임 (비우면 성명으로 표시)", "New nickname (empty shows their name)")}</span>
+              <input
+                value={nicknameDraft}
+                maxLength={20}
+                placeholder={nicknameTarget.display_name}
+                autoFocus
+                onChange={(event) => setNicknameDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void saveNickname();
+                  }
+                }}
+              />
+            </label>
+            <div className="gratitude-compose-actions">
+              <button
+                type="button"
+                className="text-btn"
+                onClick={() => setNicknameTarget(null)}
+                disabled={nicknameBusy}
+              >
+                {bi("취소", "Cancel")}
+              </button>
+              <button type="button" className="primary-btn" onClick={() => void saveNickname()} disabled={nicknameBusy}>
+                {nicknameBusy ? bi("저장하는 중…", "Saving…") : bi("저장", "Save")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {deleteTarget && (
+        <div className="modal-backdrop" onClick={() => (deleteBusy ? null : setDeleteTarget(null))}>
+          <div
+            className="card modal admin-name-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={bi("멤버 삭제 확인", "Confirm deleting a member")}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="modal-head">
+              <div>
+                <p className="eyebrow">{bi("멤버 삭제", "Delete member")}</p>
+                <h2>{deleteTarget.display_name}</h2>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setDeleteTarget(null)}
+                aria-label={bi("닫기", "Close")}
+                disabled={deleteBusy}
+              >
+                ✕
+              </button>
+            </div>
+            <p className="muted small">
+              {bi(
+                "이 회원의 프로필과 이 앱에 남긴 글·기록·팔로우·메시지가 함께 지워져요. 같은 계정으로 다시 로그인하면 새로 시작해요.",
+                "This deletes the member's profile and everything they left here — posts, records, follows, messages. Signing in again starts fresh.",
+              )}
+            </p>
+            <div className="gratitude-compose-actions">
+              <button
+                type="button"
+                className="text-btn"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleteBusy}
+              >
+                {bi("취소", "Cancel")}
+              </button>
+              <button type="button" className="danger-btn" onClick={() => void removeMember()} disabled={deleteBusy}>
+                {deleteBusy ? bi("지우는 중…", "Deleting…") : bi("지우기", "Delete")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

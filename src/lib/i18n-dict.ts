@@ -245,7 +245,7 @@ export const DICT: Record<string, string> = {
   "멤버 →": "Members →",
   "멤버 화면에서 학교 식구를 찾아 팔로우하고, 읽기표를 구경하거나 메시지를 보낼 수 있어요. 함께 읽기에서는 함께 읽을 사람을 초대해요.":
     "Find school members and follow them, browse their checklists or send a message. In reading goals you can invite people to read with you.",
-  "함께 읽는 친구": "Friends reading with you",
+  "함께 읽는 친구": "Reading with you",
   "👏 응원": "👏 Cheer",
   "응원함 ✓": "Cheered ✓",
   "같은 사람에게는 하루 한 번 응원할 수 있어요. 멤버 화면에서 더 많은 사람을 만나요.":
@@ -455,7 +455,7 @@ export const DICT: Record<string, string> = {
   "읽은 말씀에서 받은 은혜를 나눠 보세요.": "Share what the passage gave you.",
   "✎ 글쓰기": "✎ Write",
   "묵상 나눔 글 목록": "Devotion list",
-  "나눔 목록": "Shared list",
+  "나눔 목록": "Devotions shared",
   "묵상 나눔 보기 범위": "Whose devotions to show",
   "아직 나눈 묵상이 없어요": "No devotions shared yet",
   "첫 번째 묵상을 남겨 보세요.": "Be the first to share a devotion.",
@@ -648,7 +648,7 @@ export const DICT: Record<string, string> = {
     "You don't follow anyone yet. Find names under all members and follow them.",
   "아직 나를 팔로우한 사람이 없어요.": "No one follows you yet.",
   "팔로우는 단방향이에요. 학교 식구의 읽기표는 누구나 볼 수 있고, 남의 읽기표는 절대 수정할 수 없어요.":
-    "Following is one-way. Anyone can view a school member's checklist, and no one can ever change someone else's.",
+    "Following is one-way. Anyone can view a school member's reading log, and no one can ever change someone else's.",
   "프로필을 불러오지 못했어요.": "Couldn't load the profile.",
   "프로필을 불러오는 중…": "Loading the profile…",
   "멤버로 돌아가기": "Back to members",

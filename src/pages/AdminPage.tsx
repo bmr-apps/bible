@@ -20,6 +20,7 @@ import type { AdminFlag, BoardSettings, SiteBanner, UserSearchItem } from "../ap
 import { useAuth } from "../auth/AuthContext";
 import { useAdminMode } from "../auth/AdminModeContext";
 import { Avatar } from "../components/Avatar";
+import { AdminThemePanel } from "../components/AdminThemePanel";
 import { useToast } from "../components/Toast";
 import { MEMBER_ROLE_CHOICES, type MemberRoleChoice } from "../lib/cohort";
 import { nameWithNickname } from "../lib/format";
@@ -38,6 +39,7 @@ import { ROUTES, personPath } from "../lib/routes";
  *  · 관리자 모드를 켜고 끈다 — 켜야만 익명 글의 실명과 게시글 ⋯(숨기기·삭제)가 보인다.
  *  · 홈 위 전체 공지 배너를 켜고 글·색을 정한다 — 모든 사용자의 홈 위에 보인다.
  *  · 메뉴 설정 — 드래그로 순서를 바꾸고, 숨기고, 메뉴 이름을 직접 정한다.
+ *  · 테마 설정 — 드래그로 순서를 바꾸고, 테마 이름을 정하고, 숨길 테마를 고른다.
  *  · 게시판별(묵상·기도·Q&A) 익명 작성을 허용할지 정한다.
  *  · 회원을 관리자로 지정/해제하고, 역할(교사·11기·12기·13기)을 정하며, 닉네임을 바꾸고,
  *    글쓰기를 제한하거나 멤버를 삭제한다(⋯ 메뉴 하나로 모았다).
@@ -569,8 +571,8 @@ export function AdminPage() {
           <h1>{bi("관리자", "Admin")}</h1>
           <p className="page-copy">
             {bi(
-              "관리자 모드·공지·게시판·메뉴·회원을 관리해요.",
-              "Manage admin mode, the home banner, boards, menus, and members.",
+              "관리자 모드·공지·게시판·메뉴·테마·회원을 관리해요.",
+              "Manage admin mode, the home banner, boards, menus, themes, and members.",
             )}
           </p>
         </div>
@@ -874,6 +876,8 @@ export function AdminPage() {
           )}
         </div>
       </section>
+
+      <AdminThemePanel />
 
       <section className="card panel" aria-label={bi("게시판 익명 설정", "Anonymous posting settings")}>
         <div className="panel-head">

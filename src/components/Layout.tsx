@@ -130,7 +130,7 @@ function seenAt(key: string): string {
 export function Layout() {
   const { me, logout, admin } = useAuth();
   const { adminMode, canToggle, toggleAdminMode } = useAdminMode();
-  const { settings } = useSettings();
+  const { settings, reloadThemes } = useSettings();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -165,6 +165,11 @@ export function Layout() {
   useEffect(() => {
     setMenuOpen(false);
   }, [location.pathname]);
+
+  // 로그인한 뒤에야 테마 설정(관리자가 정한 순서·이름·숨김)을 읽을 수 있다 — 들어오면 한 번 읽는다.
+  useEffect(() => {
+    void reloadThemes();
+  }, [reloadThemes]);
 
   // 관리자가 메뉴를 저장하면(bmr:nav) 사이드바·하단 탭을 바로 다시 읽는다.
   const loadNav = useCallback(() => {

@@ -71,6 +71,11 @@ import type {
 } from './types';
 import { tpl } from "../lib/i18n";
 import { DEFAULT_NAV_CONFIG, DEFAULT_NAV_ORDER, type NavConfig } from "../lib/nav";
+import {
+  DEFAULT_THEME_CONFIG,
+  DEFAULT_THEME_ORDER,
+  type ThemeConfig,
+} from "../lib/settings";
 
 const db = supabase;
 const SCHOOL_DOMAIN = '@bmrschool.org';
@@ -2729,6 +2734,47 @@ export async function saveNavConfig(
   });
   if (error) fail(error, '메뉴 설정을 저장하지 못했어요.');
   return navConfigOut(data ?? { order, hidden, labels });
+}
+
+/**
+ * 지금 적용 중인 테마 순서·숨김·이름 — DB(bible.app_config)에 저장된 값을 모든 사용자가 함께 읽는다.
+ * 값을 못 읽어도(첫 배포 직후·로그인 전) 화면이 비지 않게 기본 목록을 돌려준다.
+ */
+export async function getThemeConfig(): Promise<ThemeConfig> {
+  const { data, error } = await db.rpc('get_theme_config');
+  if (error || !data || typeof data !== 'object') return DEFAULT_THEME_CONFIG;
+  return themeConfigOut(data);
+}
+
+/** DB 가 돌려준 테마 설정을 화면용 값으로 정리한다(순서·숨김·사용자 지정 이름). */
+function themeConfigOut(value: unknown): ThemeConfig {
+  const row = (value ?? {}) as { order?: unknown; hidden?: unknown; names?: unknown };
+  const names: Record<string, string> = {};
+  if (row.names && typeof row.names === 'object') {
+    for (const [key, name] of Object.entries(row.names as Record<string, unknown>)) {
+      if (typeof name === 'string' && name.trim()) names[key] = name.trim();
+    }
+  }
+  return {
+    order: Array.isArray(row.order) ? row.order.map(String) : DEFAULT_THEME_ORDER,
+    hidden: Array.isArray(row.hidden) ? row.hidden.map(String) : [],
+    names,
+  };
+}
+
+/** 테마 순서·숨김·이름을 저장한다(관리자만). 저장값을 정리해서 돌려받는다. */
+export async function saveThemeConfig(
+  order: string[],
+  hidden: string[],
+  names: Record<string, string> = {},
+): Promise<ThemeConfig> {
+  const { data, error } = await db.rpc('save_theme_config', {
+    p_order: order,
+    p_hidden: hidden,
+    p_names: names,
+  });
+  if (error) fail(error, '테마 설정을 저장하지 못했어요.');
+  return themeConfigOut(data ?? { order, hidden, names });
 }
 
 /** 회원별 관리자 여부·직접 지정한 역할인지 — 관리자만 받을 수 있다. */

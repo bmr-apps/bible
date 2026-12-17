@@ -8,16 +8,96 @@ export const THEMES = [
   { id: "default", name: "Sage Green", desc: "선명한 세이지그린 · 또렷한 대비" },
   { id: "classic", name: "Navy", desc: "흰 배경 · 차분한 네이비" },
   { id: "dark", name: "Dark", desc: "어두운 배경, 눈이 편하게" },
-  { id: "night", name: "Night", desc: "별이 반짝이는 우주, 별빛 골드" },
+  { id: "night", name: "Space", desc: "별이 반짝이는 우주, 별빛 골드" },
   { id: "pastel", name: "Yellow", desc: "흰 꽃과 별, 포근한 노랑" },
   { id: "sky", name: "Sky", desc: "하얀 구름과 별, 맑은 하늘색" },
   { id: "pink", name: "Pink", desc: "연분홍 편지지, 손그림 크레용 하트" },
-  { id: "starry", name: "Starry Night", desc: "보라빛 별밤과 소나무 실루엣" },
-  { id: "cross", name: "Word & Cross", desc: "따뜻한 나무 책상 위 성경과 십자가" },
-  { id: "sea", name: "Emerald Sea", desc: "맑은 청록 바다와 하얀 모래사장" },
+  { id: "starry", name: "Night", desc: "보라빛 별밤과 소나무 실루엣" },
+  { id: "cross", name: "Cross", desc: "따뜻한 나무 책상 위 성경과 십자가" },
+  { id: "sea", name: "Emerald", desc: "맑은 청록 바다와 하얀 모래사장" },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]["id"];
+
+/* 테마 목록도 관리자가 정한다 — /admin 의 [테마 설정]에서 순서를 바꾸고, 이름을 고치고, 숨긴다.
+   저장은 DB(bible.app_config)에 하고 모든 사용자가 같은 목록을 함께 쓴다.
+   이 파일은 기본값(위 THEMES)과 화면이 쓸 정리 규칙만 들고 있다. */
+
+/** 테마 열쇠 10가지 — DB(bible.theme_keys())와 같은 순서로 적는다. */
+export const DEFAULT_THEME_ORDER: string[] = THEMES.map((item) => item.id);
+
+/** DB 에 함께 저장되는 테마 설정 — 순서·숨김·관리자가 정한 이름. */
+export type ThemeConfig = {
+  order: string[];
+  hidden: string[];
+  /** 테마 열쇠 → 관리자가 정한 이름. 비어 있으면 기본 이름을 쓴다. */
+  names?: Record<string, string>;
+};
+
+export const DEFAULT_THEME_CONFIG: ThemeConfig = {
+  order: DEFAULT_THEME_ORDER,
+  hidden: [],
+  names: {},
+};
+
+/** 설정 창에 그릴 테마 한 칸. */
+export type ThemeOption = {
+  id: ThemeId;
+  name: string;
+  desc: string;
+};
+
+const KNOWN_THEMES = new Set<string>(DEFAULT_THEME_ORDER);
+
+/** DB 에서 온 값을 화면이 쓸 수 있게 정리한다 — 모르는 열쇠는 버리고, 빠진 테마는 뒤에 붙이며,
+ *  모두 숨겨지는 경우는 없게 한다(맨 앞 기본 테마는 늘 남긴다). */
+export function normalizeThemeConfig(config: ThemeConfig | null | undefined): {
+  order: ThemeId[];
+  hidden: Set<ThemeId>;
+  names: Record<string, string>;
+} {
+  const seen = new Set<ThemeId>();
+  const order: ThemeId[] = [];
+  for (const key of config?.order ?? []) {
+    if (!KNOWN_THEMES.has(key) || seen.has(key as ThemeId)) continue;
+    seen.add(key as ThemeId);
+    order.push(key as ThemeId);
+  }
+  for (const key of DEFAULT_THEME_ORDER) {
+    if (!seen.has(key as ThemeId)) order.push(key as ThemeId);
+  }
+  const hidden = new Set<ThemeId>();
+  for (const key of config?.hidden ?? []) {
+    if (KNOWN_THEMES.has(key)) hidden.add(key as ThemeId);
+  }
+  // 최소 한 가지 테마는 보여야 한다 — 전부 숨기려 하면 기본 테마를 남긴다.
+  if (order.every((key) => hidden.has(key))) hidden.delete("default");
+  const names: Record<string, string> = {};
+  for (const [key, value] of Object.entries(config?.names ?? {})) {
+    if (!KNOWN_THEMES.has(key)) continue;
+    const text = String(value ?? "").trim().slice(0, 20);
+    if (text) names[key] = text;
+  }
+  return { order, hidden, names };
+}
+
+/** 설정 창에 보일 테마 — 관리자가 숨긴 것은 빼고, 정한 순서·이름으로. */
+export function visibleThemes(config: ThemeConfig | null | undefined): ThemeOption[] {
+  const { order, hidden, names } = normalizeThemeConfig(config);
+  const items: ThemeOption[] = [];
+  for (const key of order) {
+    if (hidden.has(key)) continue;
+    const theme = THEMES.find((item) => item.id === key);
+    if (!theme) continue;
+    items.push({ id: theme.id, name: names[key] || theme.name, desc: theme.desc });
+  }
+  return items;
+}
+
+/** 테마 열쇠 하나의 기본 모습 — 관리자가 이름을 바꿨는지와 상관없이 원래 이름·설명. */
+export function themeById(id: string) {
+  return THEMES.find((item) => item.id === id);
+}
 
 /** 예전 이름으로 저장된 테마를 지금 이름으로 옮긴다.
  *  'vivid'(선명한 기본)는 새 기본 테마가 되었고, 'default'(연한 세이지)는 없어졌다.

@@ -9,7 +9,6 @@ import {
   READER_FONTS,
   READER_LINE,
   READER_SIZES,
-  THEMES,
   type NotifyId,
 } from "../lib/settings";
 import { useDialogDrag } from "../lib/useDialogDrag";
@@ -64,7 +63,7 @@ export function SettingsDialog({
   /** 설정 창에서 프로필 사진 고르기 창을 연다. */
   onEditAvatar?: () => void;
 }) {
-  const { settings, setTheme, setLanguage, setReader, setNotify, setReminderTime, resetSettings } =
+  const { settings, themes, setTheme, setLanguage, setReader, setNotify, setReminderTime, resetSettings } =
     useSettings();
   const { me, refreshMe, logout } = useAuth();
   const { showToast } = useToast();
@@ -220,7 +219,7 @@ export function SettingsDialog({
               <span className="muted small">이 브라우저에 저장돼요</span>
             </div>
             <div className="theme-grid" role="radiogroup" aria-label="테마 선택">
-              {THEMES.map((theme) => {
+              {themes.map((theme) => {
                 const selected = settings.theme === theme.id;
                 return (
                   <button

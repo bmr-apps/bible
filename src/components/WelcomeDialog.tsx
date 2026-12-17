@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { api, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
-import { READER_FONTS, READER_SIZES, THEMES, readerPx } from "../lib/settings";
+import { READER_FONTS, READER_SIZES, readerPx } from "../lib/settings";
 import { useDialogDrag } from "../lib/useDialogDrag";
 import { useSettings } from "../settings/SettingsContext";
 import { tpl } from "../lib/i18n";
@@ -19,7 +19,7 @@ const PREVIEW = {
  * 다 고르면 Layout 이 `bible:onboarded` 를 남겨 다시 뜨지 않는다.
  */
 export function WelcomeDialog({ open, onDone }: { open: boolean; onDone: () => void }) {
-  const { settings, setTheme, setReader, resetSettings } = useSettings();
+  const { settings, themes, setTheme, setReader, resetSettings } = useSettings();
   const { me, refreshMe } = useAuth();
   const primaryRef = useRef<HTMLButtonElement | null>(null);
   // 위쪽 인사말(제목 줄)을 끌어 창을 옮긴다 — 테마를 고르며 배경까지 함께 보려고.
@@ -72,7 +72,7 @@ export function WelcomeDialog({ open, onDone }: { open: boolean; onDone: () => v
   };
   startRef.current = (withDefaults: boolean) => void start(withDefaults);
 
-  const themeName = THEMES.find((item) => item.id === settings.theme)?.name ?? "Sage Green";
+  const themeName = themes.find((item) => item.id === settings.theme)?.name ?? "Sage Green";
   const fontName = READER_FONTS.find((item) => item.id === settings.reader.font)?.name ?? "기본 명조";
   const sizeName = READER_SIZES.find((item) => item.id === settings.reader.size)?.name ?? "보통";
 
@@ -103,7 +103,7 @@ export function WelcomeDialog({ open, onDone }: { open: boolean; onDone: () => v
         <section className="welcome-section" aria-labelledby="welcome-theme">
           <h3 id="welcome-theme">테마</h3>
           <div className="welcome-theme-grid" role="radiogroup" aria-label="테마 선택">
-            {THEMES.map((theme) => {
+            {themes.map((theme) => {
               const selected = settings.theme === theme.id;
               return (
                 <button

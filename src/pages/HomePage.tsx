@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError, getSiteBanner } from "../api/client";
-import type { Completion, GoalParticipants, SiteBanner, TodayCheers, UserCard } from "../api/types";
+import type { Completion, GoalParticipants, SiteBanner, TodayCheers } from "../api/types";
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
 import { useAuth } from "../auth/AuthContext";
@@ -56,7 +56,6 @@ export function HomePage() {
   const [recent, setRecent] = useState<Completion[]>([]);
   const [recentError, setRecentError] = useState<string | null>(null);
   // getFollows 는 팔로우한 사람 카드(Ui)를 돌려준다 — 진행률은 함께 오지 않는다.
-  const [friends, setFriends] = useState<UserCard[]>([]);
   const [cheers, setCheers] = useState<TodayCheers | null>(null);
   const [cheeringId, setCheeringId] = useState<string | null>(null);
   // 홈 맨 위 전체 공지 배너 — 관리자가 켜 두었을 때만 보인다.
@@ -91,14 +90,14 @@ export function HomePage() {
     };
   }, []);
 
-  // 친구 소식 — 내가 팔로우한 사람과 오늘 주고받은 응원.
+  // 오늘 주고받은 응원 — 홈에서는 함께 읽기 멤버에게만 보낼 수 있고(멤버 명단은 멤버 화면에서),
+  // 나에게 온 응원은 아래에 한 줄로 요약해 보여 준다.
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api.getFollows(), api.getTodayCheers()])
-      .then(([follows, today]) => {
-        if (cancelled) return;
-        setFriends(follows.following);
-        setCheers(today);
+    api
+      .getTodayCheers()
+      .then((today) => {
+        if (!cancelled) setCheers(today);
       })
       .catch(() => {});
     return () => {
@@ -415,15 +414,9 @@ export function HomePage() {
             </div>
           )}
 
-          <div className="panel-head sub-head">
-            <h3>🌷 멤버 소식</h3>
-            <Link className="text-link" to={ROUTES.people}>
-              멤버 →
-            </Link>
-          </div>
-
+          {/* 오늘 나에게 온 응원 — 작게 한 줄만. 응원은 멤버 화면에서 보낸다. */}
           {cheers && cheers.received.length > 0 && (
-            <p className="cheer-summary">
+            <p className="cheer-summary home-cheer-line">
               <span aria-hidden="true">👏</span>
               <span>
                 {cheers.received.length > 1
@@ -441,42 +434,6 @@ export function HomePage() {
                     )}
               </span>
             </p>
-          )}
-
-          {friends.length === 0 ? (
-            <p className="muted small">
-              멤버 화면에서 학교 식구를 찾아 팔로우하고, 읽기표를 구경하거나 메시지를 보낼 수 있어요.
-              함께 읽기에서는 함께 읽을 사람을 초대해요.
-            </p>
-          ) : (
-            <>
-              <ul className="cheer-list">
-                {friends.slice(0, 5).map((friend) => {
-                  const done = cheers?.sent_to.includes(friend.id) ?? false;
-                  return (
-                    <li key={friend.id} className="cheer-row">
-                      <Avatar small name={friend.display_name} url={friend.avatar_url} />
-                      <span className="cheer-row-main">
-                        <strong>{friend.display_name}</strong>
-                        <small>함께 읽는 친구</small>
-                      </span>
-                      <button
-                        type="button"
-                        className={`cheer-btn${done ? " done" : ""}`}
-                        disabled={done || cheeringId === friend.id}
-                        aria-label={tpl`${friend.display_name}님께 응원 보내기`}
-                        onClick={() => void sendCheer(friend)}
-                      >
-                        {done ? "응원함 ✓" : "👏 응원"}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="muted small">
-                같은 사람에게는 하루 한 번 응원할 수 있어요. 멤버 화면에서 더 많은 사람을 만나요.
-              </p>
-            </>
           )}
         </section>
       </div>

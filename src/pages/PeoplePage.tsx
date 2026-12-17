@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, ApiError } from "../api/client";
-import type { FollowList, UserCard, UserSearchItem } from "../api/types";
+import type { FollowList, TodayCheers, UserCard, UserSearchItem } from "../api/types";
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
 import { useAuth } from "../auth/AuthContext";
@@ -54,6 +54,9 @@ export function PeoplePage() {
   const [members, setMembers] = useState<UserSearchItem[] | null>(null);
   const [memberTotal, setMemberTotal] = useState(0);
   const [follows, setFollows] = useState<FollowList | null>(null);
+  // 오늘 주고받은 응원 — 팔로우와 상관없이 모든 멤버에게 한 번씩 보낼 수 있다.
+  const [cheers, setCheers] = useState<TodayCheers | null>(null);
+  const [cheeringId, setCheeringId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -63,6 +66,14 @@ export function PeoplePage() {
       setFollows(await api.getFollows());
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "팔로우 목록을 불러오지 못했어요.");
+    }
+  }, []);
+
+  const loadCheers = useCallback(async () => {
+    try {
+      setCheers(await api.getTodayCheers());
+    } catch {
+      // 응원 목록을 못 불러와도 명단은 그대로 보여 준다 — 응원 버튼은 보낼 때 다시 확인한다.
     }
   }, []);
 
@@ -83,7 +94,8 @@ export function PeoplePage() {
   useEffect(() => {
     void loadMembers();
     void loadFollows();
-  }, [loadMembers, loadFollows]);
+    void loadCheers();
+  }, [loadMembers, loadFollows, loadCheers]);
 
   const needle = query.trim();
   const groupCounts = useMemo(() => {
@@ -136,6 +148,21 @@ export function PeoplePage() {
       });
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const sendCheer = async (person: { id: string; display_name: string }) => {
+    if (cheeringId) return;
+    setCheeringId(person.id);
+    try {
+      setCheers(await api.sendCheer(person.id));
+      showToast(tpl`${person.display_name}님께 응원을 보냈어요 👏`);
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : "응원을 보내지 못했어요.", {
+        tone: "error",
+      });
+    } finally {
+      setCheeringId(null);
     }
   };
 
@@ -202,6 +229,20 @@ export function PeoplePage() {
               >
                 메시지
               </button>
+              {(() => {
+                const done = cheers?.sent_to.includes(user.id) ?? false;
+                return (
+                  <button
+                    type="button"
+                    className={`cheer-btn${done ? " done" : ""}`}
+                    disabled={done || cheeringId === user.id}
+                    aria-label={tpl`${user.display_name}님께 응원 보내기`}
+                    onClick={() => void sendCheer(user)}
+                  >
+                    {done ? bi("응원함 ✓", "Cheered ✓") : bi("👏 응원", "👏 Cheer")}
+                  </button>
+                );
+              })()}
             </>
           )}
           <Link className="text-link" to={personPath(user.id)}>

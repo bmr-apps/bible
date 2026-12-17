@@ -12,6 +12,9 @@ export const THEMES = [
   { id: "pastel", name: "Yellow", desc: "흰 꽃과 별, 포근한 노랑" },
   { id: "sky", name: "Sky", desc: "하얀 구름과 별, 맑은 하늘색" },
   { id: "pink", name: "Pink", desc: "연분홍 편지지, 손그림 크레용 하트" },
+  { id: "starry", name: "Starry Night", desc: "보라빛 별밤과 소나무 실루엣" },
+  { id: "cross", name: "Word & Cross", desc: "따뜻한 나무 책상 위 성경과 십자가" },
+  { id: "sea", name: "Emerald Sea", desc: "맑은 청록 바다와 하얀 모래사장" },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]["id"];

@@ -158,6 +158,9 @@ export const DICT: Record<string, string> = {
   "흰 꽃과 별, 포근한 노랑": "White flowers and stars, warm yellow",
   "하얀 구름과 별, 맑은 하늘색": "White clouds and stars, clear sky blue",
   "연분홍 편지지, 손그림 크레용 하트": "Pale pink letter paper, crayon hearts",
+  "보라빛 별밤과 소나무 실루엣": "Violet starry night over pine trees",
+  "따뜻한 나무 책상 위 성경과 십자가": "A Bible and wooden cross on a warm desk",
+  "맑은 청록 바다와 하얀 모래사장": "Clear turquoise sea and white sand",
 
   // ── 글자 크기·글씨체 ──────────────────────────────────────
   "작게": "Small",

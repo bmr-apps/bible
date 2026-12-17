@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
-import type { Book, PublicChecklist, PublicProfile } from "../api/types";
+import type { Book, PublicChecklist, PublicProfile, TodayCheers } from "../api/types";
 import { ProgressRing } from "../components/ProgressRing";
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
@@ -22,6 +22,9 @@ export function PersonPage() {
   // 다른 친구의 읽기표도 열면 모든 권의 장 목록이 펼쳐진 상태다. 접은 권만 여기에 담는다.
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  // 오늘 보낸 응원 — 팔로우와 상관없이 이 사람에게도 한 번 보낼 수 있다.
+  const [cheers, setCheers] = useState<TodayCheers | null>(null);
+  const [cheering, setCheering] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -44,6 +47,19 @@ export function PersonPage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getTodayCheers()
+      .then((today) => {
+        if (!cancelled) setCheers(today);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const toggleFollow = async () => {
     if (!profile) return;
     setBusy(true);
@@ -62,6 +78,21 @@ export function PersonPage() {
       });
     } finally {
       setBusy(false);
+    }
+  };
+
+  const sendCheer = async () => {
+    if (!profile || cheering) return;
+    setCheering(true);
+    try {
+      setCheers(await api.sendCheer(profile.user.id));
+      showToast(tpl`${profile.user.display_name}님께 응원을 보냈어요 👏`);
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : "응원을 보내지 못했어요.", {
+        tone: "error",
+      });
+    } finally {
+      setCheering(false);
     }
   };
 
@@ -223,6 +254,20 @@ export function PersonPage() {
               >
                 {profile.user.is_following ? "팔로잉" : "팔로우"}
               </button>
+              {(() => {
+                const done = cheers?.sent_to.includes(profile.user.id) ?? false;
+                return (
+                  <button
+                    type="button"
+                    className={`cheer-btn${done ? " done" : ""}`}
+                    disabled={done || cheering}
+                    aria-label={tpl`${profile.user.display_name}님께 응원 보내기`}
+                    onClick={() => void sendCheer()}
+                  >
+                    {done ? bi("응원함 ✓", "Cheered ✓") : bi("👏 응원", "👏 Cheer")}
+                  </button>
+                );
+              })()}
               <button type="button" className="secondary-btn" onClick={() => void openConversation()} disabled={busy}>
                 메시지 보내기
               </button>

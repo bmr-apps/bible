@@ -362,6 +362,123 @@ html[data-theme="pink"] {
   --shadow-lg: 0 24px 70px rgba(150, 50, 70, 0.2);
 }
 
+/* ⑧ 사진 · 별밤 숲 — 보라·인디고 별밤과 소나무 실루엣 사진 위에 딥 인디고 카드,
+   화이트 글씨, 라벤더·실버 블루 포인트. (사진: assets/theme-photo/starry-night.jpg) */
+html[data-theme="starry"] {
+  --bg: #14122a;
+  --paper: rgba(30, 27, 58, 0.86);
+  --card-bg: rgba(22, 20, 42, 0.80);
+  --paper-2: rgba(44, 38, 78, 0.78);
+  --ink: #f4f2ff;
+  --ink-2: #d9d3f4;
+  --muted: #aaa3cc;
+  --line: rgba(160, 150, 230, 0.28);
+  --line-soft: rgba(160, 150, 230, 0.15);
+  --green: #b8b2f5;
+  --green-deep: #dad4ff;
+  --green-tint: rgba(84, 74, 160, 0.50);
+  --blue: rgba(52, 72, 132, 0.55);
+  --blue-ink: #bdd4fa;
+  --pink: rgba(94, 54, 100, 0.55);
+  --pink-ink: #f2b8da;
+  --lilac: rgba(84, 66, 156, 0.55);
+  --lilac-ink: #d9cbff;
+  --gold: rgba(100, 84, 46, 0.55);
+  --gold-ink: #f4dea8;
+  --accent: #b3aef8;
+  --accent-ink: #14122a;
+  --accent-shadow: rgba(0, 0, 0, 0.38);
+  --danger: #f0a08b;
+  --danger-tint: rgba(74, 36, 30, 0.65);
+  --ch-bg: rgba(32, 29, 60, 0.84);
+  --ch-line: rgba(160, 150, 230, 0.28);
+  --ch-ink: #aaa3cc;
+  --ch-done-bg: rgba(78, 72, 146, 0.58);
+  --ch-done-line: rgba(130, 120, 210, 0.66);
+  --ch-done-ink: #eae6ff;
+  --shadow: 0 12px 32px rgba(4, 3, 14, 0.44);
+  --shadow-lg: 0 26px 70px rgba(4, 3, 14, 0.60);
+  --track: rgba(96, 88, 164, 0.34);
+}
+
+/* ⑨ 사진 · 말씀과 십자가 — 어두운 나무 책상·성경책·나무 십자가 사진 위에 차분한 다크 에스프레소 카드,
+   아이보리 글씨, 웜 브론즈 포인트. (사진: assets/theme-photo/word-cross.jpg) */
+html[data-theme="cross"] {
+  --bg: #14100d;
+  --paper: rgba(36, 29, 23, 0.87);
+  --card-bg: rgba(26, 21, 17, 0.82);
+  --paper-2: rgba(50, 40, 31, 0.78);
+  --ink: #f5ede0;
+  --ink-2: #ded1be;
+  --muted: #b6a791;
+  --line: rgba(178, 148, 108, 0.26);
+  --line-soft: rgba(178, 148, 108, 0.14);
+  --green: #c9a978;
+  --green-deep: #e7cda4;
+  --green-tint: rgba(108, 84, 52, 0.50);
+  --blue: rgba(76, 66, 52, 0.55);
+  --blue-ink: #dcc9ac;
+  --pink: rgba(96, 58, 46, 0.55);
+  --pink-ink: #eabfa4;
+  --lilac: rgba(70, 60, 82, 0.55);
+  --lilac-ink: #d5c6e8;
+  --gold: rgba(116, 88, 44, 0.55);
+  --gold-ink: #f3ddaa;
+  --accent: #bf8f52;
+  --accent-ink: #170f06;
+  --accent-shadow: rgba(0, 0, 0, 0.40);
+  --danger: #e8a08b;
+  --danger-tint: rgba(72, 38, 30, 0.65);
+  --ch-bg: rgba(40, 32, 25, 0.84);
+  --ch-line: rgba(178, 148, 108, 0.26);
+  --ch-ink: #b6a791;
+  --ch-done-bg: rgba(126, 96, 56, 0.50);
+  --ch-done-line: rgba(190, 156, 104, 0.60);
+  --ch-done-ink: #f7ecd8;
+  --shadow: 0 12px 32px rgba(5, 3, 2, 0.42);
+  --shadow-lg: 0 26px 70px rgba(5, 3, 2, 0.58);
+  --track: rgba(126, 100, 62, 0.32);
+}
+
+/* ⑩ 사진 · 에메랄드 바다 — 에메랄드 바다·백사장·푸른 하늘 사진 위에 화이트/아쿠아 유리 카드,
+   짙은 딥 틸 글씨, 청록 포인트. (사진: assets/theme-photo/emerald-sea.jpg) */
+html[data-theme="sea"] {
+  --bg: #ecf8f7;
+  --paper: rgba(255, 255, 255, 0.86);
+  --card-bg: rgba(255, 255, 255, 0.84);
+  --paper-2: rgba(240, 252, 251, 0.88);
+  --ink: #0c3b41;
+  --ink-2: #1d5c62;
+  --muted: #4b7f83;
+  --line: rgba(20, 120, 118, 0.22);
+  --line-soft: rgba(20, 120, 118, 0.12);
+  --green: #0d8c83;
+  --green-deep: #086a63;
+  --green-tint: #cdeeea;
+  --blue: #d9edf8;
+  --blue-ink: #1b6289;
+  --pink: #fde1e7;
+  --pink-ink: #9c3d5c;
+  --lilac: #e8e6f8;
+  --lilac-ink: #4c4382;
+  --gold: #fdf1c3;
+  --gold-ink: #6e5309;
+  --accent: #0b8a80;
+  --accent-ink: #ffffff;
+  --accent-shadow: rgba(11, 138, 128, 0.25);
+  --danger: #b23a2a;
+  --danger-tint: #fbe2dd;
+  --ch-bg: rgba(255, 255, 255, 0.90);
+  --ch-line: rgba(20, 120, 118, 0.22);
+  --ch-ink: #4b7f83;
+  --ch-done-bg: #c8ece6;
+  --ch-done-line: #9ed9cf;
+  --ch-done-ink: #086a63;
+  --shadow: 0 10px 30px rgba(8, 70, 68, 0.13);
+  --shadow-lg: 0 26px 64px rgba(8, 70, 68, 0.20);
+  --track: #d7efec;
+}
+
 /* ── 성경 본문 글씨체 4종 — 설정의 고른 값을 html[data-reader-font] 로 받는다. ── */
 html[data-reader-font="myeongjo"] {
   --font-read: var(--font-stack-myeongjo);

@@ -4341,6 +4341,193 @@ html[data-theme="pink"] :is(.settings-modal, .gratitude-modal, .profile-menu, .l
   background-color: #fffdfd;
 }
 
+/* ── 사진 배경 테마 3종 — 별밤 숲 · 말씀과 십자가 · 에메랄드 바다 ────────
+   사진: src/assets/theme-photo/{starry-night,word-cross,emerald-sea}.jpg (1920×1080)
+   구성: body 뒤에 화면에 고정된 사진 판(::before) + 글자를 눌러 주는 스크림 그라데이션,
+   그 위에 반투명 유리 카드·사이드바·상단바를 얹는다.
+
+   사진을 body 의 background-attachment: fixed 로 두지 않은 이유 — iOS Safari 는 fixed 를
+   제대로 지원하지 않아 문서 전체 높이에 맞춰 사진을 늘려 버린다(스크롤이 긴 화면에서 사진이
+   크게 확대되어 뭉개짐). position: fixed 판은 iOS 에서도 정상이라, 데스크톱·모바일이 같은
+   방식으로 '스크롤해도 제자리에 있는 배경'이 된다. */
+html[data-theme="starry"] body,
+html[data-theme="cross"] body,
+html[data-theme="sea"] body {
+  background-image: none;
+}
+
+html[data-theme="starry"] body::before,
+html[data-theme="cross"] body::before,
+html[data-theme="sea"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-repeat: no-repeat, no-repeat;
+  background-size: cover, cover;
+}
+
+/* 별밤 숲 — 보라·인디고 별밤과 소나무 실루엣 */
+html[data-theme="starry"] body {
+  background-color: var(--bg);
+}
+
+html[data-theme="starry"] body::before {
+  background-image: linear-gradient(180deg,
+      rgba(10, 8, 24, 0.60) 0%,
+      rgba(10, 8, 24, 0.34) 25%,
+      rgba(8, 6, 20, 0.24) 60%,
+      rgba(6, 4, 16, 0.60) 100%),
+    url("../assets/theme-photo/starry-night.jpg");
+  background-position: center, center 60%;
+}
+
+html[data-theme="starry"] .sidebar {
+  background: linear-gradient(180deg, rgba(24, 21, 48, 0.74) 0%, rgba(14, 12, 34, 0.90) 100%);
+  -webkit-backdrop-filter: blur(18px) saturate(1.05);
+  backdrop-filter: blur(18px) saturate(1.05);
+}
+
+html[data-theme="starry"] .topbar {
+  background: rgba(22, 19, 46, 0.56);
+  -webkit-backdrop-filter: blur(20px) saturate(1.05);
+  backdrop-filter: blur(20px) saturate(1.05);
+}
+
+html[data-theme="starry"] :is(.card, .total-progress, .settings-modal, .gratitude-modal, .profile-menu, .login-card) {
+  -webkit-backdrop-filter: blur(14px) saturate(1.06);
+  backdrop-filter: blur(14px) saturate(1.06);
+}
+
+html[data-theme="starry"] .brand-mark {
+  background-color: #1a1730;
+  border-color: rgba(160, 150, 230, 0.35);
+}
+
+html[data-theme="starry"] .topbar-brand {
+  color: #d6d1ff;
+}
+
+html[data-theme="starry"] :is(.settings-modal, .gratitude-modal, .profile-menu, .login-card) {
+  background-color: #191734;
+}
+
+html[data-theme="starry"] .page-head :is(h1, h2) {
+  text-shadow: 0 1px 2px rgba(4, 3, 12, 0.80), 0 3px 20px rgba(4, 3, 12, 0.60);
+}
+
+html[data-theme="starry"] :is(.page-copy, .eyebrow) {
+  text-shadow: 0 1px 2px rgba(4, 3, 12, 0.75), 0 2px 12px rgba(4, 3, 12, 0.52);
+}
+
+/* 말씀과 십자가 — 어두운 나무 책상 위 성경과 나무 십자가 */
+html[data-theme="cross"] body {
+  background-color: var(--bg);
+}
+
+html[data-theme="cross"] body::before {
+  background-image: linear-gradient(180deg,
+      rgba(10, 7, 5, 0.54) 0%,
+      rgba(10, 7, 5, 0.28) 26%,
+      rgba(10, 7, 5, 0.20) 60%,
+      rgba(8, 6, 4, 0.55) 100%),
+    url("../assets/theme-photo/word-cross.jpg");
+  background-position: center, center 40%;
+}
+
+html[data-theme="cross"] .sidebar {
+  background: linear-gradient(180deg, rgba(28, 22, 17, 0.74) 0%, rgba(16, 12, 9, 0.90) 100%);
+  -webkit-backdrop-filter: blur(18px) saturate(1.05);
+  backdrop-filter: blur(18px) saturate(1.05);
+}
+
+html[data-theme="cross"] .topbar {
+  background: rgba(28, 22, 17, 0.56);
+  -webkit-backdrop-filter: blur(20px) saturate(1.05);
+  backdrop-filter: blur(20px) saturate(1.05);
+}
+
+html[data-theme="cross"] :is(.card, .total-progress, .settings-modal, .gratitude-modal, .profile-menu, .login-card) {
+  -webkit-backdrop-filter: blur(14px) saturate(1.06);
+  backdrop-filter: blur(14px) saturate(1.06);
+}
+
+html[data-theme="cross"] .brand-mark {
+  background-color: #201912;
+  border-color: rgba(178, 148, 108, 0.32);
+}
+
+html[data-theme="cross"] .topbar-brand {
+  color: #e2c79b;
+}
+
+html[data-theme="cross"] :is(.settings-modal, .gratitude-modal, .profile-menu, .login-card) {
+  background-color: #1c1611;
+}
+
+html[data-theme="cross"] .page-head :is(h1, h2) {
+  text-shadow: 0 1px 2px rgba(5, 3, 2, 0.82), 0 3px 20px rgba(5, 3, 2, 0.62);
+}
+
+html[data-theme="cross"] :is(.page-copy, .eyebrow) {
+  text-shadow: 0 1px 2px rgba(5, 3, 2, 0.78), 0 2px 12px rgba(5, 3, 2, 0.55);
+}
+
+/* 에메랄드 바다 — 맑은 청록 바다와 하얀 모래사장 */
+html[data-theme="sea"] body {
+  background-color: var(--bg);
+}
+
+html[data-theme="sea"] body::before {
+  background-image: linear-gradient(180deg,
+      rgba(255, 255, 255, 0.34) 0%,
+      rgba(255, 255, 255, 0.16) 26%,
+      rgba(255, 255, 255, 0.10) 62%,
+      rgba(255, 255, 255, 0.34) 100%),
+    url("../assets/theme-photo/emerald-sea.jpg");
+  background-position: center, center 55%;
+}
+
+html[data-theme="sea"] .sidebar {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.60) 0%, rgba(255, 255, 255, 0.84) 100%);
+  -webkit-backdrop-filter: blur(18px) saturate(1.05);
+  backdrop-filter: blur(18px) saturate(1.05);
+}
+
+html[data-theme="sea"] .topbar {
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(20px) saturate(1.05);
+  backdrop-filter: blur(20px) saturate(1.05);
+}
+
+html[data-theme="sea"] :is(.card, .total-progress, .settings-modal, .gratitude-modal, .profile-menu, .login-card) {
+  -webkit-backdrop-filter: blur(14px) saturate(1.06);
+  backdrop-filter: blur(14px) saturate(1.06);
+}
+
+html[data-theme="sea"] .brand-mark {
+  background-color: #ffffff;
+  border-color: rgba(20, 120, 118, 0.22);
+}
+
+html[data-theme="sea"] .topbar-brand {
+  color: #0a6f68;
+}
+
+html[data-theme="sea"] :is(.settings-modal, .gratitude-modal, .profile-menu, .login-card) {
+  background-color: #ffffff;
+}
+
+/* 밝은 사진 위의 진한 글씨 — 흰 그림자로 대비를 살린다. */
+html[data-theme="sea"] .page-head :is(h1, h2) {
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.90), 0 3px 18px rgba(255, 255, 255, 0.70);
+}
+
+html[data-theme="sea"] :is(.page-copy, .eyebrow) {
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.85), 0 2px 12px rgba(255, 255, 255, 0.65);
+}
+
 /* ── 읽기 화면 줄간격 설정 ───────────────────────────── */
 /* 줄간격은 html 의 --reader-line 변수로 들어온다(설정 슬라이더 1.5~2.5). */
 
@@ -5343,7 +5530,7 @@ button.nav-btn {
   padding: 5px 11px;
 }
 
-/* ── 홈 친구 소식 · 응원 ─────────────────────────────── */
+/* ── 응원 — 홈은 함께 읽기 멤버에게만, 멤버·프로필 화면에서는 누구에게나 ── */
 .cheer-summary {
   display: flex;
   align-items: center;
@@ -5356,6 +5543,11 @@ button.nav-btn {
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1.5;
+}
+
+/* 함께 읽기 카드 맨 아래 — 오늘 나에게 온 응원을 한 줄로만 알린다. */
+.cheer-summary.home-cheer-line {
+  margin: 14px 0 0;
 }
 
 .cheer-list {
@@ -5708,6 +5900,58 @@ html[data-theme="night"] .content {
 
 .theme-preview.night i:nth-child(3) {
   background: #dfe6ff;
+}
+
+/* 테마 미리보기 — 사진 테마 3종 — 사진의 하늘·바다 결을 세 줄 그라데이션으로 줄여 보여 준다. */
+.theme-preview.starry {
+  background: linear-gradient(165deg, #2f2c63 0%, #14122a 58%, #241f45 100%);
+  border-color: rgba(160, 150, 230, 0.35);
+}
+
+.theme-preview.starry i:nth-child(1) {
+  background: #b3aef8;
+}
+
+.theme-preview.starry i:nth-child(2) {
+  background: #3a3470;
+}
+
+.theme-preview.starry i:nth-child(3) {
+  background: #f4f2ff;
+}
+
+.theme-preview.cross {
+  background: linear-gradient(160deg, #3f2e1f 0%, #14100d 62%, #261c13 100%);
+  border-color: rgba(178, 148, 108, 0.32);
+}
+
+.theme-preview.cross i:nth-child(1) {
+  background: #bf8f52;
+}
+
+.theme-preview.cross i:nth-child(2) {
+  background: #3a2f24;
+}
+
+.theme-preview.cross i:nth-child(3) {
+  background: #f5ede0;
+}
+
+.theme-preview.sea {
+  background: linear-gradient(180deg, #a9e1f3 0%, #2fbdb4 58%, #f6fbf4 100%);
+  border-color: rgba(20, 120, 118, 0.22);
+}
+
+.theme-preview.sea i:nth-child(1) {
+  background: #0b8a80;
+}
+
+.theme-preview.sea i:nth-child(2) {
+  background: #ffffff;
+}
+
+.theme-preview.sea i:nth-child(3) {
+  background: #0c3b41;
 }
 
 /* ══════════════════════════════════════════════════════════════════════

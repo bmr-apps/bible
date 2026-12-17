@@ -233,15 +233,17 @@ export function ChecklistPage() {
         <div className="tp-head">
           <div className="tp-head-text">
             <span className="total-progress-label">{bi("전체 1독 달성률", "Whole Bible")}</span>
-            <p className="tp-count">
-              <b>{formatCount(progress.total.completed)}</b>
-              <span>
-                {` / ${formatCount(progress.total.total)}`}
-                {bi("장", " chapters")}
-              </span>
-            </p>
+            <div className="tp-main">
+              <em className="tp-percent">{formatPercent(progress.total.percent)}</em>
+              <p className="tp-count">
+                <b>{formatCount(progress.total.completed)}</b>
+                <span>
+                  {` / ${formatCount(progress.total.total)}`}
+                  {bi("장", " chapters")}
+                </span>
+              </p>
+            </div>
           </div>
-          <em className="tp-percent">{formatPercent(progress.total.percent)}</em>
         </div>
         <div
           className="total-progress-track"
@@ -258,28 +260,28 @@ export function ChecklistPage() {
           <div className="tp-part old">
             <div className="tp-part-head">
               <span className="tp-part-name">{bi("구약", "Old Testament")}</span>
-              <span className="tp-part-value">
-                <b>{formatCount(progress.old.completed)}</b>
-                <span>{`/${formatCount(progress.old.total)}`}{bi("장", " ch")}</span>
-                <em>{formatPercent(progress.old.percent)}</em>
-              </span>
+              <em className="tp-part-percent">{formatPercent(progress.old.percent)}</em>
             </div>
             <div className="mini-track" aria-hidden="true">
               <i style={{ width: `${Math.min(100, progress.old.percent)}%` }} />
             </div>
+            <p className="tp-part-count">
+              <b>{formatCount(progress.old.completed)}</b>
+              <span>{`/${formatCount(progress.old.total)}`}{bi("장", " ch")}</span>
+            </p>
           </div>
           <div className="tp-part new">
             <div className="tp-part-head">
               <span className="tp-part-name">{bi("신약", "New Testament")}</span>
-              <span className="tp-part-value">
-                <b>{formatCount(progress.new.completed)}</b>
-                <span>{`/${formatCount(progress.new.total)}`}{bi("장", " ch")}</span>
-                <em>{formatPercent(progress.new.percent)}</em>
-              </span>
+              <em className="tp-part-percent">{formatPercent(progress.new.percent)}</em>
             </div>
             <div className="mini-track" aria-hidden="true">
               <i style={{ width: `${Math.min(100, progress.new.percent)}%` }} />
             </div>
+            <p className="tp-part-count">
+              <b>{formatCount(progress.new.completed)}</b>
+              <span>{`/${formatCount(progress.new.total)}`}{bi("장", " ch")}</span>
+            </p>
           </div>
         </div>
 

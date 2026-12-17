@@ -224,59 +224,70 @@ export function ChecklistPage() {
         </Link>
       </div>
 
-      {/* 공동 목표인 전체 1독 현황 — 스크롤해도 상단에 붙어 있어요. */}
-      <div className="total-progress" role="group" aria-label="전체 성경 1독 달성률">
-        <div className="total-progress-head">
-          <span className="total-progress-label">전체 1독 달성률</span>
-          <span className="total-progress-value">
-            {bi(
-              `전체 ${formatCount(progress.total.total)}장 중 ${formatCount(progress.total.completed)}장`,
-              `${formatCount(progress.total.completed)} of ${formatCount(progress.total.total)} chapters`,
-            )}
-            <em>{formatPercent(progress.total.percent)}</em>
-          </span>
+      {/* 공동 목표인 전체 1독 현황 — 전체·구약·신약을 한 장의 큰 카드에 모아 보여 준다.
+          (예전에는 이 두 카드가 겹쳐 보여서 하나로 합쳤다. 모바일에서는 화면을 가리지 않게 붙여 두지 않는다.) */}
+      <section
+        className="total-progress"
+        aria-label={bi("전체 성경 1독 달성률", "Whole Bible reading progress")}
+      >
+        <div className="tp-head">
+          <div className="tp-head-text">
+            <span className="total-progress-label">{bi("전체 1독 달성률", "Whole Bible")}</span>
+            <p className="tp-count">
+              <b>{formatCount(progress.total.completed)}</b>
+              <span>
+                {` / ${formatCount(progress.total.total)}`}
+                {bi("장", " chapters")}
+              </span>
+            </p>
+          </div>
+          <em className="tp-percent">{formatPercent(progress.total.percent)}</em>
         </div>
         <div
           className="total-progress-track"
           role="progressbar"
-          aria-label="전체 1독 달성률 진행 막대"
+          aria-label={bi("전체 1독 달성률 진행 막대", "Whole Bible progress bar")}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={progress.total.percent}
         >
           <i style={{ width: `${Math.min(100, progress.total.percent)}%` }} />
         </div>
-      </div>
 
-      <div className="summary">
-        <div className="summary-main">
-          <p className="stat-label">완료 장 / 전체 장</p>
-          <p className="summary-value">
-            <b>{progress.total.completed.toLocaleString("ko-KR")}</b>
-            <span> / {progress.total.total.toLocaleString("ko-KR")}</span>
-            <em>{formatPercent(progress.total.percent)}</em>
-          </p>
-          <div className="mini-track wide" aria-hidden="true">
-            <i style={{ width: `${progress.total.percent}%` }} />
+        <div className="tp-split">
+          <div className="tp-part old">
+            <div className="tp-part-head">
+              <span className="tp-part-name">{bi("구약", "Old Testament")}</span>
+              <span className="tp-part-value">
+                <b>{formatCount(progress.old.completed)}</b>
+                <span>{`/${formatCount(progress.old.total)}`}{bi("장", " ch")}</span>
+                <em>{formatPercent(progress.old.percent)}</em>
+              </span>
+            </div>
+            <div className="mini-track" aria-hidden="true">
+              <i style={{ width: `${Math.min(100, progress.old.percent)}%` }} />
+            </div>
+          </div>
+          <div className="tp-part new">
+            <div className="tp-part-head">
+              <span className="tp-part-name">{bi("신약", "New Testament")}</span>
+              <span className="tp-part-value">
+                <b>{formatCount(progress.new.completed)}</b>
+                <span>{`/${formatCount(progress.new.total)}`}{bi("장", " ch")}</span>
+                <em>{formatPercent(progress.new.percent)}</em>
+              </span>
+            </div>
+            <div className="mini-track" aria-hidden="true">
+              <i style={{ width: `${Math.min(100, progress.new.percent)}%` }} />
+            </div>
           </div>
         </div>
-        <div className="summary-split">
-          <p>
-            {bi("구약", "Old Testament")} <b>{progress.old.completed.toLocaleString("ko-KR")}</b> /{" "}
-            {progress.old.total.toLocaleString("ko-KR")}
-            {bi("장", " chapters")} <span>{formatPercent(progress.old.percent)}</span>
-          </p>
-          <p>
-            {bi("신약", "New Testament")} <b>{progress.new.completed.toLocaleString("ko-KR")}</b> /{" "}
-            {progress.new.total.toLocaleString("ko-KR")}
-            {bi("장", " chapters")} <span>{formatPercent(progress.new.percent)}</span>
-          </p>
-          <p className="muted">
-            {bi("최근 완료일 ", "Last read on ")}
-            {formatKoDate(progress.last_completed_at)}
-          </p>
-        </div>
-      </div>
+
+        <p className="tp-foot">
+          {bi("최근 완료일 ", "Last read on ")}
+          {formatKoDate(progress.last_completed_at)}
+        </p>
+      </section>
 
       <div className="toolbar">
         <div className="tabs" role="group" aria-label="구약 신약 구분">

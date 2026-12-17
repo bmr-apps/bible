@@ -1759,6 +1759,14 @@ export const api = {
     return { deleted: true, id: answerId };
   },
 
+  /** 답변 좋아요 — 누르면 남기고 다시 누르면 취소한다. 누가 눌렀는지는 돌려받지 않는다. */
+  async toggleAnswerLike(answerId: string): Promise<{ liked: boolean; like_count: number }> {
+    const { data, error } = await db.rpc('toggle_qna_answer_like', { p_answer: answerId });
+    if (error) fail(error, '좋아요를 남기지 못했어요.');
+    const row = ((data ?? []) as { liked: boolean; like_count: number }[])[0];
+    return row ?? { liked: false, like_count: 0 };
+  },
+
   async health(): Promise<{ status: string; bible: { books: number; chapters: number } | null }> {
     return { status: 'ok', bible: { books: BOOKS.length, chapters: TOTAL_CHAPTERS } };
   },
@@ -2946,6 +2954,8 @@ type QnaAnswerRow = {
   mine: boolean;
   body: string;
   is_anonymous: boolean;
+  like_count: number | null;
+  liked_by_me: boolean | null;
   created_at: string;
   updated_at: string;
   edited_count: number;
@@ -2991,6 +3001,8 @@ function qnaAnswerOut(row: QnaAnswerRow): QnaAnswer {
     is_anonymous: row.is_anonymous,
     body: row.body,
     mine: Boolean(row.mine),
+    like_count: Number(row.like_count ?? 0),
+    liked_by_me: Boolean(row.liked_by_me),
     created_at: row.created_at,
     updated_at: row.updated_at,
     edited: Number(row.edited_count ?? 0) > 0,

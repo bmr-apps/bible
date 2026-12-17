@@ -648,6 +648,9 @@ export interface QnaAnswer {
   is_anonymous: boolean;
   body: string;
   mine: boolean;
+  /** 이 답변을 누가 눌렀는지는 주지 않고 수만 준다. */
+  like_count: number;
+  liked_by_me: boolean;
   created_at: string;
   updated_at: string;
   edited: boolean;

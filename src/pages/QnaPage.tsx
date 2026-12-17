@@ -365,6 +365,7 @@ export function QnaDetailPage() {
   const [anonymousAnswer, setAnonymousAnswer] = useState(false);
   const [savingAnswer, setSavingAnswer] = useState(false);
   const [deletingAnswer, setDeletingAnswer] = useState<string | null>(null);
+  const [likingAnswer, setLikingAnswer] = useState<string | null>(null);
   // 관리자는 남의 질문도 지울 수 있다 — 역할과 관리자 여부를 함께 본다.
   const [staff, setStaff] = useState(false);
   const { adminMode } = useAdminMode();
@@ -474,6 +475,47 @@ export function QnaDetailPage() {
       });
     } finally {
       setSavingAnswer(false);
+    }
+  };
+
+  /** 답변 좋아요 — 누가 눌렀는지는 보여 주지 않고 수만 바뀐다. */
+  const toggleAnswerLike = async (answer: QnaAnswer) => {
+    if (likingAnswer) return;
+    setLikingAnswer(answer.id);
+    // 먼저 화면을 바꾸고 서버 응답으로 바로잡는다.
+    setAnswers((current) =>
+      current.map((row) =>
+        row.id === answer.id
+          ? {
+              ...row,
+              liked_by_me: !row.liked_by_me,
+              like_count: Math.max(0, row.like_count + (row.liked_by_me ? -1 : 1)),
+            }
+          : row,
+      ),
+    );
+    try {
+      const result = await api.toggleAnswerLike(answer.id);
+      setAnswers((current) =>
+        current.map((row) =>
+          row.id === answer.id
+            ? { ...row, liked_by_me: result.liked, like_count: result.like_count }
+            : row,
+        ),
+      );
+    } catch (caught) {
+      setAnswers((current) =>
+        current.map((row) =>
+          row.id === answer.id
+            ? { ...row, liked_by_me: answer.liked_by_me, like_count: answer.like_count }
+            : row,
+        ),
+      );
+      showToast(caught instanceof ApiError ? caught.message : bi("좋아요를 남기지 못했어요.", "Couldn't save your like."), {
+        tone: "error",
+      });
+    } finally {
+      setLikingAnswer(null);
     }
   };
 
@@ -654,6 +696,19 @@ export function QnaDetailPage() {
                     )}
                   </div>
                   <p className="meditation-comment-body">{answer.body}</p>
+                  <div className="qna-answer-foot">
+                    <button
+                      type="button"
+                      className={`meditation-like${answer.liked_by_me ? " on" : ""}`}
+                      aria-pressed={answer.liked_by_me}
+                      aria-label={bi(`좋아요 ${answer.like_count}개`, `${answer.like_count} likes`)}
+                      disabled={likingAnswer === answer.id}
+                      onClick={() => void toggleAnswerLike(answer)}
+                    >
+                      <span aria-hidden="true">{answer.liked_by_me ? "♥" : "♡"}</span>
+                      {answer.like_count}
+                    </button>
+                  </div>
                 </li>
                   );
                 })}

@@ -285,7 +285,9 @@ export function ReadPage() {
               )}
               {isCompleted && <span className="badge-done">{bi("✓ 읽음", "✓ Read")}</span>}
             </p>
-            <h2 id="reader-title">
+            {/* 이 제목도 화면 언어가 아니라 본문 역본을 따른다 — 개역개정이면 영어 화면에서도 '전도서 1장'.
+                사전 자동 번역이 책 이름(전도서→Ecclesiastes)과 '장'(→Chapter)을 바꿔 버리지 않게 표시한다. */}
+            <h2 id="reader-title" data-no-i18n="">
               {nameFor(content?.book ?? currentBook) || bi("성경", "Bible")}
               {` ${chapterNumber}${bibleLang === "en" ? "" : "장"}`}
             </h2>

@@ -3,13 +3,14 @@
     <linearGradient id="cloud-b-fill" x1="0" y1="-8.48" x2="0" y2="66.76" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#ffffff"/>
       <stop offset="0.55" stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#e7f1fc"/>
+      <stop offset="1" stop-color="#d8e8f8"/>
     </linearGradient>
-    <filter id="cloud-b-soft" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="2"/>
+    <filter id="cloud-b-soft" x="-25%" y="-25%" width="150%" height="160%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="2" result="soft"/>
+      <feDropShadow in="soft" dx="0" dy="1.4" stdDeviation="2.4" flood-color="#5f8fbc" flood-opacity="0.18"/>
     </filter>
   </defs>
-  <g opacity="0.92" filter="url(#cloud-b-soft)" fill="url(#cloud-b-fill)">
+  <g opacity="0.98" filter="url(#cloud-b-soft)" fill="url(#cloud-b-fill)">
     <ellipse cx="29.8" cy="51.88" rx="23.8" ry="17.36"/>
     <ellipse cx="63.8" cy="37" rx="30.6" ry="31"/>
     <ellipse cx="101.2" cy="44.44" rx="27.2" ry="24.8"/>

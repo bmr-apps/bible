@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
@@ -361,29 +361,32 @@ export function SettingsDialog({
               <span className="muted small">카테고리별로 켜고 꺼요</span>
             </div>
             {NOTIFY_ITEMS.map((item) => (
-              <Toggle
-                key={item.id}
-                checked={settings.notify[item.id as NotifyId]}
-                onChange={(next) => setNotify(item.id as NotifyId, next)}
-                label={item.name}
-                desc={item.desc}
-              />
+              <Fragment key={item.id}>
+                <Toggle
+                  checked={settings.notify[item.id as NotifyId]}
+                  onChange={(next) => setNotify(item.id as NotifyId, next)}
+                  label={item.name}
+                  desc={item.desc}
+                />
+                {/* 리마인더 시각은 그 항목 바로 아래에 둔다 — 목록 끝으로 내려가면 찾기 어렵다. */}
+                {item.id === "reminder" && (
+                  <div className="settings-row">
+                    <div className="settings-toggle-text">
+                      <strong>리마인더 시각</strong>
+                      <small>이 시각이 지나면 하루 한 번 알려 드려요</small>
+                    </div>
+                    <input
+                      type="time"
+                      className="settings-time"
+                      aria-label="리마인더 시각"
+                      value={settings.reminderTime}
+                      disabled={!settings.notify.reminder}
+                      onChange={(event) => setReminderTime(event.target.value || "20:00")}
+                    />
+                  </div>
+                )}
+              </Fragment>
             ))}
-
-            <div className="settings-row">
-              <div className="settings-toggle-text">
-                <strong>리마인더 시각</strong>
-                <small>이 시각이 지나면 하루 한 번 알려 드려요</small>
-              </div>
-              <input
-                type="time"
-                className="settings-time"
-                aria-label="리마인더 시각"
-                value={settings.reminderTime}
-                disabled={!settings.notify.reminder}
-                onChange={(event) => setReminderTime(event.target.value || "20:00")}
-              />
-            </div>
 
             <div className="settings-row">
               <div className="settings-toggle-text">

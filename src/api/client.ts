@@ -1932,6 +1932,55 @@ export const api = {
     return count ?? 0;
   },
 
+  /** 이 시각 뒤에 다른 사람이 올린 기도 제목 수 — '기도 나눔' 알림용.
+   *  읽기는 prayer_feed 창구로만 한다(원본 표는 작성자 id 를 내보내지 않고, 익명 글은 mine 이 false 로 온다). */
+  async countPrayerSince(since: string): Promise<number> {
+    const { data, error } = await db
+      .rpc('prayer_feed')
+      .select('id')
+      .eq('mine', false)
+      .gt('created_at', since)
+      .limit(500);
+    if (error) fail(error, '새 기도 소식을 확인하지 못했어요.');
+    return ((data ?? []) as { id: string }[]).length;
+  },
+
+  /** 이 시각 뒤의 성경 Q&A 새 소식 수 — 다른 사람의 새 질문 + 내 질문에 새로 달린 답변.
+   *  질문은 qna_question_feed(작성자 id 를 가리는 창구)로, 답변은 질문 id 로 거른 수만 센다. */
+  async countQnaSince(since: string): Promise<number> {
+    const { data, error } = await db
+      .rpc('qna_question_feed')
+      .select('id, mine, created_at')
+      .order('created_at', { ascending: false })
+      .limit(300);
+    if (error) fail(error, '새 성경 Q&A 소식을 확인하지 못했어요.');
+    const rows = (data ?? []) as { id: string; mine: boolean; created_at: string }[];
+    const freshQuestions = rows.filter((row) => !row.mine && row.created_at > since).length;
+    const myQuestionIds = rows.filter((row) => row.mine).map((row) => row.id);
+    if (myQuestionIds.length === 0) return freshQuestions;
+    const answers = await db
+      .from('qna_answers')
+      .select('id', { count: 'exact', head: true })
+      .in('question_id', myQuestionIds)
+      .gt('created_at', since);
+    if (answers.error) fail(answers.error, '새 성경 Q&A 소식을 확인하지 못했어요.');
+    return freshQuestions + (answers.count ?? 0);
+  },
+
+  /** 오늘 친구가 나에게 보낸 응원 중 이 시각 뒤에 온 수 — '친구 응원' 알림용. */
+  async countCheersSince(since: string): Promise<number> {
+    const user = await authUser();
+    const { start } = dayBounds();
+    const from = since > start ? since : start;
+    const { count, error } = await db
+      .from('cheers')
+      .select('id', { count: 'exact', head: true })
+      .eq('recipient_id', user.id)
+      .gte('created_at', from);
+    if (error) fail(error, '받은 응원 소식을 확인하지 못했어요.');
+    return count ?? 0;
+  },
+
   /** 내 읽기 기록·감사 기록을 JSON 으로 내보낸다(백업). */
   async exportMyData(): Promise<{
     app: string;

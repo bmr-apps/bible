@@ -55,13 +55,19 @@ export const READER_FONTS = [
 
 export type ReaderFont = (typeof READER_FONTS)[number]["id"];
 
+/* 알림 설정 9가지 — 기도 나눔·성경 Q&A·친구 응원까지 새 화면을 모두 담는다.
+   순서는 '읽기 → 나눔 → 사람' 흐름: 매일 리마인더, 한줄감사, 묵상 나눔, 팔로잉 새 묵상,
+   기도 나눔, 성경 Q&A, 함께 읽기 초대, 1:1 메시지, 친구 응원. */
 export const NOTIFY_ITEMS = [
+  { id: "reminder", name: "오늘의 성경읽기 리마인더", desc: "지정한 시각에 하루 한 번" },
+  { id: "gratitude", name: "한줄감사", desc: "오늘의 감사 TOP, 새 감사" },
   { id: "meditation", name: "묵상 나눔", desc: "새 글·댓글·공감" },
   { id: "following", name: "팔로잉 새 묵상", desc: "내가 팔로우한 사람의 새 묵상" },
-  { id: "gratitude", name: "오늘의 한줄감사", desc: "오늘의 감사 TOP, 새 감사" },
-  { id: "goal", name: "함께 읽기·초대", desc: "목표 초대와 참여 소식" },
-  { id: "message", name: "메시지·멤버", desc: "받은 메시지와 멤버 소식" },
-  { id: "reminder", name: "매일 성경읽기 리마인더", desc: "하루 한 번 읽기 알림" },
+  { id: "prayer", name: "기도 나눔", desc: "새 기도 제목" },
+  { id: "qna", name: "성경 Q&A", desc: "새 질문과 내 질문에 달린 답변" },
+  { id: "goal", name: "함께 읽기 초대", desc: "목표 초대와 참여 소식" },
+  { id: "message", name: "1:1 메시지", desc: "받은 메시지와 멤버 소식" },
+  { id: "cheer", name: "친구 응원", desc: "오늘 친구가 나에게 보낸 응원" },
 ] as const;
 
 export type NotifyId = (typeof NOTIFY_ITEMS)[number]["id"];
@@ -111,12 +117,15 @@ export const DEFAULT_SETTINGS: AppSettings = {
   language: "ko",
   reader: { size: "md", font: "myeongjo", lineHeight: READER_LINE.def },
   notify: {
+    reminder: true,
+    gratitude: true,
     meditation: true,
     following: true,
-    gratitude: true,
+    prayer: true,
+    qna: true,
     goal: true,
     message: true,
-    reminder: true,
+    cheer: true,
   },
   reminderTime: "20:00",
 };
@@ -157,12 +166,15 @@ export function loadSettings(): AppSettings {
             : READER_LINE.def,
     },
     notify: {
+      reminder: saved.notify?.reminder ?? true,
+      gratitude: saved.notify?.gratitude ?? true,
       meditation: saved.notify?.meditation ?? true,
       following: saved.notify?.following ?? true,
-      gratitude: saved.notify?.gratitude ?? true,
+      prayer: saved.notify?.prayer ?? true,
+      qna: saved.notify?.qna ?? true,
       goal: saved.notify?.goal ?? true,
       message: saved.notify?.message ?? true,
-      reminder: saved.notify?.reminder ?? true,
+      cheer: saved.notify?.cheer ?? true,
     },
     reminderTime: /^\d{2}:\d{2}$/.test(saved.reminderTime ?? "") ? saved.reminderTime! : "20:00",
   };

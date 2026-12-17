@@ -4,12 +4,8 @@ import { api, ApiError } from "../api/client";
 import type { Book } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
-import {
-  chapterHref,
-  formatCount,
-  formatKoDate,
-  formatPercent,
-} from "../lib/format";
+import { TotalProgressCard } from "../components/TotalProgressCard";
+import { chapterHref, formatCount, formatPercent } from "../lib/format";
 import { tpl, bi } from "../lib/i18n";
 
 type Testament = "all" | "old" | "new";
@@ -269,71 +265,8 @@ export function ChecklistPage() {
       </div>
 
       {/* 공동 목표인 전체 1독 현황 — 전체·구약·신약을 한 장의 큰 카드에 모아 보여 준다.
-          (예전에는 이 두 카드가 겹쳐 보여서 하나로 합쳤다. 모바일에서는 화면을 가리지 않게 붙여 두지 않는다.) */}
-      <section
-        className="total-progress"
-        aria-label={bi("전체 성경 1독 달성률", "Whole Bible reading progress")}
-      >
-        <div className="tp-head">
-          <div className="tp-head-text">
-            <span className="total-progress-label">{bi("전체 1독 달성률", "Whole Bible")}</span>
-            <div className="tp-main">
-              <em className="tp-percent">{formatPercent(progress.total.percent)}</em>
-              <p className="tp-count">
-                <b>{formatCount(progress.total.completed)}</b>
-                <span>
-                  {` / ${formatCount(progress.total.total)}`}
-                  {bi("장", " chapters")}
-                </span>
-              </p>
-            </div>
-          </div>
-        </div>
-        <div
-          className="total-progress-track"
-          role="progressbar"
-          aria-label={bi("전체 1독 달성률 진행 막대", "Whole Bible progress bar")}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={progress.total.percent}
-        >
-          <i style={{ width: `${Math.min(100, progress.total.percent)}%` }} />
-        </div>
-
-        <div className="tp-split">
-          <div className="tp-part old">
-            <div className="tp-part-head">
-              <span className="tp-part-name">{bi("구약", "Old Testament")}</span>
-              <em className="tp-part-percent">{formatPercent(progress.old.percent)}</em>
-            </div>
-            <div className="mini-track" aria-hidden="true">
-              <i style={{ width: `${Math.min(100, progress.old.percent)}%` }} />
-            </div>
-            <p className="tp-part-count">
-              <b>{formatCount(progress.old.completed)}</b>
-              <span>{`/${formatCount(progress.old.total)}`}{bi("장", " ch")}</span>
-            </p>
-          </div>
-          <div className="tp-part new">
-            <div className="tp-part-head">
-              <span className="tp-part-name">{bi("신약", "New Testament")}</span>
-              <em className="tp-part-percent">{formatPercent(progress.new.percent)}</em>
-            </div>
-            <div className="mini-track" aria-hidden="true">
-              <i style={{ width: `${Math.min(100, progress.new.percent)}%` }} />
-            </div>
-            <p className="tp-part-count">
-              <b>{formatCount(progress.new.completed)}</b>
-              <span>{`/${formatCount(progress.new.total)}`}{bi("장", " ch")}</span>
-            </p>
-          </div>
-        </div>
-
-        <p className="tp-foot">
-          {bi("최근 완료일 ", "Last read on ")}
-          {formatKoDate(progress.last_completed_at)}
-        </p>
-
+          홈도 같은 카드(components/TotalProgressCard)를 쓴다. 여기서만 66권 완독 칩을 덧붙인다. */}
+      <TotalProgressCard progress={progress}>
         {books && (
           <div className="tp-books">
             <p className="tp-books-title">
@@ -365,7 +298,7 @@ export function ChecklistPage() {
             </ul>
           </div>
         )}
-      </section>
+      </TotalProgressCard>
 
       <div className="toolbar">
         <div className="tabs" role="group" aria-label="구약 신약 구분">

@@ -82,10 +82,14 @@ button:disabled {
 }
 
 .card {
-  background: var(--paper);
+  /* 테마마다 정한 90% 안팎의 종이색 — 뒤의 하트·구름·꽃무늬가 은은하게 비친다(테마별 --card-bg). */
+  background: var(--card-bg);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+  /* 비치는 무늬는 살짝 흐리게 — 그림 결은 남기고 글자 뒤는 부드럽게. */
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 .primary-btn,
@@ -1011,8 +1015,11 @@ html[data-theme="dark"] .brand-mark {
   padding: 18px 20px;
   border-radius: 18px;
   border: 1px solid var(--green);
-  background: linear-gradient(120deg, var(--green-tint), var(--paper));
+  /* 오른쪽 끝은 카드와 같은 반투명 종이 — 뒤 구름·꽃이 은은하게 비친다. */
+  background: linear-gradient(120deg, var(--green-tint), var(--card-bg));
   box-shadow: var(--shadow);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
 
 .tp-head {
@@ -4324,12 +4331,8 @@ html[data-theme="pink"] .page::after {
   }
 }
 
-/* 카드는 종이처럼 살짝 반투명하게 — 뒤에 걸친 크레용 하트가 은은하게 비쳐 보인다.
+/* 카드는 테마의 --card-bg(약 90% 불투명)를 쓴다 — 뒤에 걸친 크레용 하트가 은은하게 비쳐 보인다.
    겹쳐 뜨는 창(설정·팝업·프로필 메뉴·로그인 카드)은 아래에서 불투명으로 되돌린다. */
-html[data-theme="pink"] .card {
-  background-color: rgba(255, 255, 255, 0.86);
-}
-
 html[data-theme="pink"] .gratitude-verse {
   background: linear-gradient(180deg, var(--paper) 0%, rgba(251, 211, 217, 0.55) 100%);
 }

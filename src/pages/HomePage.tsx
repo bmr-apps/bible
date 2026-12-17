@@ -6,6 +6,7 @@ import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
 import { useAuth } from "../auth/AuthContext";
 import { ProgressRing } from "../components/ProgressRing";
+import { TotalProgressCard } from "../components/TotalProgressCard";
 import { isLegacyDefaultGoal } from "../lib/goals";
 import {
   callName,
@@ -235,42 +236,9 @@ export function HomePage() {
         </div>
       </div>
 
-      <div className="stats">
-        <article className="card stat-card">
-          <div className="stat-main">
-            <p className="stat-label">전체 완독</p>
-            <p className="stat-percent">{formatPercent(progress.total.percent)}</p>
-            <p className="stat-count">
-              {progress.total.completed.toLocaleString("ko-KR")} /{" "}
-              {progress.total.total.toLocaleString("ko-KR")}
-              {bi("장", " chapters")}
-            </p>
-          </div>
-          <ProgressRing percent={progress.total.percent} size={78} label={formatPercent(progress.total.percent)} />
-        </article>
-        <article className="card stat-card stat-card-old">
-          <div className="stat-main">
-            <p className="stat-label">구약</p>
-            <p className="stat-percent">{formatPercent(progress.old.percent)}</p>
-            <p className="stat-count">
-              {progress.old.completed.toLocaleString("ko-KR")} / {progress.old.total.toLocaleString("ko-KR")}
-              {bi("장", " chapters")}
-            </p>
-          </div>
-          <ProgressRing percent={progress.old.percent} size={78} tone="blue" label={formatPercent(progress.old.percent)} />
-        </article>
-        <article className="card stat-card stat-card-new">
-          <div className="stat-main">
-            <p className="stat-label">신약</p>
-            <p className="stat-percent">{formatPercent(progress.new.percent)}</p>
-            <p className="stat-count">
-              {progress.new.completed.toLocaleString("ko-KR")} / {progress.new.total.toLocaleString("ko-KR")}
-              {bi("장", " chapters")}
-            </p>
-          </div>
-          <ProgressRing percent={progress.new.percent} size={78} tone="pink" label={formatPercent(progress.new.percent)} />
-        </article>
-      </div>
+      {/* 읽기표와 같은 통합 카드 — 전체 퍼센트와 구약·신약 퍼센트를 한 장에 모은다.
+          (66권 완독 칩은 읽기표에만 있고 홈에는 넘기지 않는다.) */}
+      <TotalProgressCard progress={progress} />
 
       <div className="home-grid">
         <section className="card panel" aria-labelledby="home-continue">

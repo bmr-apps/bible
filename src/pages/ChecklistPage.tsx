@@ -32,6 +32,8 @@ export function ChecklistPage() {
   const [pending, setPending] = useState<Set<string>>(new Set());
   const [bulkConfirm, setBulkConfirm] = useState<string | null>(null);
   const [bulkBusy, setBulkBusy] = useState<string | null>(null);
+  // 위쪽 완독 현황 칩을 누르면 아래 해당 권 카드로 스크롤할 책 — 목록이 다시 그려진 뒤에 찾는다.
+  const [pendingScroll, setPendingScroll] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -200,6 +202,48 @@ export function ChecklistPage() {
       .filter((book) => filter === "all" || book.visibleChapters.length > 0);
   }, [books, filter, query, testament]);
 
+  // 완독 현황 — 성경 66권을 정경 순서대로 늘어놓는다.
+  const orderedBooks = useMemo(
+    () => [...(books ?? [])].sort((a, b) => a.canonical_order - b.canonical_order),
+    [books],
+  );
+  const completedBookCount = useMemo(
+    () => orderedBooks.filter((book) => book.chapter_count > 0 && book.completed_count >= book.chapter_count).length,
+    [orderedBooks],
+  );
+
+  const scrollToBook = useCallback(
+    (book: Book) => {
+      // 지금 고른 구분·검색·필터 때문에 이 권 카드가 숨어 있으면 전체 보기로 돌려놓는다.
+      const needle = query.trim();
+      const hiddenByTestament = testament !== "all" && book.testament !== testament;
+      const hiddenByQuery = needle !== "" && !book.name_ko.includes(needle);
+      const hiddenByFilter =
+        (filter === "done" && book.completed_count === 0) ||
+        (filter === "todo" && book.completed_count >= book.chapter_count);
+      if (hiddenByTestament) setTestament("all");
+      if (hiddenByQuery) setQuery("");
+      if (hiddenByFilter) setFilter("all");
+      // 접혀 있던 권이면 장 목록을 펼쳐 놓는다.
+      setCollapsed((current) => {
+        if (!current.has(book.id)) return current;
+        const next = new Set(current);
+        next.delete(book.id);
+        return next;
+      });
+      setPendingScroll(book.id);
+    },
+    [filter, query, testament],
+  );
+
+  useEffect(() => {
+    if (!pendingScroll) return;
+    const target = document.getElementById(`book-row-${pendingScroll}`);
+    if (!target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    setPendingScroll(null);
+  }, [pendingScroll, filtered]);
+
   // 모두 접혀 있으면 '모두 펼치기', 하나라도 펼쳐져 있으면 '모두 접기' — 한 버튼이 상태에 따라 바뀐다.
   const allCollapsed =
     filtered.length > 0 && filtered.every((book) => collapsed.has(book.id));
@@ -289,6 +333,38 @@ export function ChecklistPage() {
           {bi("최근 완료일 ", "Last read on ")}
           {formatKoDate(progress.last_completed_at)}
         </p>
+
+        {books && (
+          <div className="tp-books">
+            <p className="tp-books-title">
+              <b>{formatCount(completedBookCount)}</b>
+              <span>
+                {` / ${formatCount(orderedBooks.length)}`}
+                {bi("권 완독", " books completed")}
+              </span>
+            </p>
+            <ul className="tp-book-chips" aria-label={bi("성경 66권 완독 현황", "Bible book completion")}>
+              {orderedBooks.map((book) => {
+                const complete = book.chapter_count > 0 && book.completed_count >= book.chapter_count;
+                return (
+                  <li key={book.id}>
+                    <button
+                      type="button"
+                      className={`tp-book-chip${complete ? " done" : ""}`}
+                      onClick={() => scrollToBook(book)}
+                      aria-label={bi(
+                        `${book.name_ko} ${complete ? "완독" : "미완독"} — 아래 읽기표에서 보기`,
+                        `${book.name_en} ${complete ? "completed" : "not completed"} — jump to checklist`,
+                      )}
+                    >
+                      {bi(book.name_ko, book.name_en)}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
       </section>
 
       <div className="toolbar">
@@ -382,7 +458,7 @@ export function ChecklistPage() {
               ? Math.round((book.completed_count / book.chapter_count) * 100)
               : 0;
             return (
-              <section key={book.id} className={`book-row${isOpen ? " open" : ""}`} aria-labelledby={`book-${book.id}`}>
+              <section key={book.id} id={`book-row-${book.id}`} className={`book-row${isOpen ? " open" : ""}`} aria-labelledby={`book-${book.id}`}>
                 <div className="book-head">
                   <Link id={`book-${book.id}`} className="book-name" to={chapterHref(book.id, 1)}>
                     {bi(book.name_ko, book.name_en)}

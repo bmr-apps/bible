@@ -999,6 +999,75 @@ html[data-theme="dark"] .brand-mark {
   color: var(--muted);
 }
 
+/* 성경 66권 완독 현황 — 상단 통합 카드 아랫부분에 정경 순서로 작은 칩을 늘어놓는다. */
+.tp-books {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.tp-books-title {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.tp-books-title b {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--green-deep);
+}
+
+.tp-books-title span {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.tp-book-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.tp-book-chips li {
+  display: flex;
+}
+
+.tp-book-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--ch-line);
+  background: var(--ch-bg);
+  color: var(--ch-ink);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.12s ease;
+}
+
+.tp-book-chip:hover {
+  border-color: var(--green);
+  color: var(--green-deep);
+  transform: translateY(-1px);
+}
+
+.tp-book-chip.done {
+  background: var(--ch-done-bg);
+  border-color: var(--ch-done-line);
+  color: var(--ch-done-ink);
+  font-weight: 700;
+}
+
 .toolbar {
   display: flex;
   align-items: center;
@@ -1100,6 +1169,8 @@ html[data-theme="dark"] .brand-mark {
   border-radius: 12px;
   padding: 8px 10px;
   box-shadow: var(--shadow);
+  /* 완독 현황 칩을 눌러 찾아갔을 때 위쪽 고정 머리말에 제목이 가리지 않게 */
+  scroll-margin-top: 76px;
 }
 
 .book-head {
@@ -2105,6 +2176,7 @@ html[data-theme="dark"] .brand-mark {
 
   .book-row {
     padding: 6px 10px;
+    scroll-margin-top: 60px;
   }
 
   .book-head {
@@ -2213,6 +2285,21 @@ html[data-theme="dark"] .brand-mark {
 
   .tp-part-percent {
     font-size: 22px;
+  }
+
+  .tp-books {
+    gap: 7px;
+    padding-top: 10px;
+  }
+
+  .tp-book-chips {
+    gap: 4px;
+  }
+
+  .tp-book-chip {
+    min-height: 24px;
+    padding: 2px 7px;
+    font-size: 10.5px;
   }
 
   .legend {

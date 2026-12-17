@@ -29,13 +29,24 @@ import {
 } from "../lib/format";
 import { tpl, bi } from "../lib/i18n";
 
-const STATUS_LABEL: Record<string, string> = {
-  owner: "목표 만든 사람",
-  pending: "응답 기다리는 중",
-  accepted: "함께 읽는 중",
-  declined: "거절함",
-  cancelled: "취소됨",
-};
+/** 참여자 배지 — 2안: 목표를 만든 사람은 '리더', 수락한 참여자는 '멤버'. */
+function participantStatusLabel(status: string): string {
+  if (status === "owner") return bi("리더", "Leader");
+  if (status === "pending") return bi("응답 기다리는 중", "Waiting");
+  if (status === "accepted") return bi("멤버", "Member");
+  if (status === "declined") return bi("거절함", "Declined");
+  if (status === "cancelled") return bi("취소됨", "Canceled");
+  return status;
+}
+
+/** 받은 제안 카드의 상태 — 초대 쪽에서는 '수락함'으로 적는다(참여자 배지의 '멤버'와 구분). */
+function inviteStatusLabel(status: string): string {
+  if (status === "pending") return bi("응답 기다리는 중", "Waiting");
+  if (status === "accepted") return bi("수락함", "Accepted");
+  if (status === "declined") return bi("거절함", "Declined");
+  if (status === "cancelled") return bi("취소됨", "Canceled");
+  return status;
+}
 
 type Preset = "all" | "old" | "new" | "custom";
 const PRESET_LABEL: Record<Preset, string> = {
@@ -201,6 +212,10 @@ type GoalCardModel = {
   endDate: string;
   mine: boolean;
   ownerName: string;
+  /** 참 — 내 목표이거나, 이 목표가 참여자 초대를 허용해 내가(멤버) 초대할 수 있다. */
+  allowMemberInvite: boolean;
+  /** 거짓 — 카드에서 목표 전용 채팅방을 숨긴다. */
+  enableChat: boolean;
 };
 
 export function GoalPage() {
@@ -217,7 +232,8 @@ export function GoalPage() {
   // editingId === null 이면 새 목표를 만드는 중이다.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null | undefined>(undefined);
-  const formRef = useRef<HTMLElement | null>(null);
+  // 목표 폼은 화면 가운데 팝업(모달)으로 뜨고, 닫기 버튼에 초점을 둔다 — ESC 로도 닫힌다.
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   // 폼 값
   const [title, setTitle] = useState(DEFAULT_NEW_TITLE);
@@ -235,6 +251,10 @@ export function GoalPage() {
   const [useRange, setUseRange] = useState(false);
   const [rangeStart, setRangeStart] = useState<RangePoint>({ book_id: "gen", chapter: 1 });
   const [rangeEnd, setRangeEnd] = useState<RangePoint>({ book_id: "gen", chapter: 1 });
+
+  // 목표 설정 — 수락한 참여자(멤버)도 친구를 초대할 수 있는지, 이 목표 전용 채팅방을 열지.
+  const [allowMemberInvite, setAllowMemberInvite] = useState(false);
+  const [enableChat, setEnableChat] = useState(true);
 
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [followers, setFollowers] = useState<UserCard[]>([]);
@@ -321,6 +341,8 @@ export function GoalPage() {
     setDateRev((rev) => rev + 1);
     setPreset((scope?.preset ?? "all") as Preset);
     setSelectedBooks(new Set(scope?.book_ids ?? []));
+    setAllowMemberInvite(goal.allow_member_invite ?? false);
+    setEnableChat(goal.enable_chat ?? true);
     if (scope?.start && scope?.end) {
       setUseRange(true);
       setRangeStart({ book_id: scope.start.book_id, chapter: scope.start.chapter });
@@ -330,12 +352,15 @@ export function GoalPage() {
     }
   }, [editingId, goals]);
 
-  // [목표 수정]·[＋ 새 목표]로 폼을 열면 그 폼이 화면에 올라온 뒤에 그쪽으로 스크롤한다.
+  // 팝업(모달)이 열려 있는 동안 — ESC 로 닫고, 열자마자 닫기 버튼에 초점을 둔다.
   useEffect(() => {
     if (editingId === undefined) return;
-    if (typeof formRef.current?.scrollIntoView === "function") {
-      formRef.current.scrollIntoView({ block: "start", behavior: "smooth" });
-    }
+    closeButtonRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setEditingId(undefined);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   }, [editingId]);
 
   // 새 목표는 프리셋 선택지 없이 항상 '직접 선택'으로 시작한다.
@@ -356,6 +381,8 @@ export function GoalPage() {
       endDate: goal.end_date,
       mine: true,
       ownerName: me?.user.display_name ?? "나",
+      allowMemberInvite: true,
+      enableChat: goal.enable_chat,
     }));
     const theirs = joinedGoals.map((joined) => ({
       id: joined.goal.id,
@@ -369,6 +396,8 @@ export function GoalPage() {
       endDate: joined.goal.end_date,
       mine: false,
       ownerName: joined.owner.display_name,
+      allowMemberInvite: Boolean(joined.goal.allow_member_invite),
+      enableChat: joined.goal.enable_chat !== false,
     }));
     return [...mine, ...theirs];
   }, [goals, joinedGoals, me]);
@@ -377,6 +406,9 @@ export function GoalPage() {
 
   // 화면에 뜬 목표 카드들 — 참여자 현황과 목표 대화를 카드마다 새로 읽는다.
   const cardKey = cards.map((card) => card.id).join(",");
+  // 채팅방이 꺼진 목표는 대화를 읽지 않는다(카드에서도 숨김).
+  const chatEnabled = useRef<Record<string, boolean>>({});
+  chatEnabled.current = Object.fromEntries(cards.map((card) => [card.id, card.enableChat]));
 
   // 초대할 수 있는 사람 — 내가 팔로우한 사람 + 나를 팔로우한 사람(겹치면 한 번만).
   const inviteCandidates = (() => {
@@ -409,7 +441,9 @@ export function GoalPage() {
           try {
             const [progress, messages] = await Promise.all([
               api.getGoalParticipants(id),
-              api.getGoalChat(id),
+              chatEnabled.current[id] === false
+                ? Promise.resolve(null)
+                : api.getGoalChat(id),
             ]);
             return [id, { participants: progress, chat: messages }] as const;
           } catch {
@@ -454,28 +488,31 @@ export function GoalPage() {
     setUseRange(false);
     setRangeStart({ book_id: "gen", chapter: 1 });
     setRangeEnd({ book_id: "gen", chapter: 1 });
+    setAllowMemberInvite(false);
+    setEnableChat(true);
     setConfirmDelete(false);
     setFormError(null);
   };
 
   /** 새 목표 만들기로 전환 — 지금 고른 목표를 덮어쓰지 않는다. */
   const startNewGoal = () => {
-    setEditingId(null);
     resetForm();
-    if (typeof formRef.current?.scrollIntoView === "function") {
-      formRef.current.scrollIntoView({ block: "start", behavior: "smooth" });
-    }
+    setEditingId(null);
   };
 
-  const selectCard = (card: GoalCardModel) => {
-    setSelectedId(card.id);
-    if (card.mine) {
-      setEditingId(card.id);
-      setConfirmDelete(false);
-      if (typeof formRef.current?.scrollIntoView === "function") {
-        formRef.current.scrollIntoView({ block: "start", behavior: "smooth" });
-      }
-    }
+  /** 폼(팝업) 닫기 — 저장하지 않은 입력은 버린다. */
+  const closeForm = () => {
+    setEditingId(undefined);
+    setConfirmDelete(false);
+    setFormError(null);
+  };
+
+  /** 목표 수정 팝업 열기 — 카드의 [목표 수정] 버튼. */
+  const openEdit = (goalId: string) => {
+    setSelectedId(goalId);
+    setConfirmDelete(false);
+    setFormError(null);
+    setEditingId(goalId);
   };
 
   const toggleBook = (bookId: string) => {
@@ -543,6 +580,8 @@ export function GoalPage() {
         start_date: startValue,
         end_date: endValue,
         scope: scopePayload(),
+        allow_member_invite: allowMemberInvite,
+        enable_chat: enableChat,
       };
       if (editingId) {
         const updated = await api.updateGoal(editingId, payload);
@@ -551,10 +590,10 @@ export function GoalPage() {
       } else {
         const created = await api.createGoal(payload);
         setGoals((current) => [created, ...current]);
-        setEditingId(created.id);
         setSelectedId(created.id);
         showToast("새 목표를 만들었어요. 기존 목표는 그대로 남아 있어요.");
       }
+      closeForm();
       await refreshMe(); // 상단 진행률/홈 카드 갱신
     } catch (caught) {
       setFormError(caught instanceof ApiError ? caught.message : "목표를 저장하지 못했어요.");
@@ -572,10 +611,9 @@ export function GoalPage() {
       const next = remaining[0] ?? null;
       setGoals(remaining);
       setConfirmDelete(false);
-      setEditingId(next ? next.id : null);
+      closeForm();
       setSelectedId(next ? next.id : joinedGoals[0]?.goal.id ?? null);
       if (next) setInviteOpenFor(null);
-      else resetForm();
       await refreshMe();
       showToast("목표를 삭제했어요.");
     } catch (caught) {
@@ -728,6 +766,15 @@ export function GoalPage() {
     const messages = chat ? chat.items.slice(-CHAT_TAIL) : [];
     const on = card.id === selectedCard?.id;
     const draft = drafts[card.id] ?? "";
+    // 카드 맨 위 퍼센트는 팀 전체(리더 + 수락한 멤버) 달성률의 평균이다.
+    const teamPercents = progress
+      ? [progress.owner_progress, ...progress.participants.filter((row) => row.status === "accepted")]
+      : [];
+    const teamPercent = teamPercents.length
+      ? Math.round(teamPercents.reduce((sum, row) => sum + row.percent, 0) / teamPercents.length)
+      : card.percent;
+    // 초대는 목표를 만든 사람과, 초대 권한을 열어 둔 목표의 멤버가 보낼 수 있다.
+    const canInvite = card.mine || card.allowMemberInvite;
 
     return (
       <article
@@ -744,7 +791,7 @@ export function GoalPage() {
               <h3 className="goal-board-title">{card.title}</h3>
             </div>
             {card.mine && (
-              <button type="button" className="text-btn" onClick={() => selectCard(card)}>
+              <button type="button" className="text-btn" onClick={() => openEdit(card.id)}>
                 목표 수정
               </button>
             )}
@@ -755,14 +802,17 @@ export function GoalPage() {
             {daysLeftText(card.daysLeft)}
           </p>
           <div className="mini-track" aria-hidden="true">
-            <i style={{ width: `${Math.min(100, card.percent)}%` }} />
+            <i style={{ width: `${Math.min(100, teamPercent)}%` }} />
           </div>
           <div className="goal-card-figures">
             <span>
               {formatCount(card.completed)}/{formatCount(card.total)}
               {bi("장", " chapters")}
             </span>
-            <strong>{formatPercent(card.percent)}</strong>
+            <span className="goal-average">
+              <span className="muted small">{bi("팀 평균", "Team avg")}</span>
+              <strong>{formatPercent(teamPercent)}</strong>
+            </span>
           </div>
         </header>
 
@@ -778,15 +828,15 @@ export function GoalPage() {
               <li>
                 <div className="participant-name">
                   <b>{progress.owner.display_name}</b>
-                  <span className="chip subtle">목표 만든 사람</span>
+                  <span className="chip subtle">{participantStatusLabel("owner")}</span>
                 </div>
                 <div className="mini-track wide" aria-hidden="true">
-                  <i style={{ width: `${progress.goal.percent}%` }} />
+                  <i style={{ width: `${progress.owner_progress.percent}%` }} />
                 </div>
                 <span className="participant-progress">
-                  {formatCount(progress.goal.completed_chapters)}/
-                  {formatCount(progress.goal.chapters_total)}
-                  {bi("장", " chapters")} · {formatPercent(progress.goal.percent)}
+                  {formatCount(progress.owner_progress.completed_chapters)}/
+                  {formatCount(progress.owner_progress.chapters_total)}
+                  {bi("장", " chapters")} · {formatPercent(progress.owner_progress.percent)}
                 </span>
               </li>
               {progress.participants.length === 0 ? (
@@ -797,7 +847,7 @@ export function GoalPage() {
                     <div className="participant-name">
                       <b>{participant.user.display_name}</b>
                       <span className="chip subtle">
-                        {STATUS_LABEL[participant.status] ?? participant.status}
+                        {participantStatusLabel(participant.status)}
                       </span>
                     </div>
                     <div className="mini-track wide" aria-hidden="true">
@@ -808,7 +858,8 @@ export function GoalPage() {
                       {formatCount(participant.chapters_total)}
                       {bi("장", " chapters")} · {formatPercent(participant.percent)}
                     </span>
-                    {card.mine && participant.status === "pending" && (
+                    {participant.status === "pending" &&
+                      (card.mine || participant.inviter_id === me?.user.id) && (
                       <button
                         type="button"
                         className="text-btn"
@@ -831,7 +882,8 @@ export function GoalPage() {
           )}
         </section>
 
-        <section className="goal-inline" aria-label={tpl`${card.title} 목표 대화`}>
+        {card.enableChat && (
+          <section className="goal-inline" aria-label={tpl`${card.title} 목표 대화`}>
           <div className="goal-inline-head">
             <h4>목표 대화</h4>
             {chat && chat.members.length > 0 && (
@@ -883,8 +935,9 @@ export function GoalPage() {
             </button>
           </form>
         </section>
+        )}
 
-        {card.mine && (
+        {canInvite && (
           <section className="goal-inline" aria-label={tpl`${card.title} 친구 초대`}>
             <div className="goal-inline-head">
               <h4>함께 읽기 제안</h4>
@@ -1031,7 +1084,7 @@ export function GoalPage() {
                     </button>
                   </div>
                 ) : (
-                  <span className="chip subtle">{STATUS_LABEL[invitation.status] ?? invitation.status}</span>
+                  <span className="chip subtle">{inviteStatusLabel(invitation.status)}</span>
                 )}
               </li>
             ))}
@@ -1065,22 +1118,38 @@ export function GoalPage() {
         )}
       </section>
 
-      {/* 목표 수정·새 목표 폼 — 카드의 [목표 수정]이나 [＋ 새 목표]를 눌렀을 때만 연다. */}
+      {/* 목표 폼 — [＋ 새 목표]·[목표 수정]을 누르면 화면 가운데 팝업(모달)으로 뜬다. */}
       {editingId !== undefined && (
-        <section className="card panel" aria-labelledby="goal-form" ref={formRef}>
-          <div className="panel-head">
-            <h2 id="goal-form">{editingId ? "목표 수정" : "새 목표 만들기"}</h2>
-            <div className="panel-head-actions">
-              {editingId && (
-                <button type="button" className="text-btn" onClick={startNewGoal}>
-                  새 목표로 바꾸기
+        <div className="modal-backdrop" onClick={closeForm}>
+          <div
+            className="card modal goal-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="goal-form"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="modal-head">
+              <div>
+                <p className="eyebrow">{bi("함께 읽기", "Reading together")}</p>
+                <h2 id="goal-form">{editingId ? "목표 수정" : "새 목표 만들기"}</h2>
+              </div>
+              <div className="panel-head-actions">
+                {editingId && (
+                  <button type="button" className="text-btn" onClick={startNewGoal}>
+                    새 목표로 바꾸기
+                  </button>
+                )}
+                <button
+                  ref={closeButtonRef}
+                  type="button"
+                  className="icon-btn"
+                  onClick={closeForm}
+                  aria-label="닫기"
+                >
+                  ✕
                 </button>
-              )}
-              <button type="button" className="text-btn" onClick={() => setEditingId(undefined)}>
-                닫기
-              </button>
+              </div>
             </div>
-          </div>
           <div className="goal-fields">
             <label className="field">
               <span>목표 이름 (선택)</span>
@@ -1280,6 +1349,49 @@ export function GoalPage() {
             </p>
           </div>
 
+          {/* 목표 설정 — 참여자 초대 권한과 이 목표 전용 채팅방 유무. */}
+          <div className="goal-options">
+            <p className="scope-title">{bi("목표 설정", "Goal settings")}</p>
+            <label className="checkline">
+              <input
+                type="checkbox"
+                checked={allowMemberInvite}
+                onChange={(event) => setAllowMemberInvite(event.target.checked)}
+              />
+              <span>{bi("참여자도 친구를 초대할 수 있게 하기", "Let members invite their friends")}</span>
+            </label>
+            <p className="muted small">
+              {allowMemberInvite
+                ? bi(
+                    "수락한 참여자(멤버)가 자기 친구를 이 목표에 초대할 수 있어요.",
+                    "Accepted members can invite their own friends to this goal.",
+                  )
+                : bi(
+                    "끄면 목표를 만든 사람(리더)만 초대할 수 있어요.",
+                    "Off means only the leader can invite people.",
+                  )}
+            </p>
+            <label className="checkline">
+              <input
+                type="checkbox"
+                checked={enableChat}
+                onChange={(event) => setEnableChat(event.target.checked)}
+              />
+              <span>{bi("이 목표 전용 채팅방 열기", "Open a chat room for this goal")}</span>
+            </label>
+            <p className="muted small">
+              {enableChat
+                ? bi(
+                    "목표 카드에 대화 영역이 함께 보여요.",
+                    "The goal card shows a chat area for the team.",
+                  )
+                : bi(
+                    "끄면 목표 카드에서 대화 영역이 보이지 않아요.",
+                    "Off hides the chat area on the goal card.",
+                  )}
+            </p>
+          </div>
+
           {formError && (
             <p className="form-error" role="alert">
               {formError}
@@ -1306,7 +1418,8 @@ export function GoalPage() {
                 </button>
               ))}
           </div>
-        </section>
+          </div>
+        </div>
       )}
 
     </div>

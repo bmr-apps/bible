@@ -4,7 +4,7 @@ import { api, ApiError } from "../api/client";
 import type { Book, ChapterContent } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
-import { chapterHref, chapterLabel, formatPercent } from "../lib/format";
+import { chapterHref, formatPercent } from "../lib/format";
 import { ROUTES, readPath } from "../lib/routes";
 import { READER_SIZES, readerPx } from "../lib/settings";
 import { useSettings } from "../settings/SettingsContext";
@@ -63,12 +63,17 @@ export function ReadPage() {
     local.set("reader.bible", next);
     setBibleLang(next);
   };
-  /** 지금 역본에 맞는 성경 이름 — 영어 본문이면 영어 이름으로. */
+  /**
+   * 지금 역본에 맞는 성경 이름 — 영어 본문이면 영어 이름으로.
+   * (상단 [성경] 선택 칸도 이 값을 그대로 쓴다.)
+   */
   const nameFor = (book: { id: string; name_ko: string } | null | undefined): string => {
     if (!book) return "";
     if (bibleLang === "en") return BOOKS.find((item) => item.id === book.id)?.name_en ?? book.name_ko;
     return book.name_ko;
   };
+  /** 본문이 개역개정이면 상단 선택 칸도 한글 — 영어 화면이어도 마찬가지. */
+  const pickerKorean = bibleLang === "ko";
 
   const fallback = me?.progress.next_chapter;
   const bookId = params.bookId ?? fallback?.book_id ?? "gen";
@@ -194,16 +199,19 @@ export function ReadPage() {
       </div>
 
       <section className="card picker" aria-label="성경과 장 선택">
-        <label className="field">
-          <span>성경</span>
+        {/* 이 카드의 [성경]·[장] 글자는 화면 언어가 아니라 본문 역본을 따른다.
+            영어 화면이라도 본문이 개역개정이면 한글로 보여 주고(사전 자동 번역을 건너뛴다),
+            English (WEB) 본문일 때만 영어로 적는다. */}
+        <label className="field" data-no-i18n="">
+          <span>{pickerKorean ? "성경" : "Bible"}</span>
           <select
             value={bookId}
             onChange={(event) => selectChapter(event.target.value, 1)}
-            aria-label="성경 선택"
+            aria-label={pickerKorean ? "성경 선택" : "Bible book"}
           >
             {books ? (
               <>
-                <optgroup label={bi("구약", "Old Testament")}>
+                <optgroup label={pickerKorean ? "구약" : "Old Testament"}>
                   {books
                     .filter((book) => book.testament === "old")
                     .map((book) => (
@@ -212,12 +220,12 @@ export function ReadPage() {
                       </option>
                     ))}
                 </optgroup>
-                <optgroup label={bi("신약", "New Testament")}>
+                <optgroup label={pickerKorean ? "신약" : "New Testament"}>
                   {books
                     .filter((book) => book.testament === "new")
                     .map((book) => (
                       <option key={book.id} value={book.id}>
-                        {book.name_ko}
+                        {nameFor(book)}
                       </option>
                     ))}
                 </optgroup>
@@ -227,17 +235,17 @@ export function ReadPage() {
             )}
           </select>
         </label>
-        <label className="field">
-          <span>{bi("장", "Chapter")}</span>
+        <label className="field" data-no-i18n="">
+          <span>{pickerKorean ? "장" : "Chapter"}</span>
           <select
             value={chapterNumber}
             onChange={(event) => selectChapter(bookId, Number(event.target.value))}
-            aria-label="장 선택"
+            aria-label={pickerKorean ? "장 선택" : "Chapter select"}
           >
             {Array.from({ length: currentBook?.chapter_count ?? 1 }, (_, index) => index + 1).map(
               (number) => (
                 <option key={number} value={number}>
-                  {chapterLabel(number)}
+                  {pickerKorean ? `${number}장` : `Chapter ${number}`}
                 </option>
               ),
             )}

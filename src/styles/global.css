@@ -1614,6 +1614,45 @@ html[data-theme="dark"] .brand-mark {
   margin-bottom: 14px;
 }
 
+/* 목표 폼은 화면 가운데 팝업(모달) — 내용이 길어도 창 안에서 스크롤한다. */
+.goal-modal {
+  width: min(720px, 100%);
+  max-height: 86vh;
+  overflow-y: auto;
+  padding: 20px;
+  box-shadow: var(--shadow-lg);
+}
+
+/* 목표 설정(초대 권한·채팅방) 묶음 — 폼 아래쪽에 한 칸으로 나눠 둔다. */
+.goal-options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--paper-2);
+}
+
+.goal-options .scope-title {
+  margin: 0 0 4px;
+}
+
+/* 카드 맨 위 퍼센트 — 팀 평균임을 작은 글씨로 알린다. */
+.goal-average {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+@media (max-width: 760px) {
+  .goal-modal {
+    max-height: 88vh;
+    padding: 16px;
+  }
+}
+
 .form-error {
   color: var(--danger);
   font-size: 12px;

@@ -350,6 +350,10 @@ type GoalRow = {
   status: string;
   scope_preset: string;
   scope_spec: ScopeSpec;
+  /** 참 — 수락한 참여자도 친구를 초대할 수 있다. */
+  allow_member_invite?: boolean | null;
+  /** 거짓 — 목표 카드에 전용 채팅방을 숨긴다. */
+  enable_chat?: boolean | null;
   created_at: string;
   updated_at: string;
 };
@@ -385,6 +389,9 @@ function goalOut(row: GoalRow, done: Map<string, Set<number>>): Goal {
     days_left: daysBetween(row.end_date),
     scope: scopeOut,
     scope_label: scope.label,
+    // 18차 개편 이전에 만든 목표도 화면이 깨지지 않게 기본값을 쓴다.
+    allow_member_invite: row.allow_member_invite ?? false,
+    enable_chat: row.enable_chat ?? true,
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
@@ -775,6 +782,8 @@ export const api = {
     start_date: string;
     end_date: string;
     scope?: GoalScopeInput;
+    allow_member_invite?: boolean;
+    enable_chat?: boolean;
   }): Promise<Goal> {
     const user = await authUser();
     const { preset, spec } = normalizeScopeInput(BOOKS, body.scope);
@@ -790,6 +799,8 @@ export const api = {
       p_end_date: body.end_date,
       p_scope_preset: preset,
       p_scope_spec: spec,
+      p_allow_member_invite: body.allow_member_invite ?? false,
+      p_enable_chat: body.enable_chat ?? true,
     });
     if (error) fail(error, '목표를 저장하지 못했어요.');
     const row = Array.isArray(data) ? (data as GoalRow[])[0] : (data as GoalRow | null);
@@ -799,7 +810,15 @@ export const api = {
 
   async updateGoal(
     goalId: string,
-    body: { title?: string; start_date?: string; end_date?: string; status?: string; scope?: GoalScopeInput },
+    body: {
+      title?: string;
+      start_date?: string;
+      end_date?: string;
+      status?: string;
+      scope?: GoalScopeInput;
+      allow_member_invite?: boolean;
+      enable_chat?: boolean;
+    },
   ): Promise<Goal> {
     const user = await authUser();
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -807,6 +826,8 @@ export const api = {
     if (body.start_date !== undefined) patch.start_date = body.start_date;
     if (body.end_date !== undefined) patch.end_date = body.end_date;
     if (body.status !== undefined) patch.status = body.status;
+    if (body.allow_member_invite !== undefined) patch.allow_member_invite = body.allow_member_invite;
+    if (body.enable_chat !== undefined) patch.enable_chat = body.enable_chat;
     if (body.scope !== undefined) {
       const { preset, spec } = normalizeScopeInput(BOOKS, body.scope);
       patch.scope_preset = preset;
@@ -1217,9 +1238,9 @@ export const api = {
 
     const { data: invites } = await db
       .from('goal_invitations')
-      .select('invitee_id, status')
+      .select('invitee_id, inviter_id, status')
       .eq('goal_id', goalId);
-    const inviteRows = (invites ?? []) as { invitee_id: string; status: string }[];
+    const inviteRows = (invites ?? []) as { invitee_id: string; inviter_id: string; status: string }[];
 
     const participantIds = [row.user_id, ...inviteRows.map((item) => item.invitee_id)];
     const map = await profilesByIds(participantIds);
@@ -1251,6 +1272,7 @@ export const api = {
             ? publicUser(profile)
             : { id: item.invitee_id, display_name: '친구', nickname: null, avatar_url: null, role: 'student' },
           status: item.status as 'pending' | 'accepted' | 'declined' | 'cancelled',
+          inviter_id: item.inviter_id,
           ...metricsFor(scope, byUser.get(item.invitee_id) ?? []),
         };
       });
@@ -1258,6 +1280,8 @@ export const api = {
     return {
       goal: goalOut(row, groupByBook(await myCompletions(user.id))),
       owner: ownerRow ? publicUser(ownerRow) : { id: row.user_id, display_name: '나', nickname: null, avatar_url: null, role: 'student' },
+      // 만든 사람(리더) 본인의 달성률 — goal 은 '보는 사람' 기준이라 팀 평균에는 쓸 수 없다.
+      owner_progress: metricsFor(scope, byUser.get(row.user_id) ?? []),
       participants,
     };
   },
@@ -1292,6 +1316,8 @@ export const api = {
             status: row.status,
             scope_label: scope.label,
             chapters_total: total,
+            allow_member_invite: row.allow_member_invite ?? false,
+            enable_chat: row.enable_chat ?? true,
           },
           owner: ownerRow ? publicUser(ownerRow) : { id: row.user_id, display_name: '친구', nickname: null, avatar_url: null, role: 'student' },
           completed_chapters: completed,

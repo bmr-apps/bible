@@ -169,6 +169,10 @@ export interface Goal {
   days_left: number;
   scope: GoalScope;
   scope_label: string;
+  /** 참 — 수락한 참여자(멤버)도 자기 친구를 초대할 수 있다. */
+  allow_member_invite: boolean;
+  /** 거짓 — 이 목표 카드에 전용 채팅방을 보여 주지 않는다. */
+  enable_chat: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -331,6 +335,10 @@ export interface GoalSummary {
   /** 읽을 범위 — 예: '시편 1장 ~ 잠언 31장 · 2권 182장' */
   scope_label: string;
   chapters_total: number;
+  /** 참 — 수락한 참여자(멤버)도 자기 친구를 초대할 수 있다. */
+  allow_member_invite?: boolean;
+  /** 거짓 — 이 목표 카드에 전용 채팅방을 보여 주지 않는다. */
+  enable_chat?: boolean;
 }
 
 export interface Invitation {
@@ -354,11 +362,15 @@ export interface GoalParticipant {
   completed_chapters: number;
   chapters_total: number;
   percent: number;
+  /** 이 사람을 초대한 사람 — 내가 보낸 제안만 화면에서 취소할 수 있게 한다. */
+  inviter_id?: string;
 }
 
 export interface GoalParticipants {
   goal: Goal;
   owner: PublicUser;
+  /** 목표를 만든 사람(리더) 본인의 달성률 — 팀 평균을 낼 때 쓴다. */
+  owner_progress: Pick<GoalParticipant, "completed_chapters" | "chapters_total" | "percent">;
   participants: GoalParticipant[];
 }
 

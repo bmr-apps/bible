@@ -75,7 +75,6 @@ const GREETING_MORNING: Greeting[] = [
 const GREETING_DAY: Greeting[] = [
   { ko: "잠깐 말씀 한 장 어때요?", en: "Care for one chapter?" },
   { ko: "오늘도 힘내세요", en: "Keep going today." },
-  { ko: "잠시 숨 고르기", en: "Take a quick breath." },
 ];
 
 const GREETING_EVENING: Greeting[] = [

@@ -3,11 +3,13 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError, isAdmin } from "../api/client";
 import type { QnaAnswer, QnaQuestion, QnaQuestionInput } from "../api/types";
 import { Avatar } from "../components/Avatar";
+import { MutedNotice } from "../components/MutedNotice";
 import { useToast } from "../components/Toast";
 import { useAuth } from "../auth/AuthContext";
 import { countText, formatKoDateWithDay, formatRelativeTime } from "../lib/format";
 import { ROUTES, personPath, qnaPath } from "../lib/routes";
 import { bi } from "../lib/i18n";
+import { useBoardSettings } from "../lib/boards";
 
 const MAX_TITLE = 120;
 const MAX_BODY = 3000;
@@ -56,6 +58,7 @@ function QnaAuthor({
 export function QnaPage() {
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const boards = useBoardSettings();
   const [items, setItems] = useState<QnaQuestion[]>([]);
   const [loading, setLoading] = useState(true);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -97,6 +100,7 @@ export function QnaPage() {
 
       {composerOpen && (
         <QuestionComposer
+          allowAnonymous={boards.allow_anonymous_qna}
           onCancel={() => setComposerOpen(false)}
           onDone={(created) => {
             setComposerOpen(false);
@@ -164,29 +168,38 @@ export function QnaPage() {
 
 function QuestionComposer({
   initial,
+  allowAnonymous,
   onDone,
   onCancel,
 }: {
   initial?: QnaQuestion | null;
+  /** 관리자가 성경 Q&A 의 익명 작성을 꺼 두었는지 — 끄면 익명 고르는 칸을 숨긴다. */
+  allowAnonymous: boolean;
   onDone: (question: QnaQuestion) => void;
   onCancel?: () => void;
 }) {
   const { showToast } = useToast();
+  const { me } = useAuth();
+  const muted = Boolean(me?.user.is_muted);
   const [title, setTitle] = useState(initial?.title ?? "");
   const [body, setBody] = useState(initial?.body ?? "");
   const [verseRef, setVerseRef] = useState(initial?.verse_ref ?? "");
-  // 질문은 익명이 기본 — 체크를 풀면 실명으로 올라간다.
-  const [anonymous, setAnonymous] = useState(initial ? initial.is_anonymous : true);
+  // 질문은 익명이 기본 — 체크를 풀면 실명으로 올라간다(익명을 꺼 두었으면 실명이 기본).
+  const [anonymous, setAnonymous] = useState(initial ? initial.is_anonymous : allowAnonymous);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!allowAnonymous && !initial) setAnonymous(false);
+  }, [allowAnonymous, initial]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || muted) return;
     const input: QnaQuestionInput = {
       title,
       body,
       verse_ref: verseRef,
-      is_anonymous: anonymous,
+      is_anonymous: allowAnonymous ? anonymous : Boolean(initial?.is_anonymous),
     };
     setSaving(true);
     try {
@@ -206,6 +219,8 @@ function QuestionComposer({
 
   return (
     <form className="card meditation-composer" onSubmit={(event) => void submit(event)}>
+      {muted && <MutedNotice />}
+
       <div className="meditation-composer-head">
         <strong>{initial ? "질문 고치기" : "새 질문"}</strong>
         <span className="muted small">
@@ -244,14 +259,16 @@ function QuestionComposer({
         />
       </label>
 
-      <label className="checkline">
-        <input
-          type="checkbox"
-          checked={anonymous}
-          onChange={(event) => setAnonymous(event.target.checked)}
-        />
-        <span>익명으로 묻기</span>
-      </label>
+      {allowAnonymous && (
+        <label className="checkline">
+          <input
+            type="checkbox"
+            checked={anonymous}
+            onChange={(event) => setAnonymous(event.target.checked)}
+          />
+          <span>익명으로 묻기</span>
+        </label>
+      )}
 
       <div className="gratitude-compose-foot">
         <span className="gratitude-counter">
@@ -269,7 +286,7 @@ function QuestionComposer({
           <button
             type="submit"
             className="primary-btn"
-            disabled={saving || !title.trim() || !body.trim()}
+            disabled={saving || muted || !title.trim() || !body.trim()}
           >
             {saving ? "저장 중…" : initial ? "고치기" : "질문 올리기"}
           </button>
@@ -283,6 +300,8 @@ export function QnaDetailPage() {
   const { questionId = "" } = useParams();
   const { showToast } = useToast();
   const { me } = useAuth();
+  const boards = useBoardSettings();
+  const muted = Boolean(me?.user.is_muted);
   const navigate = useNavigate();
   const [question, setQuestion] = useState<QnaQuestion | null>(null);
   const [answers, setAnswers] = useState<QnaAnswer[]>([]);
@@ -348,12 +367,16 @@ export function QnaDetailPage() {
 
   const addAnswer = async (event: FormEvent) => {
     event.preventDefault();
-    if (!question || savingAnswer) return;
+    if (!question || savingAnswer || muted) return;
     const text = draft.trim();
     if (!text) return;
     setSavingAnswer(true);
     try {
-      const answer = await api.writeAnswer(question.id, text, anonymousAnswer);
+      const answer = await api.writeAnswer(
+        question.id,
+        text,
+        boards.allow_anonymous_qna ? anonymousAnswer : false,
+      );
       setAnswers((current) => [...current, answer]);
       setQuestion({ ...question, answer_count: question.answer_count + 1 });
       setDraft("");
@@ -416,6 +439,7 @@ export function QnaDetailPage() {
           {editing ? (
             <QuestionComposer
               initial={question}
+              allowAnonymous={boards.allow_anonymous_qna}
               onCancel={() => setEditing(false)}
               onDone={(saved) => {
                 setQuestion(saved);
@@ -519,6 +543,7 @@ export function QnaDetailPage() {
             </ul>
 
             <form className="meditation-comment-form" onSubmit={(event) => void addAnswer(event)}>
+              {muted && <MutedNotice />}
               <label className="sr-only" htmlFor="qna-answer-input">
                 답변 입력
               </label>
@@ -531,14 +556,16 @@ export function QnaDetailPage() {
                 onChange={(event) => setDraft(event.target.value)}
               />
               <div className="qna-answer-foot">
-                <label className="checkline">
-                  <input
-                    type="checkbox"
-                    checked={anonymousAnswer}
-                    onChange={(event) => setAnonymousAnswer(event.target.checked)}
-                  />
-                  <span>익명으로 답하기</span>
-                </label>
+                {boards.allow_anonymous_qna && (
+                  <label className="checkline">
+                    <input
+                      type="checkbox"
+                      checked={anonymousAnswer}
+                      onChange={(event) => setAnonymousAnswer(event.target.checked)}
+                    />
+                    <span>익명으로 답하기</span>
+                  </label>
+                )}
                 <div className="gratitude-compose-actions">
                   <span className="gratitude-counter">
                     {draft.length} / {MAX_BODY}
@@ -546,7 +573,7 @@ export function QnaDetailPage() {
                   <button
                     type="submit"
                     className="primary-btn"
-                    disabled={savingAnswer || !draft.trim()}
+                    disabled={savingAnswer || muted || !draft.trim()}
                   >
                     {savingAnswer ? "남기는 중…" : "답변 남기기"}
                   </button>

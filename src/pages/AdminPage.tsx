@@ -4,12 +4,18 @@ import {
   api,
   ApiError,
   getAdminFlags,
+  getBoardSettings,
   getNavConfig,
+  getSiteBanner,
+  resetMemberNickname,
+  saveBoardSettings,
   saveNavConfig,
+  saveSiteBanner,
   setDbAdmin,
+  setMemberMuted,
   setMemberRole,
 } from "../api/client";
-import type { AdminFlag, UserSearchItem } from "../api/types";
+import type { AdminFlag, BoardSettings, SiteBanner, UserSearchItem } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { Avatar } from "../components/Avatar";
 import { useToast } from "../components/Toast";
@@ -26,13 +32,40 @@ import { ROUTES, personPath } from "../lib/routes";
 
 /**
  * 관리자 전용 화면(/admin).
+ *  · 홈 위 전체 공지 배너를 켜고 글·색을 정한다 — 모든 사용자의 홈 위에 보인다.
+ *  · 게시판별(묵상·기도·Q&A) 익명 작성을 허용할지 정한다.
  *  · 사이드바·하단 탭의 메뉴 순서를 바꾸고 숨긴다 — DB(bible.app_config)에 저장돼 모두에게 함께 적용된다.
- *  · 회원을 관리자로 지정/해제하고, 역할(학생/교사)을 직접 정한다.
+ *  · 회원을 관리자로 지정/해제하고, 역할(학생/교사)을 직접 정하며, 닉네임을 초기화하고 글쓰기를 제한한다.
  * 관리자가 아니면 안내만 보여 주고 접근을 막는다(DB 함수도 같은 기준으로 막는다).
  */
 export function AdminPage() {
   const { admin, me } = useAuth();
   const { showToast } = useToast();
+
+  // ── 홈 전체 공지 배너 ─────────────────────────────────────────────────
+  const [banner, setBanner] = useState<SiteBanner>({ enabled: false, title: "", body: "", tone: "info" });
+  const [bannerSaved, setBannerSaved] = useState<SiteBanner>({
+    enabled: false,
+    title: "",
+    body: "",
+    tone: "info",
+  });
+  const [bannerLoading, setBannerLoading] = useState(true);
+  const [bannerBusy, setBannerBusy] = useState(false);
+
+  // ── 게시판 익명 설정 ────────────────────────────────────────────────
+  const [boards, setBoards] = useState<BoardSettings>({
+    allow_anonymous_meditation: true,
+    allow_anonymous_prayer: true,
+    allow_anonymous_qna: true,
+  });
+  const [boardsSaved, setBoardsSaved] = useState<BoardSettings>({
+    allow_anonymous_meditation: true,
+    allow_anonymous_prayer: true,
+    allow_anonymous_qna: true,
+  });
+  const [boardsLoading, setBoardsLoading] = useState(true);
+  const [boardsBusy, setBoardsBusy] = useState(false);
 
   // ── 메뉴 관리 ─────────────────────────────────────────────────────────
   const [config, setConfig] = useState<NavConfig | null>(null);
@@ -78,16 +111,88 @@ export function AdminPage() {
     }
   }, []);
 
+  const loadSettings = useCallback(async () => {
+    setBannerLoading(true);
+    setBoardsLoading(true);
+    const [bannerValue, boardValue] = await Promise.all([
+      getSiteBanner().catch(() => null),
+      getBoardSettings().catch(() => null),
+    ]);
+    if (bannerValue) {
+      setBanner(bannerValue);
+      setBannerSaved(bannerValue);
+    }
+    if (boardValue) {
+      setBoards(boardValue);
+      setBoardsSaved(boardValue);
+    }
+    setBannerLoading(false);
+    setBoardsLoading(false);
+  }, []);
+
   useEffect(() => {
     if (admin !== true) return;
     void loadNav();
     void loadMembers();
-  }, [admin, loadNav, loadMembers]);
+    void loadSettings();
+  }, [admin, loadNav, loadMembers, loadSettings]);
 
   const saved = useMemo(() => normalizeNavConfig(config), [config]);
   const dirty =
     order.join(",") !== saved.order.join(",") ||
     [...hidden].sort().join(",") !== [...saved.hidden].sort().join(",");
+
+  const bannerDirty =
+    banner.enabled !== bannerSaved.enabled ||
+    banner.title !== bannerSaved.title ||
+    banner.body !== bannerSaved.body ||
+    banner.tone !== bannerSaved.tone;
+  const bannerBlank = banner.enabled && !banner.title.trim() && !banner.body.trim();
+
+  const boardsDirty =
+    boards.allow_anonymous_meditation !== boardsSaved.allow_anonymous_meditation ||
+    boards.allow_anonymous_prayer !== boardsSaved.allow_anonymous_prayer ||
+    boards.allow_anonymous_qna !== boardsSaved.allow_anonymous_qna;
+
+  const saveBanner = async () => {
+    if (bannerBusy) return;
+    setBannerBusy(true);
+    try {
+      const next = await saveSiteBanner(banner);
+      setBanner(next);
+      setBannerSaved(next);
+      showToast(
+        next.enabled
+          ? bi("공지 배너를 켰어요. 모두의 홈 위에 보여요.", "Announcement banner is on for everyone's home.")
+          : bi("공지 배너를 껐어요.", "Announcement banner is off."),
+      );
+    } catch (caught) {
+      showToast(
+        caught instanceof ApiError ? caught.message : bi("공지 배너를 저장하지 못했어요.", "Couldn't save the banner."),
+        { tone: "error" },
+      );
+    } finally {
+      setBannerBusy(false);
+    }
+  };
+
+  const saveBoards = async () => {
+    if (boardsBusy) return;
+    setBoardsBusy(true);
+    try {
+      const next = await saveBoardSettings(boards);
+      setBoards(next);
+      setBoardsSaved(next);
+      showToast(bi("익명 설정을 저장했어요.", "Anonymous settings saved."));
+    } catch (caught) {
+      showToast(
+        caught instanceof ApiError ? caught.message : bi("익명 설정을 저장하지 못했어요.", "Couldn't save anonymous settings."),
+        { tone: "error" },
+      );
+    } finally {
+      setBoardsBusy(false);
+    }
+  };
 
   const move = (index: number, delta: number) => {
     setOrder((current) => {
@@ -196,6 +301,57 @@ export function AdminPage() {
     }
   };
 
+  const changeMute = async (member: UserSearchItem, muted: boolean) => {
+    setBusyId(member.id);
+    try {
+      const next = await setMemberMuted(member.id, muted);
+      setFlags((current) => {
+        const map = new Map(current);
+        const flag = map.get(member.id);
+        if (flag) map.set(member.id, { ...flag, is_muted: next });
+        return map;
+      });
+      showToast(
+        next
+          ? bi(
+              `${member.display_name}님의 글쓰기를 제한했어요. 읽기와 읽기표 체크는 그대로 할 수 있어요.`,
+              `${member.display_name} can no longer post. Reading and checklist stay open.`,
+            )
+          : bi(`${member.display_name}님의 글쓰기 제한을 풀었어요.`, `${member.display_name} can post again.`),
+      );
+    } catch (caught) {
+      showToast(
+        caught instanceof ApiError ? caught.message : bi("글쓰기 제한을 바꾸지 못했어요.", "Couldn't change posting rights."),
+        { tone: "error" },
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const resetNickname = async (member: UserSearchItem) => {
+    setBusyId(member.id);
+    try {
+      await resetMemberNickname(member.id);
+      setMembers((current) =>
+        (current ?? []).map((item) => (item.id === member.id ? { ...item, nickname: null } : item)),
+      );
+      showToast(
+        bi(
+          `${member.display_name}님의 닉네임을 지웠어요. 이제 성명으로 보여요.`,
+          `${member.display_name}'s nickname was cleared. Their name shows instead.`,
+        ),
+      );
+    } catch (caught) {
+      showToast(
+        caught instanceof ApiError ? caught.message : bi("닉네임을 초기화하지 못했어요.", "Couldn't reset the nickname."),
+        { tone: "error" },
+      );
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const needle = query.trim();
   const shownMembers = useMemo(() => {
     const list = members ?? [];
@@ -255,8 +411,8 @@ export function AdminPage() {
           <h1>{bi("관리자", "Admin")}</h1>
           <p className="page-copy">
             {bi(
-              "메뉴 순서·표시와 회원 역할을 관리해요.",
-              "Manage menu order, visibility, and member roles.",
+              "홈 공지·게시판 익명 설정과 메뉴·회원을 관리해요.",
+              "Manage the home banner, anonymous posting, menus, and members.",
             )}
           </p>
         </div>
@@ -264,6 +420,131 @@ export function AdminPage() {
           {bi("멤버 보기", "See members")}
         </Link>
       </div>
+
+      <section className="card panel" aria-label={bi("홈 전체 공지 배너", "Home announcement banner")}>
+        <div className="panel-head">
+          <div>
+            <h2>{bi("홈 전체 공지 배너", "Home announcement banner")}</h2>
+            <p className="muted small">
+              {bi(
+                "켜면 모든 사용자의 홈 화면 맨 위에 이 글이 보여요. 끄면 바로 사라져요.",
+                "When on, everyone sees this at the top of their home screen. Turning it off hides it.",
+              )}
+            </p>
+          </div>
+          {bannerDirty && <span className="chip subtle">{bi("저장 전", "Unsaved")}</span>}
+        </div>
+
+        {bannerLoading ? (
+          <p className="muted">{bi("불러오는 중…", "Loading…")}</p>
+        ) : (
+          <div className="admin-form">
+            <div className="admin-switch-row">
+              <label className="admin-hide" title={bi("홈 위 공지 배너를 켜거나 꺼요.", "Turn the home banner on or off.")}>
+                <input
+                  type="checkbox"
+                  checked={banner.enabled}
+                  onChange={(event) => setBanner((current) => ({ ...current, enabled: event.target.checked }))}
+                />
+                <span className="switch" aria-hidden="true" />
+                <span className="admin-hide-label">
+                  {banner.enabled ? bi("켜짐", "On") : bi("꺼짐", "Off")}
+                </span>
+              </label>
+              <span className="muted small">
+                {banner.enabled
+                  ? bi("지금 홈 위에 보이고 있어요.", "It's showing on home now.")
+                  : bi("지금은 홈에 보이지 않아요.", "It's hidden on home now.")}
+              </span>
+            </div>
+
+            <label className="meditation-field">
+              <span>{bi("제목", "Title")}</span>
+              <input
+                value={banner.title}
+                maxLength={80}
+                placeholder={bi("예) 겨울방학 성경 읽기 안내", "e.g. Winter break reading notice")}
+                onChange={(event) => setBanner((current) => ({ ...current, title: event.target.value }))}
+              />
+            </label>
+
+            <label className="meditation-field">
+              <span>{bi("내용", "Message")}</span>
+              <textarea
+                value={banner.body}
+                maxLength={300}
+                rows={3}
+                placeholder={bi(
+                  "모두에게 알릴 내용을 적어 주세요. 줄을 바꿔도 그대로 보여요.",
+                  "Write what everyone should know. Line breaks are kept.",
+                )}
+                onChange={(event) => setBanner((current) => ({ ...current, body: event.target.value }))}
+              />
+            </label>
+
+            <div className="admin-tone-row">
+              <span>{bi("배너 색", "Banner color")}</span>
+              <div className="seg" role="group" aria-label={bi("배너 색", "Banner color")}>
+                {(
+                  [
+                    { key: "info", ko: "안내", en: "Info" },
+                    { key: "warm", ko: "따뜻한 소식", en: "Warm" },
+                    { key: "alert", ko: "꼭 봐야 할 일", en: "Important" },
+                  ] as const
+                ).map((tone) => (
+                  <button
+                    key={tone.key}
+                    type="button"
+                    className={`seg-btn${banner.tone === tone.key ? " active" : ""}`}
+                    aria-pressed={banner.tone === tone.key}
+                    onClick={() => setBanner((current) => ({ ...current, tone: tone.key }))}
+                  >
+                    {bi(tone.ko, tone.en)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {(banner.enabled || banner.title.trim() || banner.body.trim()) && (
+              <div>
+                <p className="muted small">{bi("홈에서 보이는 모습", "How it looks on home")}</p>
+                <div className={`site-banner tone-${banner.tone}`}>
+                  <span className="site-banner-mark" aria-hidden="true">
+                    {banner.tone === "alert" ? "❗" : banner.tone === "warm" ? "🌷" : "📢"}
+                  </span>
+                  <div className="site-banner-text">
+                    {banner.title.trim() ? (
+                      <strong>{banner.title}</strong>
+                    ) : (
+                      <strong className="muted">{bi("제목 없음", "No title")}</strong>
+                    )}
+                    {banner.body.trim() && <p>{banner.body}</p>}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="admin-actions">
+              <button
+                type="button"
+                className="primary-btn"
+                onClick={() => void saveBanner()}
+                disabled={!bannerDirty || bannerBusy || bannerBlank}
+              >
+                {bannerBusy ? bi("저장하는 중…", "Saving…") : bi("저장", "Save")}
+              </button>
+              {bannerBlank && (
+                <span className="muted small">
+                  {bi(
+                    "배너를 켜려면 제목이나 내용을 적어 주세요.",
+                    "Write a title or message to turn the banner on.",
+                  )}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
 
       <section className="card panel" aria-label={bi("메뉴 관리", "Menu settings")}>
         <div className="panel-head">
@@ -360,6 +641,71 @@ export function AdminPage() {
         </div>
       </section>
 
+      <section className="card panel" aria-label={bi("게시판 익명 설정", "Anonymous posting settings")}>
+        <div className="panel-head">
+          <div>
+            <h2>{bi("게시판 익명 설정", "Anonymous posting")}</h2>
+            <p className="muted small">
+              {bi(
+                "끄면 그 게시판에서는 익명으로 쓰지 못하고 실명으로만 올라가요. 이미 올라온 익명 글은 그대로 남아요.",
+                "When off, that board takes real names only. Anonymous posts already made stay as they are.",
+              )}
+            </p>
+          </div>
+          {boardsDirty && <span className="chip subtle">{bi("저장 전", "Unsaved")}</span>}
+        </div>
+
+        {boardsLoading ? (
+          <p className="muted">{bi("불러오는 중…", "Loading…")}</p>
+        ) : (
+          <>
+            <ul className="admin-board-list">
+              {(
+                [
+                  { key: "allow_anonymous_meditation", ko: "묵상 나눔", en: "Meditation" },
+                  { key: "allow_anonymous_prayer", ko: "기도 나눔", en: "Prayer" },
+                  { key: "allow_anonymous_qna", ko: "성경 Q&A", en: "Bible Q&A" },
+                ] as const
+              ).map((board) => {
+                const allowed = boards[board.key];
+                return (
+                  <li key={board.key} className="admin-board-row">
+                    <span className="admin-board-name">{bi(board.ko, board.en)}</span>
+                    <label
+                      className="admin-hide"
+                      title={bi("익명 작성을 허용하거나 막아요.", "Allow or block anonymous posts.")}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={allowed}
+                        onChange={(event) =>
+                          setBoards((current) => ({ ...current, [board.key]: event.target.checked }))
+                        }
+                      />
+                      <span className="switch" aria-hidden="true" />
+                      <span className="admin-hide-label">
+                        {allowed ? bi("익명 허용", "Anonymous") : bi("실명만", "Real name only")}
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="admin-actions">
+              <button
+                type="button"
+                className="primary-btn"
+                onClick={() => void saveBoards()}
+                disabled={!boardsDirty || boardsBusy}
+              >
+                {boardsBusy ? bi("저장하는 중…", "Saving…") : bi("저장", "Save")}
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+
       <section className="card panel" aria-label={bi("관리자·역할 관리", "Admins and roles")}>
         <div className="panel-head">
           <div>
@@ -430,6 +776,9 @@ export function AdminPage() {
                         {flag?.role_manual && (
                           <span className="chip subtle">{bi("직접 지정", "Set by admin")}</span>
                         )}
+                        {flag?.is_muted && (
+                          <span className="chip subtle">{bi("글쓰기 제한", "Muted")}</span>
+                        )}
                       </div>
                       <p className="muted small">
                         {member.role === "teacher" || member.role === "admin"
@@ -483,6 +832,36 @@ export function AdminPage() {
                           {bi("관리자 지정", "Make admin")}
                         </button>
                       )}
+                      {member.nickname && (
+                        <button
+                          type="button"
+                          className="text-btn"
+                          onClick={() => void resetNickname(member)}
+                          disabled={busy}
+                        >
+                          {bi("닉네임 초기화", "Reset nickname")}
+                        </button>
+                      )}
+                      {!isMe &&
+                        (flag?.is_muted ? (
+                          <button
+                            type="button"
+                            className="text-btn"
+                            onClick={() => void changeMute(member, false)}
+                            disabled={busy}
+                          >
+                            {bi("제한 해제", "Unmute")}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="text-btn danger"
+                            onClick={() => void changeMute(member, true)}
+                            disabled={busy}
+                          >
+                            {bi("글쓰기 제한", "Mute")}
+                          </button>
+                        ))}
                     </div>
                   </li>
                 );

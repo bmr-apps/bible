@@ -7,6 +7,7 @@ import { APP_VERSION } from '../lib/settings';
 import { cohortsOf } from '../lib/cohort';
 import type {
   AdminFlag,
+  BoardSettings,
   Book,
   BookBulk,
   BookList,
@@ -61,6 +62,7 @@ import type {
   QnaQuestionDetail,
   QnaQuestionInput,
   QnaQuestionList,
+  SiteBanner,
   User,
   UserCard,
   UserList,
@@ -196,6 +198,7 @@ type ProfileRow = {
   role: string;
   checklist_visibility: string;
   hide_follow_counts: boolean;
+  is_muted: boolean;
   is_active: boolean;
   created_at: string;
   last_login_at: string | null;
@@ -282,6 +285,7 @@ function userOut(row: ProfileRow): User {
     role: row.role,
     checklist_visibility: row.checklist_visibility,
     hide_follow_counts: Boolean(row.hide_follow_counts),
+    is_muted: Boolean(row.is_muted),
     is_active: row.is_active,
     created_at: row.created_at,
     last_login_at: row.last_login_at,
@@ -823,7 +827,13 @@ export const api = {
   async listMembers(query?: string): Promise<UserList> {
     const user = await authUser();
     // 전체 회원 목록에는 나도 함께 보여 준다(내 줄은 화면에서 '(나)' 로 표시).
-    let request = db.from('profiles').select('*').eq('is_active', true);
+    // 글쓰기 제한(is_muted)은 관리자 화면에만 필요한 값이라 여기서 내려보내지 않는다(admin_flags 가 따로 준다).
+    let request = db
+      .from('profiles')
+      .select(
+        'user_id, email, display_name, nickname, avatar_url, role, checklist_visibility, hide_follow_counts, is_active, created_at, last_login_at',
+      )
+      .eq('is_active', true);
     const needle = (query ?? '').trim();
     if (needle) request = request.ilike('display_name', `%${needle}%`);
     const { data, error } = await request.order('display_name', { ascending: true }).limit(300);
@@ -2625,6 +2635,7 @@ export async function getAdminFlags(): Promise<AdminFlag[]> {
     is_builtin_admin: boolean;
     is_db_admin: boolean;
     role_manual: boolean;
+    is_muted: boolean;
   };
   return ((data ?? []) as Row[]).map((row) => ({
     user_id: row.m_user_id,
@@ -2632,7 +2643,91 @@ export async function getAdminFlags(): Promise<AdminFlag[]> {
     is_builtin_admin: Boolean(row.is_builtin_admin),
     is_db_admin: Boolean(row.is_db_admin),
     role_manual: Boolean(row.role_manual),
+    is_muted: Boolean(row.is_muted),
   }));
+}
+
+/** 회원 닉네임을 비워 성명 표시로 되돌린다(관리자만). */
+export async function resetMemberNickname(userId: string): Promise<string> {
+  const { data, error } = await db.rpc('reset_member_nickname', { p_user: userId });
+  if (error) fail(error, '닉네임을 초기화하지 못했어요.');
+  return typeof data === 'string' ? data : '';
+}
+
+/** 회원 글쓰기를 제한하거나 풀어 준다(관리자만, 자기 자신은 제한할 수 없다). */
+export async function setMemberMuted(userId: string, muted: boolean): Promise<boolean> {
+  const { data, error } = await db.rpc('set_member_muted', { p_user: userId, p_muted: muted });
+  if (error) fail(error, '글쓰기 제한을 바꾸지 못했어요.');
+  return Boolean(data);
+}
+
+// ── 홈 전체 공지 배너 · 게시판 익명 설정(app_config) ──────────────────
+
+const DEFAULT_BANNER: SiteBanner = { enabled: false, title: '', body: '', tone: 'info' };
+const DEFAULT_BOARDS: BoardSettings = {
+  allow_anonymous_meditation: true,
+  allow_anonymous_prayer: true,
+  allow_anonymous_qna: true,
+};
+
+function bannerOut(value: unknown): SiteBanner {
+  if (!value || typeof value !== 'object') return { ...DEFAULT_BANNER };
+  const row = value as { enabled?: unknown; title?: unknown; body?: unknown; tone?: unknown };
+  const tone = row.tone === 'warm' || row.tone === 'alert' || row.tone === 'info' ? row.tone : 'info';
+  return {
+    enabled: row.enabled === true,
+    title: typeof row.title === 'string' ? row.title : '',
+    body: typeof row.body === 'string' ? row.body : '',
+    tone,
+  };
+}
+
+/** 홈 화면 위 전체 공지 배너 — 저장값이 없으면 꺼진 상태. */
+export async function getSiteBanner(): Promise<SiteBanner> {
+  const { data, error } = await db.rpc('site_banner_config');
+  if (error) return { ...DEFAULT_BANNER };
+  return bannerOut(data);
+}
+
+/** 공지 배너를 저장한다(관리자만). 저장된 값을 돌려받는다. */
+export async function saveSiteBanner(input: SiteBanner): Promise<SiteBanner> {
+  const { data, error } = await db.rpc('save_site_banner', {
+    p_enabled: input.enabled,
+    p_title: input.title,
+    p_body: input.body,
+    p_tone: input.tone,
+  });
+  if (error) fail(error, '공지 배너를 저장하지 못했어요.');
+  return bannerOut(data);
+}
+
+/** 게시판별 익명 작성 허용 여부 — 저장값이 없으면 모두 허용. */
+export async function getBoardSettings(): Promise<BoardSettings> {
+  const { data, error } = await db.rpc('board_settings_config');
+  if (error || !data || typeof data !== 'object') return { ...DEFAULT_BOARDS };
+  const row = data as Record<string, unknown>;
+  return {
+    allow_anonymous_meditation: row.allow_anonymous_meditation !== false,
+    allow_anonymous_prayer: row.allow_anonymous_prayer !== false,
+    allow_anonymous_qna: row.allow_anonymous_qna !== false,
+  };
+}
+
+/** 게시판별 익명 작성 허용 여부를 저장한다(관리자만). */
+export async function saveBoardSettings(settings: BoardSettings): Promise<BoardSettings> {
+  const { data, error } = await db.rpc('save_board_settings', {
+    p_meditation: settings.allow_anonymous_meditation,
+    p_prayer: settings.allow_anonymous_prayer,
+    p_qna: settings.allow_anonymous_qna,
+  });
+  if (error) fail(error, '익명 설정을 저장하지 못했어요.');
+  if (!data || typeof data !== 'object') return { ...settings };
+  const row = data as Record<string, unknown>;
+  return {
+    allow_anonymous_meditation: row.allow_anonymous_meditation !== false,
+    allow_anonymous_prayer: row.allow_anonymous_prayer !== false,
+    allow_anonymous_qna: row.allow_anonymous_qna !== false,
+  };
 }
 
 /** DB 관리자로 지정하거나 해제한다(관리자만, 자기 자신은 스스로 해제할 수 없다). */

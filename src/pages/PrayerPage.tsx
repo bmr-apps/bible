@@ -3,11 +3,13 @@ import { Link } from "react-router-dom";
 import { api, ApiError, isAdmin } from "../api/client";
 import type { PrayerInput, PrayerRequest } from "../api/types";
 import { Avatar } from "../components/Avatar";
+import { MutedNotice } from "../components/MutedNotice";
 import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
 import { countText, formatRelativeTime } from "../lib/format";
 import { personPath } from "../lib/routes";
 import { tpl, bi } from "../lib/i18n";
+import { useBoardSettings } from "../lib/boards";
 
 const MAX_BODY = 1500;
 /** 카드에서 접어 보여 주는 길이 — 이보다 길면 '더보기'가 붙는다. */
@@ -66,6 +68,7 @@ function PrayerAuthor({ prayer }: { prayer: PrayerRequest }) {
 export function PrayerPage() {
   const { me } = useAuth();
   const { showToast } = useToast();
+  const boards = useBoardSettings();
   const [items, setItems] = useState<PrayerRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -243,6 +246,7 @@ export function PrayerPage() {
       {editing && (
         <PrayerComposer
           initial={editing}
+          allowAnonymous={boards.allow_anonymous_prayer}
           onCancel={() => setEditing(null)}
           onDone={(saved) => {
             setItems((current) => current.map((row) => (row.id === saved.id ? saved : row)));
@@ -253,6 +257,7 @@ export function PrayerPage() {
 
       {!editing && composerOpen && (
         <PrayerComposer
+          allowAnonymous={boards.allow_anonymous_prayer}
           onDone={(created) => {
             setItems((current) => [created, ...current]);
             setComposerOpen(false);
@@ -403,22 +408,34 @@ export function PrayerPage() {
 /** 새 기도제목 쓰기 · 고치기 — 제목과 내용을 나누지 않고 한 칸에 적는다. */
 function PrayerComposer({
   initial,
+  allowAnonymous,
   onDone,
   onCancel,
 }: {
   initial?: PrayerRequest | null;
+  /** 관리자가 기도 나눔의 익명 작성을 꺼 두었는지 — 끄면 익명 고르는 칸을 숨긴다. */
+  allowAnonymous: boolean;
   onDone: (prayer: PrayerRequest) => void;
   onCancel?: () => void;
 }) {
   const { showToast } = useToast();
+  const { me } = useAuth();
+  const muted = Boolean(me?.user.is_muted);
   const [text, setText] = useState(initial ? prayerText(initial) : "");
   const [anonymous, setAnonymous] = useState(initial?.is_anonymous ?? false);
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    if (!allowAnonymous && !initial) setAnonymous(false);
+  }, [allowAnonymous, initial]);
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving) return;
-    const input: PrayerInput = { body: text, is_anonymous: anonymous };
+    if (saving || muted) return;
+    const input: PrayerInput = {
+      body: text,
+      is_anonymous: allowAnonymous ? anonymous : Boolean(initial?.is_anonymous),
+    };
     setSaving(true);
     try {
       const saved = initial
@@ -441,12 +458,16 @@ function PrayerComposer({
 
   return (
     <form className="card meditation-composer" onSubmit={(event) => void submit(event)}>
+      {muted && <MutedNotice />}
+
       <div className="meditation-composer-head">
         <strong>{initial ? "기도제목 고치기" : "새 기도제목"}</strong>
         <span className="muted small">
           {anonymous
             ? "익명으로 올라가요 — 다른 사람에게 내 이름이 보이지 않아요"
-            : "별무리 학교 식구 모두에게 보여요"}
+            : allowAnonymous
+              ? "별무리 학교 식구 모두에게 보여요"
+              : bi("지금은 익명으로 올릴 수 없어 내 이름으로 올라가요", "Anonymous posts are off right now — this shows your name")}
         </span>
       </div>
 
@@ -461,14 +482,16 @@ function PrayerComposer({
         />
       </label>
 
-      <label className="checkline">
-        <input
-          type="checkbox"
-          checked={anonymous}
-          onChange={(event) => setAnonymous(event.target.checked)}
-        />
-        <span>익명으로 올리기</span>
-      </label>
+      {allowAnonymous && (
+        <label className="checkline">
+          <input
+            type="checkbox"
+            checked={anonymous}
+            onChange={(event) => setAnonymous(event.target.checked)}
+          />
+          <span>익명으로 올리기</span>
+        </label>
+      )}
 
       <div className="gratitude-compose-foot">
         <span className="gratitude-counter">
@@ -480,7 +503,7 @@ function PrayerComposer({
               취소
             </button>
           )}
-          <button type="submit" className="primary-btn" disabled={saving || !text.trim()}>
+          <button type="submit" className="primary-btn" disabled={saving || muted || !text.trim()}>
             {saving ? "저장 중…" : initial ? "고치기" : "나누기"}
           </button>
         </div>

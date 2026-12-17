@@ -5764,3 +5764,183 @@ html[data-theme="night"] .content {
     justify-content: flex-start;
   }
 }
+
+/* ── 홈 상단 전체 공지 배너 — 관리자 화면(/admin)에서 켜고 끈다 ──────────── */
+.site-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 12px 15px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper-2);
+  box-shadow: var(--shadow);
+}
+
+.site-banner-mark {
+  font-size: 16px;
+  line-height: 1.35;
+  flex-shrink: 0;
+}
+
+.site-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.site-banner-text strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.site-banner-text p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  white-space: pre-line;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.site-banner.tone-info {
+  background: var(--blue);
+  border-color: var(--blue-ink);
+}
+
+.site-banner.tone-info strong {
+  color: var(--blue-ink);
+}
+
+.site-banner.tone-warm {
+  background: var(--gold);
+  border-color: var(--gold-ink);
+}
+
+.site-banner.tone-warm strong {
+  color: var(--gold-ink);
+}
+
+.site-banner.tone-alert {
+  background: var(--danger-tint);
+  border-color: var(--danger);
+}
+
+.site-banner.tone-alert strong {
+  color: var(--danger);
+}
+
+/* ── 관리자 화면의 새 설정 칸(공지 배너·익명 설정) ───────────────────────── */
+.admin-form {
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.admin-form-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+
+.admin-form .meditation-field {
+  flex: 1 1 220px;
+}
+
+.admin-form .meditation-field textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--ch-bg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink);
+  resize: vertical;
+}
+
+.admin-form .meditation-field textarea:focus {
+  outline: none;
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px var(--green-tint);
+}
+
+.admin-switch-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-switch-row .admin-hide {
+  font-size: 12.5px;
+}
+
+.admin-tone-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.admin-board-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.admin-board-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper-2);
+}
+
+.admin-board-name {
+  flex: 1 1 140px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* 글쓰기 제한 안내 — 작성 칸 위에 붙는다. */
+.muted-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--danger-tint);
+  color: var(--danger);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* 1:1 메시지 입력칸은 한 줄 가로 배치라, 제한 안내가 들어오면 아랫줄로 내린다. */
+.composer {
+  flex-wrap: wrap;
+}
+
+.composer .muted-notice {
+  flex: 1 1 100%;
+}

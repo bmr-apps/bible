@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, ApiError } from "../api/client";
-import type { Completion, TodayCheers, UserCard } from "../api/types";
+import { api, ApiError, getSiteBanner } from "../api/client";
+import type { Completion, SiteBanner, TodayCheers, UserCard } from "../api/types";
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
 import { useAuth } from "../auth/AuthContext";
@@ -32,6 +32,8 @@ export function HomePage() {
   const [friends, setFriends] = useState<UserCard[]>([]);
   const [cheers, setCheers] = useState<TodayCheers | null>(null);
   const [cheeringId, setCheeringId] = useState<string | null>(null);
+  // 홈 맨 위 전체 공지 배너 — 관리자가 켜 두었을 때만 보인다.
+  const [banner, setBanner] = useState<SiteBanner | null>(null);
   // 인사말은 화면에 들어올 때 한 번만 뽑는다 — 다시 그려져도 문장이 바뀌지 않고, 새로고침하면 바뀐다.
   const [hello] = useState(() => greeting());
 
@@ -69,6 +71,18 @@ export function HomePage() {
     };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    getSiteBanner()
+      .then((value) => {
+        if (!cancelled) setBanner(value);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const sendCheer = async (friend: UserCard) => {
     if (cheeringId) return;
     setCheeringId(friend.id);
@@ -94,6 +108,22 @@ export function HomePage() {
 
   return (
     <div className="page">
+      {banner && banner.enabled && (banner.title.trim() || banner.body.trim()) && (
+        <section
+          className={`site-banner tone-${banner.tone}`}
+          role="status"
+          aria-label={bi("전체 공지", "Announcement")}
+        >
+          <span className="site-banner-mark" aria-hidden="true">
+            {banner.tone === "alert" ? "❗" : banner.tone === "warm" ? "🌷" : "📢"}
+          </span>
+          <div className="site-banner-text">
+            {banner.title.trim() && <strong>{banner.title}</strong>}
+            {banner.body.trim() && <p>{banner.body}</p>}
+          </div>
+        </section>
+      )}
+
       <div className="page-head">
         <div>
           <p className="eyebrow">{formatKoDateWithDay(todayIso())}</p>

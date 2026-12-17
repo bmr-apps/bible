@@ -4,6 +4,8 @@ import { api, ApiError } from "../api/client";
 import type { Conversation, MessageList } from "../api/types";
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
+import { MutedNotice } from "../components/MutedNotice";
+import { useAuth } from "../auth/AuthContext";
 import { formatRelativeTime } from "../lib/format";
 import { ROUTES, messagePath, personPath } from "../lib/routes";
 import { bi, tpl } from "../lib/i18n";
@@ -11,6 +13,8 @@ import { bi, tpl } from "../lib/i18n";
 export function MessagesPage() {
   const { conversationId } = useParams();
   const { showToast } = useToast();
+  const { me } = useAuth();
+  const muted = Boolean(me?.user.is_muted);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [thread, setThread] = useState<MessageList | null>(null);
   const [loadingList, setLoadingList] = useState(true);
@@ -83,7 +87,7 @@ export function MessagesPage() {
   const send = async (event: FormEvent) => {
     event.preventDefault();
     const body = draft.trim();
-    if (!body || !conversationId) return;
+    if (!body || !conversationId || muted) return;
     setSending(true);
     try {
       const message = await api.sendMessage(conversationId, body);
@@ -227,6 +231,7 @@ export function MessagesPage() {
             </div>
 
             <form className="composer" onSubmit={(event) => void send(event)}>
+              {muted && <MutedNotice />}
               <label className="sr-only" htmlFor="message-input">
                 메시지 입력
               </label>
@@ -239,7 +244,7 @@ export function MessagesPage() {
                 placeholder="짧은 응원을 남겨 보세요"
                 autoComplete="off"
               />
-              <button type="submit" className="primary-btn" disabled={sending || !draft.trim()}>
+              <button type="submit" className="primary-btn" disabled={sending || muted || !draft.trim()}>
                 {sending ? "보내는 중…" : "보내기"}
               </button>
             </form>

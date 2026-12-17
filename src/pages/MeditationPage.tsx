@@ -17,6 +17,8 @@ import type {
 import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
+import { MutedNotice } from "../components/MutedNotice";
+import { useBoardSettings } from "../lib/boards";
 import {
   chapterHref,
   chapterLabel,
@@ -232,6 +234,7 @@ function MeditationAuthor({ post, detail = false }: { post: MeditationPost; deta
 export function MeditationPage() {
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const boards = useBoardSettings();
 
   const [posts, setPosts] = useState<MeditationPost[]>([]);
   const [loading, setLoading] = useState(true);
@@ -334,6 +337,7 @@ export function MeditationPage() {
 
       {(composerOpen || (!loading && posts.length === 0)) && (
         <MeditationComposer
+          allowAnonymous={boards.allow_anonymous_meditation}
           onDone={(created) => {
             setComposerOpen(false);
             navigate(meditationPath(created.id));
@@ -445,10 +449,14 @@ type ComposerProps = {
   onDone: (post: MeditationPost) => void;
   onCancel?: () => void;
   submitLabel?: string;
+  /** 관리자가 묵상 나눔의 익명 작성을 꺼 두었는지 — 끄면 익명 고르는 칸을 숨긴다. */
+  allowAnonymous: boolean;
 };
 
-function MeditationComposer({ initial, onDone, onCancel, submitLabel }: ComposerProps) {
+function MeditationComposer({ initial, onDone, onCancel, submitLabel, allowAnonymous }: ComposerProps) {
   const { showToast } = useToast();
+  const { me } = useAuth();
+  const muted = Boolean(me?.user.is_muted);
   const [bookId, setBookId] = useState(initial?.book_id ?? "");
   const [chapter, setChapter] = useState<string>(
     initial?.chapter_number ? String(initial.chapter_number) : "",
@@ -469,6 +477,11 @@ function MeditationComposer({ initial, onDone, onCancel, submitLabel }: Composer
 
   const book = BOOKS.find((item) => item.id === bookId) ?? null;
   const chapters = book ? Array.from({ length: book.chapter_count }, (_, i) => i + 1) : [];
+
+  // 익명 작성을 꺼 두었을 때 — 새 글은 실명으로만 올라간다(이미 쓴 익명 글을 고칠 때는 그대로 둔다).
+  useEffect(() => {
+    if (!allowAnonymous && !initial) setIsAnonymous(false);
+  }, [allowAnonymous, initial]);
 
   // 고른 장의 절 개수를 알려면 본문을 한 번 읽어야 한다(정적 JSON 이라 빠르다).
   useEffect(() => {
@@ -512,7 +525,7 @@ function MeditationComposer({ initial, onDone, onCancel, submitLabel }: Composer
       verse_start: bookId && chapter && verseStart ? Number(verseStart) : null,
       verse_end: bookId && chapter && verseStart ? Number(verseEnd || verseStart) : null,
       is_private: isPrivate,
-      is_anonymous: isPrivate ? false : isAnonymous,
+      is_anonymous: isPrivate ? false : allowAnonymous ? isAnonymous : Boolean(initial?.is_anonymous),
     };
     setSaving(true);
     try {
@@ -549,6 +562,8 @@ function MeditationComposer({ initial, onDone, onCancel, submitLabel }: Composer
         </span>
       </div>
 
+      {muted && <MutedNotice />}
+
       <div className="meditation-visibility">
         <div className="seg" role="group" aria-label="공개 범위">
           <button
@@ -573,22 +588,29 @@ function MeditationComposer({ initial, onDone, onCancel, submitLabel }: Composer
             🔒 나만 보기
           </button>
         </div>
-        <label className="checkline">
-          <input
-            type="checkbox"
-            checked={isPrivate ? false : isAnonymous}
-            disabled={isPrivate}
-            onChange={(event) => setIsAnonymous(event.target.checked)}
-          />
-          <span>익명으로 올리기</span>
-        </label>
+        {allowAnonymous && (
+          <label className="checkline">
+            <input
+              type="checkbox"
+              checked={isPrivate ? false : isAnonymous}
+              disabled={isPrivate}
+              onChange={(event) => setIsAnonymous(event.target.checked)}
+            />
+            <span>익명으로 올리기</span>
+          </label>
+        )}
       </div>
       <p className="muted small">
         {isPrivate
           ? "나만 보기 글은 내 화면에만 보이고, 관리자를 포함한 다른 사람에게는 보이지 않아요."
           : isAnonymous
             ? "익명 글은 작성자 이름 대신 '익명'으로 보여요. 실제 이름은 시스템 관리자에게만 보여요."
-            : "전체 공개 글은 별무리 학교 식구 모두가 읽을 수 있어요."}
+            : allowAnonymous
+              ? "전체 공개 글은 별무리 학교 식구 모두가 읽을 수 있어요."
+              : bi(
+                  "지금은 익명으로 올릴 수 없어 실명으로 올라가요.",
+                  "Anonymous posts are off right now, so this goes up under your name.",
+                )}
       </p>
 
       <div className="meditation-verse-row">
@@ -737,7 +759,7 @@ function MeditationComposer({ initial, onDone, onCancel, submitLabel }: Composer
           <button
             type="submit"
             className="primary-btn"
-            disabled={saving || !title.trim() || !body.trim()}
+            disabled={saving || muted || !title.trim() || !body.trim()}
           >
             {saving ? "저장 중…" : (submitLabel ?? (initial ? "고치기" : "올리기"))}
           </button>
@@ -751,6 +773,8 @@ export function MeditationDetailPage() {
   const { postId = "" } = useParams();
   const { me } = useAuth();
   const { showToast } = useToast();
+  const boards = useBoardSettings();
+  const muted = Boolean(me?.user.is_muted);
   // 관리자는 남의 묵상도 지울 수 있다.
   const [staff, setStaff] = useState(false);
   const navigate = useNavigate();
@@ -908,6 +932,7 @@ export function MeditationDetailPage() {
           {editing ? (
             <MeditationComposer
               initial={post}
+              allowAnonymous={boards.allow_anonymous_meditation}
               onCancel={() => setEditing(false)}
               onDone={(saved) => {
                 setEditing(false);
@@ -1022,6 +1047,7 @@ export function MeditationDetailPage() {
             </ul>
 
             <form className="meditation-comment-form" onSubmit={(event) => void addComment(event)}>
+              {muted && <MutedNotice />}
               <label className="sr-only" htmlFor="meditation-comment-input">
                 댓글 입력
               </label>
@@ -1040,7 +1066,7 @@ export function MeditationDetailPage() {
                 <button
                   type="submit"
                   className="primary-btn"
-                  disabled={savingComment || !commentDraft.trim()}
+                  disabled={savingComment || muted || !commentDraft.trim()}
                 >
                   {savingComment ? "남기는 중…" : "댓글 남기기"}
                 </button>

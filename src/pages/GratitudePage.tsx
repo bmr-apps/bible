@@ -18,6 +18,7 @@ import type {
 import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
+import { MutedNotice } from "../components/MutedNotice";
 import { countText, formatKoDateWithDay } from "../lib/format";
 import { tpl, bi } from "../lib/i18n";
 
@@ -56,6 +57,7 @@ type RankDialog = {
 export function GratitudePage() {
   const { me } = useAuth();
   const { showToast } = useToast();
+  const muted = Boolean(me?.user.is_muted);
   const location = useLocation();
   const navigate = useNavigate();
   const challengeView = location.pathname.replace(/\/+$/, "").endsWith("/challenge");
@@ -223,7 +225,7 @@ export function GratitudePage() {
 
   const submit = async () => {
     const body = draft.trim();
-    if (!body || submitting) return;
+    if (!body || submitting || muted) return;
     setSubmitting(true);
     try {
       setDay(await api.writeGratitude(body));
@@ -558,6 +560,7 @@ export function GratitudePage() {
               </div>
               <span className="muted small">모두에게 공개돼요</span>
             </div>
+            {muted && <MutedNotice />}
             <label className="sr-only" htmlFor="gratitude-input">
               한줄감사 입력
             </label>
@@ -584,7 +587,7 @@ export function GratitudePage() {
                 >
                   취소
                 </button>
-                <button type="submit" className="primary-btn" disabled={submitting || !draft.trim()}>
+                <button type="submit" className="primary-btn" disabled={submitting || muted || !draft.trim()}>
                   {submitting ? "올리는 중…" : "올림"}
                 </button>
               </div>

@@ -11,6 +11,8 @@ export interface User {
   checklist_visibility: "school" | "private" | string;
   /** 참이면 다른 사람에게 팔로워·팔로잉 숫자를 감춘다(본인에게는 그대로). */
   hide_follow_counts: boolean;
+  /** 관리자가 글쓰기를 제한했는지 — 참이면 새 글·댓글·메시지를 쓸 수 없다. */
+  is_muted: boolean;
   is_active: boolean;
   created_at: string;
   last_login_at: string | null;
@@ -214,6 +216,24 @@ export interface AdminFlag {
   is_db_admin: boolean;
   /** 로그인 자동 판정 대신 관리자가 직접 정한 역할. */
   role_manual: boolean;
+  /** 관리자가 글쓰기를 제한한 회원인지. */
+  is_muted: boolean;
+}
+
+/** 홈 화면 위에 띄우는 전체 공지 배너 — 관리자 화면에서 정한다. */
+export interface SiteBanner {
+  enabled: boolean;
+  title: string;
+  body: string;
+  /** info(안내) · warm(따뜻한 소식) · alert(꼭 봐야 할 일) */
+  tone: "info" | "warm" | "alert";
+}
+
+/** 게시판별 익명 작성 허용 여부 — 기본값은 모두 허용. */
+export interface BoardSettings {
+  allow_anonymous_meditation: boolean;
+  allow_anonymous_prayer: boolean;
+  allow_anonymous_qna: boolean;
 }
 
 export interface UserCard extends PublicUser {

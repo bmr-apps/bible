@@ -4474,6 +4474,26 @@ html[data-theme="cross"] :is(.page-copy, .eyebrow) {
   text-shadow: 0 1px 2px rgba(5, 3, 2, 0.78), 0 2px 12px rgba(5, 3, 2, 0.55);
 }
 
+/* 사진 속 밝은 성경 책장이 인사말 바로 뒤에 걸려 크림색 글씨가 묻히는 자리가 있어,
+   밤하늘 테마 1번과 같은 방식으로 테두리 없는 부드러운 그늘 판을 뒤에 깔아 준다.
+   z-index: -1 이라야 글씨 위로 판이 덮이지 않는다. */
+html[data-theme="cross"] .page-head {
+  position: relative;
+  isolation: isolate;
+}
+
+html[data-theme="cross"] .page-head::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -26px -80px -22px -50px;
+  pointer-events: none;
+  background: linear-gradient(180deg,
+      rgba(10, 7, 5, 0) 0%, rgba(10, 7, 5, 0.52) 38%, rgba(10, 7, 5, 0.28) 70%, rgba(10, 7, 5, 0) 100%),
+    linear-gradient(90deg,
+      rgba(10, 7, 5, 0) 0%, rgba(10, 7, 5, 0.44) 15%, rgba(10, 7, 5, 0.24) 48%, rgba(10, 7, 5, 0) 90%);
+}
+
 /* 에메랄드 바다 — 맑은 청록 바다와 하얀 모래사장 */
 html[data-theme="sea"] body {
   background-color: var(--bg);

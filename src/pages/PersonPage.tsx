@@ -9,11 +9,13 @@ import { useAuth } from "../auth/AuthContext";
 import { formatPercent, nameWithNickname, roleLabel } from "../lib/format";
 import { ROUTES } from "../lib/routes";
 import { tpl, bi } from "../lib/i18n";
+import { useSettings } from "../settings/SettingsContext";
 
 export function PersonPage() {
   const { userId = "" } = useParams();
   const navigate = useNavigate();
   const { me } = useAuth();
+  const { siteDisplay } = useSettings();
   const { showToast } = useToast();
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [checklist, setChecklist] = useState<PublicChecklist | null>(null);
@@ -201,7 +203,7 @@ export function PersonPage() {
           </p>
           <div className="person-title">
             <Avatar name={profile.user.display_name} url={profile.user.avatar_url} />
-            <h1>{nameWithNickname(profile.user)}</h1>
+            <h1>{nameWithNickname(profile.user, siteDisplay.allowNickname)}</h1>
           </div>
           <p className="page-copy">
             {profile.follow_counts_hidden

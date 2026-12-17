@@ -1,6 +1,7 @@
 /** 화면 표시용 작은 도구들. */
 import { ROUTES } from "./routes";
 import { bi, isEnglish } from "./i18n";
+import { nicknameAllowed } from "./site-display";
 
 const DAY_KO = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -138,15 +139,21 @@ export function daysLeftText(days: number): string {
   return bi(`${formatCount(Math.abs(days))}일 지났어요`, `${formatCount(Math.abs(days))} days past`);
 }
 
-/** 홈 인사에 부를 이름 — 닉네임이 있으면 닉네임, 없으면 성명. */
-export function callName(user: { display_name: string; nickname?: string | null }): string {
-  const nick = (user.nickname ?? "").trim();
+/** 홈 인사에 부를 이름 — 닉네임을 쓰는 중이면 닉네임, 아니면 성명. */
+export function callName(
+  user: { display_name: string; nickname?: string | null },
+  allowNickname: boolean = nicknameAllowed(),
+): string {
+  const nick = allowNickname ? (user.nickname ?? "").trim() : "";
   return nick || user.display_name || "친구";
 }
 
-/** 친구 목록에 보여 줄 이름 — 닉네임이 있으면 '닉네임(성명)', 없으면 성명 그대로. */
-export function nameWithNickname(user: { display_name: string; nickname?: string | null }): string {
-  const nick = (user.nickname ?? "").trim();
+/** 친구 목록에 보여 줄 이름 — 닉네임을 쓰는 중이면 '닉네임(성명)', 아니면 성명 그대로. */
+export function nameWithNickname(
+  user: { display_name: string; nickname?: string | null },
+  allowNickname: boolean = nicknameAllowed(),
+): string {
+  const nick = allowNickname ? (user.nickname ?? "").trim() : "";
   if (!nick || nick === user.display_name) return user.display_name;
   return `${nick}(${user.display_name})`;
 }

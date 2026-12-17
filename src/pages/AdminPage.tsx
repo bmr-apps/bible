@@ -21,9 +21,11 @@ import { useAuth } from "../auth/AuthContext";
 import { useAdminMode } from "../auth/AdminModeContext";
 import { Avatar } from "../components/Avatar";
 import { AdminThemePanel } from "../components/AdminThemePanel";
+import { AdminSiteDisplayPanel } from "../components/AdminSiteDisplayPanel";
 import { useToast } from "../components/Toast";
 import { MEMBER_ROLE_CHOICES, type MemberRoleChoice } from "../lib/cohort";
 import { nameWithNickname } from "../lib/format";
+import { useSettings } from "../settings/SettingsContext";
 import { bi, tpl } from "../lib/i18n";
 import {
   DEFAULT_NAV_ORDER,
@@ -40,6 +42,7 @@ import { ROUTES, personPath } from "../lib/routes";
  *  · 홈 위 전체 공지 배너를 켜고 글·색을 정한다 — 모든 사용자의 홈 위에 보인다.
  *  · 메뉴 설정 — 드래그로 순서를 바꾸고, 숨기고, 메뉴 이름을 직접 정한다.
  *  · 테마 설정 — 드래그로 순서를 바꾸고, 테마 이름을 정하고, 숨길 테마를 고른다.
+ *  · 사이트 표시 설정 — 닉네임 사용 여부와 테마 카드 배경 불투명도를 모든 사용자에게 함께 정한다.
  *  · 게시판별(묵상·기도·Q&A) 익명 작성을 허용할지 정한다.
  *  · 회원을 관리자로 지정/해제하고, 역할(교사·11기·12기·13기)을 정하며, 닉네임을 바꾸고,
  *    글쓰기를 제한하거나 멤버를 삭제한다(⋯ 메뉴 하나로 모았다).
@@ -47,6 +50,7 @@ import { ROUTES, personPath } from "../lib/routes";
  */
 export function AdminPage() {
   const { admin, me } = useAuth();
+  const { siteDisplay } = useSettings();
   const { adminMode, canToggle, toggleAdminMode } = useAdminMode();
   const { showToast } = useToast();
 
@@ -879,6 +883,8 @@ export function AdminPage() {
 
       <AdminThemePanel />
 
+      <AdminSiteDisplayPanel />
+
       <section className="card panel" aria-label={bi("게시판 익명 설정", "Anonymous posting settings")}>
         <div className="panel-head">
           <div>
@@ -1004,7 +1010,7 @@ export function AdminPage() {
                     <Avatar name={member.display_name} url={member.avatar_url} />
                     <div className="user-row-main">
                       <div className="user-row-name">
-                        <Link to={personPath(member.id)}>{nameWithNickname(member)}</Link>
+                        <Link to={personPath(member.id)}>{nameWithNickname(member, siteDisplay.allowNickname)}</Link>
                         {member.cohort && <span className="chip cohort-chip">{member.cohort}</span>}
                         {isMe && <span className="chip">({bi("나", "me")})</span>}
                         {flag?.is_builtin_admin && (
@@ -1182,6 +1188,14 @@ export function AdminPage() {
                 ✕
               </button>
             </div>
+            {!siteDisplay.allowNickname && (
+              <p className="settings-note">
+                {bi(
+                  "지금은 관리자가 닉네임 사용을 꺼 두어 화면에는 본명으로 보여요. 저장해 둔 닉네임은 다시 켜면 그대로 쓰여요.",
+                  "Nicknames are currently off, so screens show real names. Saved nicknames come back when turned on.",
+                )}
+              </p>
+            )}
             <label className="meditation-field">
               <span>{bi("새 닉네임 (비우면 성명으로 표시)", "New nickname (empty shows their name)")}</span>
               <input

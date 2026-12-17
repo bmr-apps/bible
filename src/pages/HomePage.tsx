@@ -24,6 +24,7 @@ import {
 import { ROUTES } from "../lib/routes";
 import { bookNameEn } from "../api/catalog";
 import { bi, tpl } from "../lib/i18n";
+import { useSettings } from "../settings/SettingsContext";
 
 /** 홈 '함께 읽기' 카드에 차례로 보여 주는 목표 한 개 — 내 목표와 수락한 목표를 같은 모양으로 담는다. */
 type HomeGoal = {
@@ -52,6 +53,7 @@ function daysLeftFrom(endDate: string): number {
 
 export function HomePage() {
   const { me } = useAuth();
+  const { siteDisplay } = useSettings();
   const { showToast } = useToast();
   const [recent, setRecent] = useState<Completion[]>([]);
   const [recentError, setRecentError] = useState<string | null>(null);
@@ -229,7 +231,7 @@ export function HomePage() {
         <div>
           <p className="eyebrow">{formatKoDateWithDay(todayIso())}</p>
           <h1>
-            {bi(`${callName(user)}님, ${hello} 🌿`, `${hello} 🌿`)}
+            {bi(`${callName(user, siteDisplay.allowNickname)}님, ${hello} 🌿`, `${hello} 🌿`)}
           </h1>
           <p className="page-copy">한 장씩 쌓이는 읽음이 3년 뒤 큰 숲이 돼요.</p>
         </div>

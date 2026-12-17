@@ -19,7 +19,7 @@ const PREVIEW = {
  * 다 고르면 Layout 이 `bible:onboarded` 를 남겨 다시 뜨지 않는다.
  */
 export function WelcomeDialog({ open, onDone }: { open: boolean; onDone: () => void }) {
-  const { settings, themes, setTheme, setReader, resetSettings } = useSettings();
+  const { settings, themes, setTheme, setReader, resetSettings, siteDisplay } = useSettings();
   const { me, refreshMe } = useAuth();
   const primaryRef = useRef<HTMLButtonElement | null>(null);
   // 위쪽 인사말(제목 줄)을 끌어 창을 옮긴다 — 테마를 고르며 배경까지 함께 보려고.
@@ -171,22 +171,30 @@ export function WelcomeDialog({ open, onDone }: { open: boolean; onDone: () => v
 
         <section className="welcome-section" aria-labelledby="welcome-nickname">
           <h3 id="welcome-nickname">닉네임 (선택)</h3>
-          <p className="welcome-nick-copy">
-            닉네임을 설정하시겠습니까? 설정하면 홈 화면에서 닉네임으로 불러 드리고, 멤버 목록엔
-            '닉네임(성명)'으로 보여요. 비워 두면 성명 그대로 표시됩니다.
-          </p>
-          <input
-            type="text"
-            className="welcome-nick-input"
-            value={nickname}
-            maxLength={20}
-            placeholder={me?.user.display_name ? tpl`예: ${me.user.display_name}` : "예: 바로"}
-            aria-label="닉네임 (선택)"
-            onChange={(event) => setNickname(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") void start(false);
-            }}
-          />
+          {siteDisplay.allowNickname ? (
+            <>
+              <p className="welcome-nick-copy">
+                닉네임을 설정하시겠습니까? 설정하면 홈 화면에서 닉네임으로 불러 드리고, 멤버 목록엔
+                '닉네임(성명)'으로 보여요. 비워 두면 성명 그대로 표시됩니다.
+              </p>
+              <input
+                type="text"
+                className="welcome-nick-input"
+                value={nickname}
+                maxLength={20}
+                placeholder={me?.user.display_name ? tpl`예: ${me.user.display_name}` : "예: 바로"}
+                aria-label="닉네임 (선택)"
+                onChange={(event) => setNickname(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") void start(false);
+                }}
+              />
+            </>
+          ) : (
+            <p className="welcome-nick-copy">
+              관리자가 닉네임 사용을 꺼 두어 본명으로 표시돼요.
+            </p>
+          )}
           {error && (
             <p className="welcome-nick-copy" role="alert">
               {error}

@@ -4,6 +4,7 @@ import { supabase } from '../supabase.js';
 import { BOOKS, TOTAL_CHAPTERS, TRANSLATION, TRANSLATION_EN, type BibleLang, type BookMeta } from './catalog';
 import { normalizeScopeInput, resolveScope, scopeMetrics, type ScopeSpec } from './scope';
 import { APP_VERSION } from '../lib/settings';
+import { DEFAULT_SITE_DISPLAY, normalizeSiteDisplay, type SiteDisplayConfig } from '../lib/site-display';
 import { cohortsOf, type MemberRoleChoice } from '../lib/cohort';
 import type {
   AdminFlag,
@@ -2775,6 +2776,39 @@ export async function saveThemeConfig(
   });
   if (error) fail(error, '테마 설정을 저장하지 못했어요.');
   return themeConfigOut(data ?? { order, hidden, names });
+}
+
+/**
+ * 지금 적용 중인 사이트 표시 설정 — 닉네임 사용 여부와 테마 카드 불투명도.
+ * DB(bible.app_config 의 site_display)에 저장된 값을 모든 사용자가 함께 읽는다.
+ * 값을 못 읽어도(첫 배포 직후·로그인 전) 화면이 그대로 뜨게 기본값을 돌려준다.
+ */
+export async function getSiteDisplayConfig(): Promise<SiteDisplayConfig> {
+  const { data, error } = await db.rpc('get_site_display_config');
+  if (error || !data || typeof data !== 'object') return { ...DEFAULT_SITE_DISPLAY };
+  return siteDisplayOut(data);
+}
+
+/** DB 가 돌려준 사이트 표시 설정을 화면용 값으로 정리한다(닉네임 사용 여부·카드 불투명도). */
+function siteDisplayOut(value: unknown): SiteDisplayConfig {
+  const row = (value ?? {}) as { allow_nickname?: unknown; card_opacity?: unknown };
+  return normalizeSiteDisplay({
+    allowNickname: row.allow_nickname !== false,
+    cardOpacity: row.card_opacity ?? null,
+  });
+}
+
+/** 닉네임 사용 여부와 카드 불투명도를 저장한다(관리자만). 저장값을 정리해서 돌려받는다. */
+export async function saveSiteDisplayConfig(
+  allowNickname: boolean,
+  cardOpacity: number | null,
+): Promise<SiteDisplayConfig> {
+  const { data, error } = await db.rpc('save_site_display_config', {
+    p_allow_nickname: allowNickname,
+    p_card_opacity: cardOpacity,
+  });
+  if (error) fail(error, '사이트 표시 설정을 저장하지 못했어요.');
+  return siteDisplayOut(data ?? { allow_nickname: allowNickname, card_opacity: cardOpacity });
 }
 
 /** 회원별 관리자 여부·직접 지정한 역할인지 — 관리자만 받을 수 있다. */

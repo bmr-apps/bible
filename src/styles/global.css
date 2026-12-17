@@ -82,7 +82,9 @@ button:disabled {
 }
 
 .card {
-  /* 테마마다 정한 90% 안팎의 종이색 — 뒤의 하트·구름·꽃무늬가 은은하게 비친다(테마별 --card-bg). */
+  /* 테마마다 정한 종이색 — 색(--card-rgb)과 불투명도(--card-alpha)를 나눠 두어,
+     관리자가 /admin [사이트 표시 설정]에서 정한 불투명도(html 의 --card-alpha)가
+     모든 테마에 함께 적용된다. 정하지 않으면 테마마다 정한 기본 알파를 쓴다. */
   background: var(--card-bg);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -90,6 +92,12 @@ button:disabled {
   /* 비치는 무늬는 살짝 흐리게 — 그림 결은 남기고 글자 뒤는 부드럽게. */
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
+}
+
+/* 창(모달)은 뒤 배경을 가려야 하므로, 관리자가 카드 불투명도를 낮춰도 늘 불투명하게 둔다.
+   (테마별로 따로 정한 창 색이 있으면 그 규칙이 더 세므로 그대로 이긴다.) */
+.modal {
+  background: rgb(var(--card-rgb));
 }
 
 .primary-btn,

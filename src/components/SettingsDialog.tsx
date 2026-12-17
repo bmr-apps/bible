@@ -63,7 +63,7 @@ export function SettingsDialog({
   /** 설정 창에서 프로필 사진 고르기 창을 연다. */
   onEditAvatar?: () => void;
 }) {
-  const { settings, themes, setTheme, setLanguage, setReader, setNotify, setReminderTime, resetSettings } =
+  const { settings, themes, setTheme, setLanguage, setReader, setNotify, setReminderTime, resetSettings, siteDisplay } =
     useSettings();
   const { me, refreshMe, logout } = useAuth();
   const { showToast } = useToast();
@@ -428,38 +428,49 @@ export function SettingsDialog({
             <div className="settings-head">
               <h3 id="settings-profile">내 프로필</h3>
             </div>
-            <div className="settings-field settings-nickname">
-              <div className="settings-slider-head">
-                <span className="settings-field-label">닉네임</span>
-                <span className="muted small">{nickname.trim().length}/20자</span>
+            {siteDisplay.allowNickname ? (
+              <div className="settings-field settings-nickname">
+                <div className="settings-slider-head">
+                  <span className="settings-field-label">닉네임</span>
+                  <span className="muted small">{nickname.trim().length}/20자</span>
+                </div>
+                <div className="settings-nick-row">
+                  <input
+                    type="text"
+                    className="settings-nick-input"
+                    value={nickname}
+                    maxLength={20}
+                    placeholder={me?.user.display_name ?? "예: 바로"}
+                    aria-label="닉네임"
+                    onChange={(event) => setNickname(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") void saveNickname();
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="secondary-btn"
+                    onClick={() => void saveNickname()}
+                    disabled={savingNickname}
+                  >
+                    {savingNickname ? "저장 중…" : "저장"}
+                  </button>
+                </div>
+                <p className="settings-note">
+                  설정하면 홈 화면에서 닉네임으로 불러 드리고, 멤버 목록엔 '닉네임(성명)'으로
+                  보여요. 비워 두면 성명 그대로 표시됩니다.
+                </p>
               </div>
-              <div className="settings-nick-row">
-                <input
-                  type="text"
-                  className="settings-nick-input"
-                  value={nickname}
-                  maxLength={20}
-                  placeholder={me?.user.display_name ?? "예: 바로"}
-                  aria-label="닉네임"
-                  onChange={(event) => setNickname(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") void saveNickname();
-                  }}
-                />
-                <button
-                  type="button"
-                  className="secondary-btn"
-                  onClick={() => void saveNickname()}
-                  disabled={savingNickname}
-                >
-                  {savingNickname ? "저장 중…" : "저장"}
-                </button>
+            ) : (
+              <div className="settings-field settings-nickname">
+                <div className="settings-slider-head">
+                  <span className="settings-field-label">닉네임</span>
+                </div>
+                <p className="settings-note">
+                  관리자가 닉네임 사용을 꺼 두어 본명으로 표시돼요.
+                </p>
               </div>
-              <p className="settings-note">
-                설정하면 홈 화면에서 닉네임으로 불러 드리고, 멤버 목록엔 '닉네임(성명)'으로
-                보여요. 비워 두면 성명 그대로 표시됩니다.
-              </p>
-            </div>
+            )}
             <div className="settings-row">
               <div className="settings-avatar-row">
                 <Avatar name={me?.user.display_name ?? "별"} url={me?.user.avatar_url ?? null} />
@@ -498,10 +509,12 @@ export function SettingsDialog({
                 <dt>이름</dt>
                 <dd>{me?.user.display_name ?? "-"}</dd>
               </div>
-              <div>
-                <dt>닉네임</dt>
-                <dd>{me?.user.nickname ?? "설정 안 함(성명으로 표시)"}</dd>
-              </div>
+              {siteDisplay.allowNickname && (
+                <div>
+                  <dt>닉네임</dt>
+                  <dd>{me?.user.nickname ?? "설정 안 함(성명으로 표시)"}</dd>
+                </div>
+              )}
               <div>
                 <dt>앱 버전</dt>
                 <dd>{APP_VERSION}</dd>

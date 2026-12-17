@@ -7,6 +7,7 @@ import { AdminModeProvider } from './auth/AdminModeContext';
 import { ToastProvider } from './components/Toast';
 import { SettingsProvider } from './settings/SettingsContext';
 import { bootAppearance } from './lib/settings';
+import { bootSiteDisplay } from './lib/site-display';
 import { applyLanguage, startAutoTranslate } from './lib/i18n';
 import './styles/fonts.css';
 import './styles/tokens.css';
@@ -14,6 +15,8 @@ import './styles/global.css';
 
 // 첫 화면부터 고른 테마·언어로 그린다(깜빡임 방지).
 const settings = bootAppearance();
+// 관리자가 정한 카드 불투명도도 마지막 값으로 먼저 입힌다(로그인 뒤 DB 값으로 다시 맞춘다).
+bootSiteDisplay();
 applyLanguage(settings.language);
 startAutoTranslate();
 

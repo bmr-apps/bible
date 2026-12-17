@@ -4,7 +4,12 @@
   --paper: #ffffff;
   /* 카드(.card · .panel · .stat-card) 바탕 — 테마마다 90% 안팎으로 살짝 비치게 둔다.
      뒤에 깔린 하트·구름·꽃무늬가 은은하게 보이되 글자 읽기는 그대로다. */
-  --card-bg: rgba(255, 255, 255, 0.9);
+  /* 카드(.card · .panel · .stat-card) 바탕 — 색(--card-rgb)과 불투명도(--card-alpha)를 나눠 둔다.
+     관리자가 /admin [사이트 표시 설정]에서 불투명도를 정하면 html 의 --card-alpha 가 이 값을 덮어쓰고,
+     비워 두면(테마 기본값) 테마마다 여기 적은 알파를 쓴다. */
+  --card-rgb: 255, 255, 255;
+  --card-alpha: 0.9;
+  --card-bg: rgba(var(--card-rgb), var(--card-alpha));
   --paper-2: #f5f7ee;
   --ink: #182720;
   --ink-2: #33443a;
@@ -59,7 +64,9 @@
   :root {
     --bg: #141a16;
     --paper: #1b231e;
-    --card-bg: rgba(27, 35, 30, 0.92);
+    --card-rgb: 27, 35, 30;
+    --card-alpha: 0.92;
+    --card-bg: rgba(var(--card-rgb), var(--card-alpha));
     --paper-2: #1f2823;
     --ink: #e8eee9;
     --ink-2: #b7c3bb;
@@ -99,7 +106,9 @@
 html:is([data-theme="default"], [data-theme="vivid"]) {
   --bg: #ecefe3;
   --paper: #ffffff;
-  --card-bg: rgba(255, 255, 255, 0.9);
+  --card-rgb: 255, 255, 255;
+  --card-alpha: 0.9;
+  --card-bg: rgba(var(--card-rgb), var(--card-alpha));
   --paper-2: #f5f7ee;
   --ink: #182720;
   --ink-2: #33443a;
@@ -138,7 +147,9 @@ html[data-theme="pastel"] {
   /* 카드는 살짝 비치는 종이 — 뒤에 앉은 양·책 그림이 은은하게 비쳐 보이도록 0.86 불투명.
      글자는 진한 갈색이라 비침 위에서도 또렷하게 읽힌다. */
   --paper: rgba(255, 253, 248, 0.86);
-  --card-bg: rgba(255, 253, 248, 0.9);
+  --card-rgb: 255, 253, 248;
+  --card-alpha: 0.9;
+  --card-bg: rgba(var(--card-rgb), var(--card-alpha));
   --paper-2: rgba(254, 249, 236, 0.92);
   --ink: #3a2e1e;
   --ink-2: #574528;
@@ -179,7 +190,9 @@ html[data-theme="pastel"] {
 html[data-theme="sky"] {
   --bg: #e9f3fb;
   --paper: rgba(255, 255, 255, 0.86);
-  --card-bg: rgba(255, 255, 255, 0.9);
+  --card-rgb: 255, 255, 255;
+  --card-alpha: 0.9;
+  --card-bg: rgba(var(--card-rgb), var(--card-alpha));
   --paper-2: rgba(243, 249, 254, 0.92);
   --ink: #14263a;
   --ink-2: #2d4257;
@@ -218,7 +231,9 @@ html[data-theme="sky"] {
 html[data-theme="classic"] {
   --bg: #f6f8fb;
   --paper: #ffffff;
-  --card-bg: rgba(255, 255, 255, 0.9);
+  --card-rgb: 255, 255, 255;
+  --card-alpha: 0.9;
+  --card-bg: rgba(var(--card-rgb), var(--card-alpha));
   --paper-2: #f1f4f9;
   --ink: #101828;
   --ink-2: #344054;
@@ -255,7 +270,9 @@ html[data-theme="dark"] {
   --bg: #0f1417;
   --paper: #171f24;
   /* 어두운 테마도 살짝 비치는 카드 — 92% 로 두어 뒤 배경이 겨우 비친다. */
-  --card-bg: rgba(23, 31, 36, 0.92);
+  --card-rgb: 23, 31, 36;
+  --card-alpha: 0.92;
+  --card-bg: rgba(var(--card-rgb), var(--card-alpha));
   --paper-2: #1d262c;
   --ink: #e9eff3;
   --ink-2: #b4c1c9;
@@ -294,7 +311,9 @@ html[data-theme="dark"] {
 html[data-theme="night"] {
   --bg: #070b17;
   --paper: rgba(20, 28, 50, 0.88);
-  --card-bg: rgba(20, 28, 50, 0.9);
+  --card-rgb: 20, 28, 50;
+  --card-alpha: 0.9;
+  --card-bg: rgba(var(--card-rgb), var(--card-alpha));
   --paper-2: rgba(30, 41, 70, 0.82);
   --ink: #f2f5ff;
   --ink-2: #ccd4ea;
@@ -330,7 +349,9 @@ html[data-theme="night"] {
 html[data-theme="pink"] {
   --bg: #fde4dd;
   --paper: #fffdfd;
-  --card-bg: rgba(255, 253, 253, 0.9);
+  --card-rgb: 255, 253, 253;
+  --card-alpha: 0.9;
+  --card-bg: rgba(var(--card-rgb), var(--card-alpha));
   --paper-2: #fdf1ee;
   --ink: #3b2328;
   --ink-2: #5b3b41;
@@ -367,7 +388,9 @@ html[data-theme="pink"] {
 html[data-theme="starry"] {
   --bg: #14122a;
   --paper: rgba(30, 27, 58, 0.86);
-  --card-bg: rgba(22, 20, 42, 0.80);
+  --card-rgb: 22, 20, 42;
+  --card-alpha: 0.80;
+  --card-bg: rgba(var(--card-rgb), var(--card-alpha));
   --paper-2: rgba(44, 38, 78, 0.78);
   --ink: #f4f2ff;
   --ink-2: #d9d3f4;
@@ -406,7 +429,9 @@ html[data-theme="starry"] {
 html[data-theme="cross"] {
   --bg: #14100d;
   --paper: rgba(36, 29, 23, 0.87);
-  --card-bg: rgba(26, 21, 17, 0.82);
+  --card-rgb: 26, 21, 17;
+  --card-alpha: 0.82;
+  --card-bg: rgba(var(--card-rgb), var(--card-alpha));
   --paper-2: rgba(50, 40, 31, 0.78);
   --ink: #f5ede0;
   --ink-2: #ded1be;
@@ -445,7 +470,9 @@ html[data-theme="cross"] {
 html[data-theme="sea"] {
   --bg: #ecf8f7;
   --paper: rgba(255, 255, 255, 0.86);
-  --card-bg: rgba(255, 255, 255, 0.84);
+  --card-rgb: 255, 255, 255;
+  --card-alpha: 0.84;
+  --card-bg: rgba(var(--card-rgb), var(--card-alpha));
   --paper-2: rgba(240, 252, 251, 0.88);
   --ink: #0c3b41;
   --ink-2: #1d5c62;

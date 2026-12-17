@@ -9,6 +9,7 @@ import { COHORT_ORDER, type Cohort } from "../lib/cohort";
 import { formatPercent, nameWithNickname } from "../lib/format";
 import { personPath } from "../lib/routes";
 import { tpl, bi } from "../lib/i18n";
+import { useSettings } from "../settings/SettingsContext";
 
 type Tab = "search" | "following" | "followers";
 
@@ -45,6 +46,7 @@ function groupName(group: Group): string {
 export function PeoplePage() {
   const navigate = useNavigate();
   const { me } = useAuth();
+  const { siteDisplay } = useSettings();
   const { showToast } = useToast();
   const [tab, setTab] = useState<Tab>("search");
   // 기수·교사 묶음 필터 — 회원이 180명쯤 되면 이름 찾기가 힘들어서 먼저 묶어 본다.
@@ -162,7 +164,7 @@ export function PeoplePage() {
         <Avatar name={user.display_name} url={user.avatar_url} />
         <div className="user-row-main">
           <div className="user-row-name">
-            <Link to={personPath(user.id)}>{nameWithNickname(user)}</Link>
+            <Link to={personPath(user.id)}>{nameWithNickname(user, siteDisplay.allowNickname)}</Link>
             {/* 배지는 기수·교사 하나만 — '선생님/학생'은 '교사/기수'와 겹쳐서 쓰지 않는다. */}
             {user.cohort && <span className="chip cohort-chip">{user.cohort}</span>}
           </div>

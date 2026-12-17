@@ -23,7 +23,14 @@ import {
   type ThemeId,
   type ThemeOption,
 } from "../lib/settings";
-import { getThemeConfig } from "../api/client";
+import { getThemeConfig, getSiteDisplayConfig } from "../api/client";
+import {
+  DEFAULT_SITE_DISPLAY,
+  normalizeSiteDisplay,
+  setSiteDisplay as applySiteDisplay,
+  siteDisplay as readSiteDisplay,
+  type SiteDisplayConfig,
+} from "../lib/site-display";
 import { applyLanguage, type Lang } from "../lib/i18n";
 
 type SettingsValue = {
@@ -38,6 +45,10 @@ type SettingsValue = {
   resetSettings: () => void;
   /** 관리자가 테마 설정을 저장했을 때(bmr:theme-config)나 로그인 직후 목록을 다시 읽는다. */
   reloadThemes: () => Promise<void>;
+  /** 관리자가 정한 사이트 표시 설정(닉네임 사용 여부·카드 불투명도). */
+  siteDisplay: SiteDisplayConfig;
+  /** 관리자가 저장했을 때(bmr:site-display)나 로그인 직후 값을 다시 읽는다. */
+  reloadSiteDisplay: () => Promise<void>;
 };
 
 const SettingsContext = createContext<SettingsValue | null>(null);
@@ -48,6 +59,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   );
   // 관리자가 정한 테마 목록(순서·이름·숨김). 못 읽었으면 null — 기본 목록을 쓴다.
   const [themeConfig, setThemeConfig] = useState<ThemeConfig | null>(null);
+  // 관리자가 정한 사이트 표시 설정(닉네임 사용·카드 불투명도). 앱을 열 때의 마지막 값을 먼저 쓴다.
+  const [siteDisplay, setSiteDisplay] = useState<SiteDisplayConfig>(() =>
+    typeof window === "undefined" ? DEFAULT_SITE_DISPLAY : readSiteDisplay(),
+  );
   // 화면을 열 때의 언어 — 실행 중에 언어가 바뀌면 화면 글자를 처음부터 다시 그려야 한다.
   const bootLanguage = useRef<Lang>(settings.language);
 
@@ -77,6 +92,22 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     window.addEventListener("bmr:theme-config", onConfig);
     return () => window.removeEventListener("bmr:theme-config", onConfig);
   }, [reloadThemes]);
+
+  const reloadSiteDisplay = useCallback(async () => {
+    // 로그인 전이거나 DB 함수가 아직 없으면 오류가 난다 — 지금 값을 그대로 둔다.
+    const loaded = await getSiteDisplayConfig().catch(() => null);
+    if (!loaded) return;
+    // html 의 --card-alpha 와 이 브라우저 저장값도 함께 맞춘다.
+    applySiteDisplay(loaded);
+    setSiteDisplay(normalizeSiteDisplay(loaded));
+  }, []);
+
+  // 관리자가 [사이트 표시 설정]을 저장하면(bmr:site-display) 모든 화면이 바로 다시 읽는다.
+  useEffect(() => {
+    const onSiteDisplay = () => void reloadSiteDisplay();
+    window.addEventListener("bmr:site-display", onSiteDisplay);
+    return () => window.removeEventListener("bmr:site-display", onSiteDisplay);
+  }, [reloadSiteDisplay]);
 
   // 숨겨진 테마를 쓰고 있었다면 보이는 테마로 안전하게 옮긴다(맨 앞 테마).
   useEffect(() => {
@@ -124,6 +155,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setReminderTime,
       resetSettings,
       reloadThemes,
+      siteDisplay,
+      reloadSiteDisplay,
     }),
     [
       settings,
@@ -135,6 +168,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setReminderTime,
       resetSettings,
       reloadThemes,
+      siteDisplay,
+      reloadSiteDisplay,
     ],
   );
 

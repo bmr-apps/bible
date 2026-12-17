@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError, getSiteBanner } from "../api/client";
-import type { Completion, SiteBanner, TodayCheers, UserCard } from "../api/types";
+import type { Completion, GoalParticipants, SiteBanner, TodayCheers, UserCard } from "../api/types";
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
 import { useAuth } from "../auth/AuthContext";
@@ -17,11 +17,37 @@ import {
   formatPercent,
   formatRelativeTime,
   greeting,
+  parseDate,
   todayIso,
 } from "../lib/format";
 import { ROUTES } from "../lib/routes";
 import { bookNameEn } from "../api/catalog";
 import { bi, tpl } from "../lib/i18n";
+
+/** 홈 '함께 읽기' 카드에 차례로 보여 주는 목표 한 개 — 내 목표와 수락한 목표를 같은 모양으로 담는다. */
+type HomeGoal = {
+  id: string;
+  title: string;
+  start_date: string;
+  end_date: string;
+  days_left: number;
+  mine: boolean;
+  owner_name: string;
+  /** 참여자 정보를 읽기 전까지 보여 줄 내 달성률(불러오면 팀 평균으로 바뀐다). */
+  percent: number;
+};
+
+/** 목표별 참여자 현황 — 펼쳤을 때 멤버 목록과 팀 평균을 그린다. */
+type GoalBoard = {
+  participants: GoalParticipants | null;
+  error: boolean;
+};
+
+function daysLeftFrom(endDate: string): number {
+  const end = parseDate(endDate).getTime();
+  const today = parseDate(todayIso()).getTime();
+  return Math.round((end - today) / 86_400_000);
+}
 
 export function HomePage() {
   const { me } = useAuth();
@@ -36,6 +62,14 @@ export function HomePage() {
   const [banner, setBanner] = useState<SiteBanner | null>(null);
   // 인사말은 화면에 들어올 때 한 번만 뽑는다 — 다시 그려져도 문장이 바뀌지 않고, 새로고침하면 바뀐다.
   const [hello] = useState(() => greeting());
+
+  // 함께 읽기 — 내가 만든 목표와 수락해 참여 중인 목표를 모두 모아 보여 준다.
+  const [goals, setGoals] = useState<HomeGoal[]>([]);
+  const [goalsLoaded, setGoalsLoaded] = useState(false);
+  const [goalsError, setGoalsError] = useState<string | null>(null);
+  const [goalBoards, setGoalBoards] = useState<Record<string, GoalBoard>>({});
+  // 멤버 목록은 목표마다 기본 접힘 — 펼친 목표 id만 담는다.
+  const [openGoalIds, setOpenGoalIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     let cancelled = false;
@@ -83,12 +117,73 @@ export function HomePage() {
     };
   }, []);
 
-  const sendCheer = async (friend: UserCard) => {
+  // 내 목표 + 수락해서 참여 중인 목표 전체. 목표마다 참여자 현황도 읽어 팀 평균과 멤버 달성률에 쓴다.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [own, joined] = await Promise.all([api.getGoals(), api.getJoinedGoals()]);
+        if (cancelled) return;
+        const mine: HomeGoal[] = own.items
+          .filter((item) => !isLegacyDefaultGoal(item))
+          .map((item) => ({
+            id: item.id,
+            title: item.title,
+            start_date: item.start_date,
+            end_date: item.end_date,
+            days_left: item.days_left,
+            mine: true,
+            owner_name: "",
+            percent: item.percent,
+          }));
+        const theirs: HomeGoal[] = joined.items
+          .filter((item) => !isLegacyDefaultGoal(item.goal))
+          .map((item) => ({
+            id: item.goal.id,
+            title: item.goal.title,
+            start_date: item.goal.start_date,
+            end_date: item.goal.end_date,
+            days_left: daysLeftFrom(item.goal.end_date),
+            mine: false,
+            owner_name: item.owner.display_name,
+            percent: item.percent,
+          }));
+        const all = [...mine, ...theirs];
+        setGoals(all);
+        setGoalsError(null);
+        for (const item of all) {
+          api
+            .getGoalParticipants(item.id)
+            .then((participants) => {
+              if (!cancelled) {
+                setGoalBoards((prev) => ({ ...prev, [item.id]: { participants, error: false } }));
+              }
+            })
+            .catch(() => {
+              if (!cancelled) {
+                setGoalBoards((prev) => ({ ...prev, [item.id]: { participants: null, error: true } }));
+              }
+            });
+        }
+      } catch (caught) {
+        if (!cancelled) {
+          setGoalsError(caught instanceof ApiError ? caught.message : "목표를 불러오지 못했어요.");
+        }
+      } finally {
+        if (!cancelled) setGoalsLoaded(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const sendCheer = async (person: { id: string; display_name: string }) => {
     if (cheeringId) return;
-    setCheeringId(friend.id);
+    setCheeringId(person.id);
     try {
-      setCheers(await api.sendCheer(friend.id));
-      showToast(tpl`${friend.display_name}님께 응원을 보냈어요 👏`);
+      setCheers(await api.sendCheer(person.id));
+      showToast(tpl`${person.display_name}님께 응원을 보냈어요 👏`);
     } catch (caught) {
       showToast(caught instanceof ApiError ? caught.message : "응원을 보내지 못했어요.", {
         tone: "error",
@@ -98,10 +193,17 @@ export function HomePage() {
     }
   };
 
+  const toggleGoalMembers = (id: string) => {
+    setOpenGoalIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
   if (!me) return null;
   const { user, progress } = me;
-  // 예전 기본값(3년 성경 한 바퀴) 목표는 목표 탭에서 뺐으므로 홈에서도 보여 주지 않는다.
-  const goal = me.active_goal && !isLegacyDefaultGoal(me.active_goal) ? me.active_goal : null;
   const next = progress.next_chapter;
   const nextHref = next ? chapterHref(next.book_id, next.chapter_number) : "/read";
 
@@ -135,35 +237,36 @@ export function HomePage() {
 
       <div className="stats">
         <article className="card stat-card">
-          <div>
+          <div className="stat-main">
             <p className="stat-label">전체 완독</p>
-            <p className="stat-value">
-              <b>{progress.total.completed.toLocaleString("ko-KR")}</b>
-              <span> / {progress.total.total.toLocaleString("ko-KR")}{bi("장", " chapters")}</span>
+            <p className="stat-percent">{formatPercent(progress.total.percent)}</p>
+            <p className="stat-count">
+              {progress.total.completed.toLocaleString("ko-KR")} /{" "}
+              {progress.total.total.toLocaleString("ko-KR")}
+              {bi("장", " chapters")}
             </p>
-            <p className="stat-sub">{bi(`${formatPercent(progress.total.percent)} 진행`, `Progress ${formatPercent(progress.total.percent)}`)}</p>
           </div>
           <ProgressRing percent={progress.total.percent} size={78} label={formatPercent(progress.total.percent)} />
         </article>
-        <article className="card stat-card">
-          <div>
+        <article className="card stat-card stat-card-old">
+          <div className="stat-main">
             <p className="stat-label">구약</p>
-            <p className="stat-value">
-              <b>{progress.old.completed.toLocaleString("ko-KR")}</b>
-              <span> / {progress.old.total.toLocaleString("ko-KR")}{bi("장", " chapters")}</span>
+            <p className="stat-percent">{formatPercent(progress.old.percent)}</p>
+            <p className="stat-count">
+              {progress.old.completed.toLocaleString("ko-KR")} / {progress.old.total.toLocaleString("ko-KR")}
+              {bi("장", " chapters")}
             </p>
-            <p className="stat-sub">{bi(`${formatPercent(progress.old.percent)} 진행`, `Progress ${formatPercent(progress.old.percent)}`)}</p>
           </div>
           <ProgressRing percent={progress.old.percent} size={78} tone="blue" label={formatPercent(progress.old.percent)} />
         </article>
-        <article className="card stat-card">
-          <div>
+        <article className="card stat-card stat-card-new">
+          <div className="stat-main">
             <p className="stat-label">신약</p>
-            <p className="stat-value">
-              <b>{progress.new.completed.toLocaleString("ko-KR")}</b>
-              <span> / {progress.new.total.toLocaleString("ko-KR")}{bi("장", " chapters")}</span>
+            <p className="stat-percent">{formatPercent(progress.new.percent)}</p>
+            <p className="stat-count">
+              {progress.new.completed.toLocaleString("ko-KR")} / {progress.new.total.toLocaleString("ko-KR")}
+              {bi("장", " chapters")}
             </p>
-            <p className="stat-sub">{bi(`${formatPercent(progress.new.percent)} 진행`, `Progress ${formatPercent(progress.new.percent)}`)}</p>
           </div>
           <ProgressRing percent={progress.new.percent} size={78} tone="pink" label={formatPercent(progress.new.percent)} />
         </article>
@@ -235,37 +338,112 @@ export function HomePage() {
             </Link>
           </div>
 
-          {goal ? (
-            <>
-              <div className="goal-line">
-                <ProgressRing percent={goal.percent} size={92} label={formatPercent(goal.percent)} />
-                <div className="goal-meta">
-                  <b>{goal.title}</b>
-                  <p>
-                    {formatKoDate(goal.start_date)} — {formatKoDate(goal.end_date)}
-                  </p>
-                  <p className="muted">{daysLeftText(goal.days_left)}</p>
-                </div>
-              </div>
-              <p className="goal-note">
-                {bi(
-                  `목표 진행률은 목표 범위(${goal.scope?.book_count ?? 66}권 ${goal.chapters_total.toLocaleString("ko-KR")}장)에서 읽은 장으로 계산해요. 남은 장 ${
-                    (goal.chapters_total - goal.completed_chapters).toLocaleString("ko-KR")
-                  }장.`,
-                  `Goal progress counts the chapters you read inside the range (${
-                    goal.scope?.book_count ?? 66
-                  } books · ${goal.chapters_total.toLocaleString("ko-KR")} chapters). ${
-                    (goal.chapters_total - goal.completed_chapters).toLocaleString("ko-KR")
-                  } chapters to go.`,
-                )}
-              </p>
-            </>
-          ) : (
+          {!goalsLoaded ? (
+            <p className="muted small">{bi("목표를 불러오는 중…", "Loading goals…")}</p>
+          ) : goalsError ? (
+            <p className="muted small">{goalsError}</p>
+          ) : goals.length === 0 ? (
             <div className="empty">
               <p>아직 목표가 없어요. 읽을 범위와 기간을 정해 목표를 세워 볼까요?</p>
               <Link className="secondary-btn" to={ROUTES.goal}>
                 목표 만들기
               </Link>
+            </div>
+          ) : (
+            <div className="home-goal-list">
+              {goals.map((goal) => {
+                const board = goalBoards[goal.id];
+                const goalProgress = board?.participants ?? null;
+                // 카드 맨 위 퍼센트는 목표 화면과 같게 팀 전체(리더 + 수락한 멤버) 달성률의 평균이다.
+                const teamPercents = goalProgress
+                  ? [goalProgress.owner_progress, ...goalProgress.participants.filter((row) => row.status === "accepted")]
+                  : [];
+                const teamPercent = teamPercents.length
+                  ? Math.round(teamPercents.reduce((sum, row) => sum + row.percent, 0) / teamPercents.length)
+                  : goal.percent;
+                const open = openGoalIds.has(goal.id);
+                const members = goalProgress
+                  ? [
+                      { user: goalProgress.owner, role: "owner" as const, percent: goalProgress.owner_progress.percent },
+                      ...goalProgress.participants
+                        .filter((row) => row.status === "accepted")
+                        .map((row) => ({ user: row.user, role: "member" as const, percent: row.percent })),
+                    ]
+                  : [];
+
+                return (
+                  <article key={goal.id} className="home-goal" aria-label={tpl`${goal.title} 목표`}>
+                    <div className="goal-line">
+                      <ProgressRing percent={teamPercent} size={84} label={formatPercent(teamPercent)} />
+                      <div className="goal-meta">
+                        <span className="chip subtle home-goal-chip">
+                          {goal.mine ? bi("내 목표", "My goal") : tpl`${goal.owner_name}님 목표`}
+                        </span>
+                        <b>{goal.title}</b>
+                        <p>
+                          {formatKoDate(goal.start_date)} — {formatKoDate(goal.end_date)}
+                        </p>
+                        <p className="goal-dday">
+                          {daysLeftText(goal.days_left)} · {bi("팀 평균", "Team avg")} {formatPercent(teamPercent)}
+                        </p>
+                        <button
+                          type="button"
+                          className="goal-members-toggle"
+                          aria-expanded={open}
+                          aria-controls={`home-goal-members-${goal.id}`}
+                          onClick={() => toggleGoalMembers(goal.id)}
+                        >
+                          <span>{open ? bi("접기", "Collapse") : bi("멤버 보기", "Members")}</span>
+                          <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+                        </button>
+                      </div>
+                    </div>
+                    {open && (
+                      <div className="goal-members" id={`home-goal-members-${goal.id}`}>
+                        {board?.error ? (
+                          <p className="muted small">
+                            {bi("참여자 정보를 불러오지 못했어요.", "Couldn't load participants.")}
+                          </p>
+                        ) : !goalProgress ? (
+                          <p className="muted small">
+                            {bi("참여자 정보를 불러오는 중…", "Loading participants…")}
+                          </p>
+                        ) : (
+                          <ul className="home-member-list" aria-label={tpl`${goal.title} 참여자`}>
+                            {members.map((member) => {
+                              const self = member.user.id === user.id;
+                              const done = cheers?.sent_to.includes(member.user.id) ?? false;
+                              return (
+                                <li key={member.user.id} className="home-member-row">
+                                  <Avatar small name={member.user.display_name} url={member.user.avatar_url} />
+                                  <span className="home-member-main">
+                                    <strong>{member.user.display_name}</strong>
+                                    {member.role === "owner" && (
+                                      <span className="chip subtle">{bi("리더", "Leader")}</span>
+                                    )}
+                                  </span>
+                                  <span className="home-member-percent">{formatPercent(member.percent)}</span>
+                                  {!self && (
+                                    <button
+                                      type="button"
+                                      className={`cheer-btn${done ? " done" : ""}`}
+                                      disabled={done || cheeringId === member.user.id}
+                                      aria-label={tpl`${member.user.display_name}님께 응원 보내기`}
+                                      onClick={() => void sendCheer(member.user)}
+                                    >
+                                      {done ? bi("응원함 ✓", "Cheered ✓") : bi("👏 응원", "👏 Cheer")}
+                                    </button>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        )}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
             </div>
           )}
 

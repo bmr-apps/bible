@@ -80,7 +80,6 @@ export function PrayerPage() {
   const [busySupport, setBusySupport] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
-  const [busyAnswer, setBusyAnswer] = useState<string | null>(null);
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const [scope, setScope] = useState<"all" | "following">("all");
   const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
@@ -179,22 +178,6 @@ export function PrayerPage() {
       });
     } finally {
       setBusySupport(null);
-    }
-  };
-
-  const toggleAnswered = async (prayer: PrayerRequest) => {
-    if (busyAnswer) return;
-    setBusyAnswer(prayer.id);
-    try {
-      const saved = await api.setPrayerAnswered(prayer.id, !prayer.is_answered);
-      setItems((current) => current.map((row) => (row.id === saved.id ? saved : row)));
-      showToast(saved.is_answered ? "응답받은 기도로 표시했어요." : "표시를 풀었어요.");
-    } catch (caught) {
-      showToast(caught instanceof ApiError ? caught.message : "표시를 바꾸지 못했어요.", {
-        tone: "error",
-      });
-    } finally {
-      setBusyAnswer(null);
     }
   };
 
@@ -342,11 +325,10 @@ export function PrayerPage() {
         <ul className="meditation-list">
           {visibleItems.map((prayer) => (
             <li key={prayer.id}>
-              <article className={`prayer-card${prayer.is_answered ? " answered" : ""}`}>
+              <article className="prayer-card">
                 <header className="meditation-head">
                   <PrayerAuthor prayer={prayer} adminMode={adminMode} />
                   <div className="meditation-badges">
-                    {prayer.is_answered && <span className="chip prayer-answered">🌱 응답받음</span>}
                     {prayer.is_anonymous && <span className="chip meditation-private">익명</span>}
                     {prayer.is_hidden && <span className="chip admin-hidden-chip">{hiddenLabel()}</span>}
                     {adminMode && (
@@ -385,16 +367,6 @@ export function PrayerPage() {
 
                   {(prayer.mine || (canModerate && adminMode)) && (
                     <div className="prayer-actions">
-                      {prayer.mine && (
-                        <button
-                          type="button"
-                          className="text-btn"
-                          disabled={busyAnswer === prayer.id}
-                          onClick={() => void toggleAnswered(prayer)}
-                        >
-                          {prayer.is_answered ? "응답 표시 풀기" : "응답받음 표시"}
-                        </button>
-                      )}
                       {prayer.mine && (
                         <button type="button" className="text-btn" onClick={() => setEditing(prayer)}>
                           수정

@@ -11,6 +11,8 @@ export interface User {
   checklist_visibility: "school" | "private" | string;
   /** 참이면 다른 사람에게 팔로워·팔로잉 숫자를 감춘다(본인에게는 그대로). */
   hide_follow_counts: boolean;
+  /** 참이면 읽기표 위 카드에 66권 완독 현황(N / 66권 + 66권 칩)을 보여 준다(기본값 거짓). */
+  show_completed_books: boolean;
   /** 관리자가 글쓰기를 제한했는지 — 참이면 새 글·댓글·메시지를 쓸 수 없다. */
   is_muted: boolean;
   is_active: boolean;
@@ -201,6 +203,8 @@ export interface PublicUser {
   nickname: string | null;
   avatar_url: string | null;
   role: string;
+  /** 그 사람이 66권 완독 현황을 켜 두었는지 — 켠 사람의 읽기표에만 칩을 보여 준다(모르면 없음=숨김). */
+  show_completed_books?: boolean;
 }
 
 // ── 관리자 화면 ──────────────────────────────────────────────────────────
@@ -596,8 +600,6 @@ export interface PrayerRequest {
   body: string;
   /** 익명으로 올린 글 — 작성자 이름이 '익명'으로 가려진다(관리자에게는 '익명 (실명)'). */
   is_anonymous: boolean;
-  /** 응답받은 기도로 표시했는지 */
-  is_answered: boolean;
   /** 함께 기도했어요 참여 수 */
   support_count: number;
   /** 내가 함께 기도했는지 */
@@ -618,7 +620,6 @@ export interface PrayerInput {
   /** 기도제목 한 덩어리 — 제목과 내용을 나누지 않는다(2026-12-17 개편). */
   body: string;
   is_anonymous?: boolean;
-  is_answered?: boolean;
 }
 
 // ── 성경 Q&A ─────────────────────────────────────────────────────────────

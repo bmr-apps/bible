@@ -73,6 +73,7 @@ export function SettingsDialog({
   const [permission, setPermission] = useState<Permission>(currentPermission);
   const [exporting, setExporting] = useState(false);
   const [savingHide, setSavingHide] = useState(false);
+  const [savingShowBooks, setSavingShowBooks] = useState(false);
   const [nickname, setNickname] = useState("");
   const [savingNickname, setSavingNickname] = useState(false);
   // 부모가 매번 새 함수를 넘겨도 창이 다시 그려질 때마다 초점이 튀지 않게 ref 로 본다.
@@ -158,6 +159,27 @@ export function SettingsDialog({
       });
     } finally {
       setSavingHide(false);
+    }
+  };
+
+  /** 66권 완독 표시 — 읽기표 위 카드에 66권 현황을 보일지. 내 프로필에 저장한다. */
+  const toggleShowCompletedBooks = async (next: boolean) => {
+    if (savingShowBooks) return;
+    setSavingShowBooks(true);
+    try {
+      await api.patchMe({ show_completed_books: next });
+      await refreshMe();
+      showToast(
+        next
+          ? "66권 완독 현황을 읽기표 위에 표시해요. 다른 사람이 내 읽기표를 볼 때도 함께 보여요."
+          : "66권 완독 현황을 숨겼어요.",
+      );
+    } catch (caught) {
+      showToast(caught instanceof ApiError ? caught.message : "설정을 저장하지 못했어요.", {
+        tone: "error",
+      });
+    } finally {
+      setSavingShowBooks(false);
     }
   };
 
@@ -493,6 +515,12 @@ export function SettingsDialog({
               onChange={(next) => void toggleHideFollowCounts(next)}
               label="팔로우·팔로잉 수 숨기기"
               desc="켜면 다른 사람에게 숫자 대신 '비공개'로 보여요 (내 화면은 그대로)"
+            />
+            <Toggle
+              checked={Boolean(me?.user.show_completed_books)}
+              onChange={(next) => void toggleShowCompletedBooks(next)}
+              label="66권 완독 표시"
+              desc="켜면 읽기표 위 카드에 N / 66권 완독 현황과 66권 칩을 보여요 (다른 사람이 볼 때도 같아요)"
             />
           </section>
 

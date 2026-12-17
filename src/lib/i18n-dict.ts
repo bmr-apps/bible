@@ -141,6 +141,12 @@ export const DICT: Record<string, string> = {
   "팔로우·팔로잉 수 숨기기": "Hide follower and following counts",
   "켜면 다른 사람에게 숫자 대신 '비공개'로 보여요 (내 화면은 그대로)":
     "When on, others see 'Private' instead of the numbers (your screen stays the same)",
+  "66권 완독 표시": "Show book progress",
+  "켜면 읽기표 위 카드에 N / 66권 완독 현황과 66권 칩을 보여요 (다른 사람이 볼 때도 같아요)":
+    "When on, the card above your checklist shows N / 66 books with book chips (others see the same)",
+  "66권 완독 현황을 읽기표 위에 표시해요. 다른 사람이 내 읽기표를 볼 때도 함께 보여요.":
+    "Book progress is now shown above your checklist — and to anyone viewing it.",
+  "66권 완독 현황을 숨겼어요.": "Book progress is hidden.",
   "계정 · 앱 정보": "Account · app info",
   "로그인 계정": "Signed-in account",
   "이름": "Name",
@@ -451,6 +457,8 @@ export const DICT: Record<string, string> = {
     "Each day starts fresh, and gratitude from past days gathers here for your eyes only.",
   "아직 지난 감사 기록이 없어요. 오늘이 첫날이에요.":
     "No past gratitude yet. Today is day one.",
+  "날짜를 누르면 그날 감사가 펼쳐져요. 여러 날짜를 한꺼번에 펼쳐 둘 수 있어요.":
+    "Tap a date to open that day's gratitude — you can keep several days open at once.",
   "아직 남긴 감사가 없어요.": "No gratitude left yet.",
 
   // ── 묵상 나눔 ────────────────────────────────────────────
@@ -521,9 +529,6 @@ export const DICT: Record<string, string> = {
   "읽은 말씀 본문": "Passage read",
 
   // ── 기도 나눔 ────────────────────────────────────────────
-  "표시를 풀었어요.": "Mark removed.",
-  "응답받은 기도로 표시했어요.": "Marked as answered.",
-  "표시를 바꾸지 못했어요.": "Couldn't change the mark.",
   "기도 제목을 지웠어요.": "Prayer request deleted.",
   "함께 기도": "Pray together",
   "함께 기도할 제목을 나누고 마음으로 동참해요.":
@@ -538,11 +543,8 @@ export const DICT: Record<string, string> = {
   "팔로우한 친구의 기도 제목이 아직 없어요": "No prayer requests from friends you follow yet",
   "멤버 화면에서 팔로우하면 그 사람의 기도 제목을 여기 모아 볼 수 있어요.":
     "Follow someone on the members screen to see their prayer requests here.",
-  "🌱 응답받음": "🌱 Answered",
   "익명": "Anonymous",
   "함께 기도했어요": "Prayed with you",
-  "응답 표시 풀기": "Remove answered mark",
-  "응답받음 표시": "Mark as answered",
   "기도 제목 삭제 확인": "Confirm deleting prayer request",
   "이 기도 제목을 지울까요?": "Delete this prayer request?",
   "기도 제목을 고쳤어요.": "Prayer request updated.",

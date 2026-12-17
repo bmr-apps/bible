@@ -91,6 +91,8 @@ export function GratitudePage() {
   const [history, setHistory] = useState<GratitudeHistoryDay[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [historyLimit, setHistoryLimit] = useState(14);
+  // 내 감사 기록 — 날짜별로 따로 접고 펼친다(펼쳐 둔 날짜는 다른 날짜를 눌러도 그대로).
+  const [expandedDates, setExpandedDates] = useState<Set<string>>(new Set());
 
   const loadDay = useCallback(async () => {
     setLoadingDay(true);
@@ -213,6 +215,16 @@ export function GratitudePage() {
   const nextIndex = items.length + 1;
   // 지금 쓰면 오늘 별무리 전체에서 몇 번째 감사글이 되는지 — 오늘 전체 감사 개수 + 1.
   const nextOrder = (feed?.total ?? 0) + 1;
+
+  /** 내 감사 기록의 한 날짜만 접거나 편다 — 여러 날짜를 한꺼번에 펼쳐 둘 수 있다. */
+  const toggleHistoryDate = (date: string) => {
+    setExpandedDates((current) => {
+      const next = new Set(current);
+      if (next.has(date)) next.delete(date);
+      else next.add(date);
+      return next;
+    });
+  };
 
   const submit = async () => {
     const body = draft.trim();
@@ -821,6 +833,7 @@ export function GratitudePage() {
                 <p className="muted small">
                   화면은 매일 오늘 것으로 새로 시작하고, 지난 날 남긴 감사는 여기에 모여 나만 볼 수 있어요.
                 </p>
+                <p className="muted small">날짜를 누르면 그날 감사가 펼쳐져요. 여러 날짜를 한꺼번에 펼쳐 둘 수 있어요.</p>
               </div>
               <span className="chip subtle">
                 {bi(`${history.length}일`, `${history.length} days`)}
@@ -833,31 +846,47 @@ export function GratitudePage() {
               <p className="muted small">아직 지난 감사 기록이 없어요. 오늘이 첫날이에요.</p>
             )}
 
-            {history.slice(0, historyLimit).map((past) => (
-              <div key={past.date} className="gratitude-history-day">
-                <div className="panel-head sub-head">
-                  <h3>{formatKoDateWithDay(past.date)}</h3>
-                  <span className="muted small">{countText(past.total, "entries")}</span>
+            {history.slice(0, historyLimit).map((past) => {
+              const open = expandedDates.has(past.date);
+              return (
+                <div key={past.date} className={`gratitude-history-day${open ? " open" : ""}`}>
+                  <button
+                    type="button"
+                    className="gratitude-history-toggle"
+                    aria-expanded={open}
+                    aria-controls={`gratitude-history-${past.date}`}
+                    onClick={() => toggleHistoryDate(past.date)}
+                  >
+                    <span className="gratitude-history-date">{formatKoDateWithDay(past.date)}</span>
+                    <span className="chip subtle">{countText(past.total, "entries")}</span>
+                    <span className="gratitude-history-caret" aria-hidden="true">
+                      ▾
+                    </span>
+                  </button>
+                  <ul
+                    className="gratitude-list"
+                    id={`gratitude-history-${past.date}`}
+                    hidden={!open}
+                  >
+                    {past.items.map((entry) => (
+                      <li key={entry.id} className="gratitude-item">
+                        <div className="gratitude-item-head">
+                          <span className="gratitude-index">
+                            <b>{bi(String(entry.index), `#${entry.index}`)}</b>
+                            {bi("번째 감사", " gratitude")}
+                          </span>
+                        </div>
+                        <p className="gratitude-body">{entry.body}</p>
+                        <div className="gratitude-meta">
+                          {entry.edited && <span className="gratitude-edited">수정함</span>}
+                          <time dateTime={entry.created_at}>{clockText(entry.created_at)}</time>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <ul className="gratitude-list">
-                  {past.items.map((entry) => (
-                    <li key={entry.id} className="gratitude-item">
-                      <div className="gratitude-item-head">
-                        <span className="gratitude-index">
-                          <b>{bi(String(entry.index), `#${entry.index}`)}</b>
-                          {bi("번째 감사", " gratitude")}
-                        </span>
-                      </div>
-                      <p className="gratitude-body">{entry.body}</p>
-                      <div className="gratitude-meta">
-                        {entry.edited && <span className="gratitude-edited">수정함</span>}
-                        <time dateTime={entry.created_at}>{clockText(entry.created_at)}</time>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+              );
+            })}
 
             {history.length > historyLimit && (
               <button

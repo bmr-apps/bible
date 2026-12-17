@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import type { Book, PublicChecklist, PublicProfile } from "../api/types";
-import { ProgressRing } from "../components/ProgressRing";
+import { CompletedBooks } from "../components/CompletedBooks";
+import { TotalProgressCard } from "../components/TotalProgressCard";
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
 import { useAuth } from "../auth/AuthContext";
@@ -24,6 +25,8 @@ export function PersonPage() {
   // 다른 친구의 읽기표도 열면 모든 권의 장 목록이 펼쳐진 상태다. 접은 권만 여기에 담는다.
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  // 위쪽 66권 완독 칩을 누르면 아래 해당 권 카드로 스크롤한다 — 펼친 뒤에 찾는다.
+  const [pendingScroll, setPendingScroll] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -92,6 +95,25 @@ export function PersonPage() {
     });
   };
 
+  /** 66권 칩 — 그 권의 장 목록을 펼치고 읽기표 그줄로 내려간다. */
+  const scrollToBook = (book: Book) => {
+    setCollapsed((current) => {
+      if (!current.has(book.id)) return current;
+      const next = new Set(current);
+      next.delete(book.id);
+      return next;
+    });
+    setPendingScroll(book.id);
+  };
+
+  useEffect(() => {
+    if (!pendingScroll) return;
+    const target = document.getElementById(`person-book-row-${pendingScroll}`);
+    if (!target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    setPendingScroll(null);
+  }, [pendingScroll, collapsed]);
+
   const sections = useMemo(() => {
     const books = checklist?.items ?? [];
     return {
@@ -152,6 +174,7 @@ export function PersonPage() {
           return (
             <section
               key={book.id}
+              id={`person-book-row-${book.id}`}
               className={`book-row${isOpen ? " open" : ""}`}
               aria-labelledby={`person-book-${book.id}`}
             >
@@ -235,41 +258,13 @@ export function PersonPage() {
 
       {progress && (
         <>
-          <div className="stats">
-            <article className="card stat-card">
-              <div>
-                <p className="stat-label">전체 완독</p>
-                <p className="stat-value">
-                  <b>{progress.total.completed.toLocaleString("ko-KR")}</b>
-                  <span> / {progress.total.total.toLocaleString("ko-KR")}{bi("장", " chapters")}</span>
-                </p>
-                <p className="stat-sub">{formatPercent(progress.total.percent)} 진행</p>
-              </div>
-              <ProgressRing percent={progress.total.percent} size={78} label={formatPercent(progress.total.percent)} />
-            </article>
-            <article className="card stat-card">
-              <div>
-                <p className="stat-label">구약</p>
-                <p className="stat-value">
-                  <b>{progress.old.completed.toLocaleString("ko-KR")}</b>
-                  <span> / {progress.old.total.toLocaleString("ko-KR")}{bi("장", " chapters")}</span>
-                </p>
-                <p className="stat-sub">{formatPercent(progress.old.percent)} 진행</p>
-              </div>
-              <ProgressRing percent={progress.old.percent} size={78} tone="blue" label={formatPercent(progress.old.percent)} />
-            </article>
-            <article className="card stat-card">
-              <div>
-                <p className="stat-label">신약</p>
-                <p className="stat-value">
-                  <b>{progress.new.completed.toLocaleString("ko-KR")}</b>
-                  <span> / {progress.new.total.toLocaleString("ko-KR")}{bi("장", " chapters")}</span>
-                </p>
-                <p className="stat-sub">{formatPercent(progress.new.percent)} 진행</p>
-              </div>
-              <ProgressRing percent={progress.new.percent} size={78} tone="pink" label={formatPercent(progress.new.percent)} />
-            </article>
-          </div>
+          {/* 내 읽기표·홈과 같은 통합 카드 — 전체·구약·신약을 한 장에 모아 보여 준다.
+              이 사람이 '66권 완독 표시'를 켜 두었을 때만 그 아래에 66권 완독 칩을 붙인다. */}
+          <TotalProgressCard progress={progress}>
+            {profile.user.show_completed_books && allBooks.length > 0 && (
+              <CompletedBooks books={allBooks} onPick={scrollToBook} />
+            )}
+          </TotalProgressCard>
           {checklist && (
             <>
               <div className="legend">

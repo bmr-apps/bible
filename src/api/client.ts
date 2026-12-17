@@ -204,6 +204,8 @@ type ProfileRow = {
   role: string;
   checklist_visibility: string;
   hide_follow_counts: boolean;
+  /** 66권 완독 현황을 읽기표 위 카드에 보일지(기본값 거짓). */
+  show_completed_books: boolean;
   is_muted: boolean;
   /** 관리자가 /admin 에서 직접 정한 기수 — 없으면 null(이메일 해시로 추론). */
   cohort: string | null;
@@ -293,6 +295,7 @@ function userOut(row: ProfileRow): User {
     role: row.role,
     checklist_visibility: row.checklist_visibility,
     hide_follow_counts: Boolean(row.hide_follow_counts),
+    show_completed_books: Boolean(row.show_completed_books),
     is_muted: Boolean(row.is_muted),
     is_active: row.is_active,
     created_at: row.created_at,
@@ -306,6 +309,7 @@ function publicUser(row: {
   nickname?: string | null;
   avatar_url: string | null;
   role: string;
+  show_completed_books?: boolean | null;
 }): PublicUser {
   return {
     id: row.user_id,
@@ -313,6 +317,7 @@ function publicUser(row: {
     nickname: row.nickname ?? null,
     avatar_url: row.avatar_url,
     role: row.role,
+    show_completed_books: Boolean(row.show_completed_books),
   };
 }
 
@@ -523,6 +528,8 @@ export const api = {
     avatar_url?: string | null;
     /** 다른 사람에게 팔로우·팔로잉 숫자를 감춘다. */
     hide_follow_counts?: boolean;
+    /** 읽기표 위 카드에 66권 완독 현황(N / 66권 + 66권 칩)을 보일지. */
+    show_completed_books?: boolean;
   }): Promise<User> {
     const user = await authUser();
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -534,6 +541,7 @@ export const api = {
     }
     if (body.checklist_visibility !== undefined) patch.checklist_visibility = body.checklist_visibility;
     if (body.hide_follow_counts !== undefined) patch.hide_follow_counts = body.hide_follow_counts;
+    if (body.show_completed_books !== undefined) patch.show_completed_books = body.show_completed_books;
     if (body.avatar_url !== undefined) {
       const avatar = body.avatar_url;
       if (avatar !== null && (typeof avatar !== 'string' || avatar.length > 200_000)) {
@@ -1637,17 +1645,6 @@ export const api = {
         edited_count: Number(current.edited_count ?? 0) + 1,
         updated_at: new Date().toISOString(),
       })
-      .eq('id', prayerId);
-    if (error) fail(error, '기도 제목을 고치지 못했어요.');
-    return prayerOut(await prayerRow(prayerId));
-  },
-
-  /** 응답받은 기도 표시만 바꾼다(글쓴이). */
-  async setPrayerAnswered(prayerId: string, answered: boolean): Promise<PrayerRequest> {
-    await authUser();
-    const { error } = await db
-      .from('prayer_requests')
-      .update({ is_answered: answered, updated_at: new Date().toISOString() })
       .eq('id', prayerId);
     if (error) fail(error, '기도 제목을 고치지 못했어요.');
     return prayerOut(await prayerRow(prayerId));
@@ -2995,7 +2992,6 @@ type PrayerRow = {
   title: string;
   body: string;
   is_anonymous: boolean;
-  is_answered: boolean;
   support_count: number;
   supported: boolean;
   created_at: string;
@@ -3017,7 +3013,6 @@ function prayerOut(row: PrayerRow): PrayerRequest {
     title: row.title,
     body: row.body,
     is_anonymous: row.is_anonymous,
-    is_answered: row.is_answered,
     support_count: Number(row.support_count ?? 0),
     supported: Boolean(row.supported),
     mine: Boolean(row.mine),
@@ -3047,7 +3042,6 @@ function cleanPrayer(input: PrayerInput) {
     title: '',
     body,
     is_anonymous: Boolean(input.is_anonymous),
-    ...(input.is_answered === undefined ? {} : { is_answered: Boolean(input.is_answered) }),
   };
 }
 

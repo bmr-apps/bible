@@ -4,8 +4,9 @@ import { api, ApiError } from "../api/client";
 import type { Book } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { useToast } from "../components/Toast";
+import { CompletedBooks } from "../components/CompletedBooks";
 import { TotalProgressCard } from "../components/TotalProgressCard";
-import { chapterHref, formatCount, formatPercent } from "../lib/format";
+import { chapterHref, formatPercent } from "../lib/format";
 import { tpl, bi } from "../lib/i18n";
 
 type Testament = "all" | "old" | "new";
@@ -30,6 +31,8 @@ export function ChecklistPage() {
   const [bulkBusy, setBulkBusy] = useState<string | null>(null);
   // 위쪽 완독 현황 칩을 누르면 아래 해당 권 카드로 스크롤할 책 — 목록이 다시 그려진 뒤에 찾는다.
   const [pendingScroll, setPendingScroll] = useState<string | null>(null);
+  // 66권 완독 표시 — 내 프로필(bible.profiles.show_completed_books)에 저장한다. 기본값은 꺼짐.
+  const [savingShowBooks, setSavingShowBooks] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -198,16 +201,31 @@ export function ChecklistPage() {
       .filter((book) => filter === "all" || book.visibleChapters.length > 0);
   }, [books, filter, query, testament]);
 
-  // 완독 현황 — 성경 66권을 정경 순서대로 늘어놓는다.
-  const orderedBooks = useMemo(
-    () => [...(books ?? [])].sort((a, b) => a.canonical_order - b.canonical_order),
-    [books],
-  );
-  const completedBookCount = useMemo(
-    () => orderedBooks.filter((book) => book.chapter_count > 0 && book.completed_count >= book.chapter_count).length,
-    [orderedBooks],
+  /** 66권 완독 표시를 켜고 끈다 — 내 프로필에 저장하고, 다른 사람이 내 읽기표를 볼 때도 같은 값을 따른다. */
+  const toggleShowCompletedBooks = useCallback(
+    async (next: boolean) => {
+      if (savingShowBooks) return;
+      setSavingShowBooks(true);
+      try {
+        await api.patchMe({ show_completed_books: next });
+        await refreshMe();
+        showToast(
+          next
+            ? "66권 완독 현황을 읽기표 위에 표시해요. 다른 사람이 내 읽기표를 볼 때도 함께 보여요."
+            : "66권 완독 현황을 숨겼어요.",
+        );
+      } catch (caught) {
+        showToast(caught instanceof ApiError ? caught.message : "설정을 저장하지 못했어요.", {
+          tone: "error",
+        });
+      } finally {
+        setSavingShowBooks(false);
+      }
+    },
+    [refreshMe, savingShowBooks, showToast],
   );
 
+  // 위쪽 완독 현황 칩을 누르면 아래 해당 권 카드로 스크롤한다.
   const scrollToBook = useCallback(
     (book: Book) => {
       // 지금 고른 구분·검색·필터 때문에 이 권 카드가 숨어 있으면 전체 보기로 돌려놓는다.
@@ -250,6 +268,7 @@ export function ChecklistPage() {
 
   if (!me) return null;
   const progress = me.progress;
+  const showCompletedBooks = Boolean(me.user.show_completed_books);
 
   return (
     <div className="page">
@@ -265,39 +284,24 @@ export function ChecklistPage() {
       </div>
 
       {/* 공동 목표인 전체 1독 현황 — 전체·구약·신약을 한 장의 큰 카드에 모아 보여 준다.
-          홈도 같은 카드(components/TotalProgressCard)를 쓴다. 여기서만 66권 완독 칩을 덧붙인다. */}
-      <TotalProgressCard progress={progress}>
-        {books && (
-          <div className="tp-books">
-            <p className="tp-books-title">
-              <b>{formatCount(completedBookCount)}</b>
-              <span>
-                {` / ${formatCount(orderedBooks.length)}`}
-                {bi("권 완독", " books completed")}
-              </span>
-            </p>
-            <ul className="tp-book-chips" aria-label={bi("성경 66권 완독 현황", "Bible book completion")}>
-              {orderedBooks.map((book) => {
-                const complete = book.chapter_count > 0 && book.completed_count >= book.chapter_count;
-                return (
-                  <li key={book.id}>
-                    <button
-                      type="button"
-                      className={`tp-book-chip${complete ? " done" : ""}`}
-                      onClick={() => scrollToBook(book)}
-                      aria-label={bi(
-                        `${book.name_ko} ${complete ? "완독" : "미완독"} — 아래 읽기표에서 보기`,
-                        `${book.name_en} ${complete ? "completed" : "not completed"} — jump to checklist`,
-                      )}
-                    >
-                      {bi(book.name_ko, book.name_en)}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
+          홈도 같은 카드(components/TotalProgressCard)를 쓴다. 내가 켜 둔 사람만 66권 완독 칩을 덧붙인다. */}
+      <TotalProgressCard
+        progress={progress}
+        action={
+          <label className="tp-switch">
+            <span className="tp-switch-label">{bi("66권 완독 표시", "Show book progress")}</span>
+            <input
+              type="checkbox"
+              checked={showCompletedBooks}
+              disabled={savingShowBooks}
+              aria-label={bi("66권 완독 표시", "Show book progress")}
+              onChange={(event) => void toggleShowCompletedBooks(event.target.checked)}
+            />
+            <span className="switch" aria-hidden="true" />
+          </label>
+        }
+      >
+        {showCompletedBooks && books && <CompletedBooks books={books} onPick={scrollToBook} />}
       </TotalProgressCard>
 
       <div className="toolbar">

@@ -16,12 +16,15 @@ export function TotalProgressCard({
   progress,
   ariaLabel,
   children,
+  action,
 }: {
   progress: Progress;
   /** 화면별로 다른 안내 이름이 필요할 때만 넘긴다. */
   ariaLabel?: string;
   /** 읽기표의 66권 완독 현황 — 홈에서는 넘기지 않는다. */
   children?: ReactNode;
+  /** 카드 오른쪽 위에 놓을 작은 조작(읽기표의 '66권 완독 표시' 스위치). */
+  action?: ReactNode;
 }) {
   return (
     <section
@@ -42,6 +45,7 @@ export function TotalProgressCard({
             </p>
           </div>
         </div>
+        {action && <div className="tp-head-action">{action}</div>}
       </div>
       <div
         className="total-progress-track"

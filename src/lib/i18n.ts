@@ -98,6 +98,7 @@ function skipElement(element: Element): boolean {
 }
 
 function translateAttributes(element: Element): void {
+  if (element.closest("[data-no-i18n]")) return;
   for (const name of ATTRIBUTES) {
     const value = element.getAttribute(name);
     if (!value) continue;
@@ -109,6 +110,8 @@ function translateAttributes(element: Element): void {
 function translateTextNode(node: Text): void {
   const raw = node.nodeValue;
   if (!raw || !/[\uac00-\ud7a3]/.test(raw)) return;
+  // data-no-i18n 안쪽 글자는 그대로 둔다 — React 가 값을 바꿔 다시 그린 글(characterData)도 마찬가지.
+  if (node.parentElement?.closest("[data-no-i18n]")) return;
   const trimmed = raw.trim();
   if (!trimmed) return;
   const english = translateText(trimmed) ?? translateByRule(trimmed);

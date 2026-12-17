@@ -90,7 +90,9 @@ const SKIP_CLASS = new RegExp(
 
 function skipElement(element: Element): boolean {
   if (SKIP_TAGS.has(element.tagName)) return true;
-  if (element.hasAttribute("data-no-i18n")) return true;
+  // data-no-i18n 은 그 요소와 그 안쪽 모두에 적용한다 — 나중에 새로 그려진 자식(성경 목록의
+  // <option> 처럼)도 부모의 표시를 따라 번역에서 빠져야 하기 때문이다.
+  if (element.closest("[data-no-i18n]")) return true;
   const className = typeof element.className === "string" ? element.className : "";
   return Boolean(className) && SKIP_CLASS.test(className);
 }

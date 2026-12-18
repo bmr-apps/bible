@@ -7211,3 +7211,17 @@ html[data-theme="sea"] .reader-card,
 html[data-theme="night"] .reader-card {
   background-color: rgb(var(--card-rgb));
 }
+
+/* ── 성경 본문 카드 색: Pink · Emerald ──────────────────────────────────
+   두 테마는 카드가 흰 종이색이라 본문 카드만 유난히 하얗게 떠 보였다.
+   주변 배경·카드와 같은 색감으로 물들인 불투명 색을 준다(불투명도 설정과 무관하게 100%).
+   · Emerald(sea)  — 청록 바다 사진과 아쿠아 유리 카드 사이에 어울리는 부드러운 연한 하늘색
+   · Pink(pink)    — 도트 연분홍 바탕과 흰 편지지 카드 사이에 어울리는 부드러운 연분홍색
+   검은 본문 글씨(--ink)와의 대비는 두 색 모두 충분하다. Space(night)는 위 규칙 그대로 둔다. */
+html[data-theme="sea"] .reader-card {
+  background-color: #eaf6fb;
+}
+
+html[data-theme="pink"] .reader-card {
+  background-color: #fff0f5;
+}

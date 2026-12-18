@@ -6467,6 +6467,23 @@ html[data-theme="night"] .content {
   border-radius: var(--radius-sm);
   background: var(--paper-2);
   box-shadow: var(--shadow);
+  max-height: 520px;
+  overflow: hidden;
+  transition: opacity 0.42s ease, transform 0.42s ease, max-height 0.42s ease,
+    margin 0.42s ease, padding 0.42s ease, border-width 0.42s ease;
+}
+
+/* 자동 사라짐 시간이 되면 흐려지며 접힌다(홈 화면). */
+.site-banner.is-leaving {
+  opacity: 0;
+  transform: translateY(-6px);
+  max-height: 0;
+  margin-bottom: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-top-width: 0;
+  border-bottom-width: 0;
+  pointer-events: none;
 }
 
 .site-banner-mark {
@@ -6889,4 +6906,296 @@ html[data-theme="night"] .content {
     font-size: 10.5px;
     padding: 3px 8px;
   }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   관리자 [테마 설정] · [메뉴 설정] — 실제 화면 모양 그대로 끌어서 순서 바꾸기
+   ══════════════════════════════════════════════════════════════════════ */
+
+.admin-config-menu-wrap {
+  position: relative;
+  display: inline-flex;
+  margin-left: auto;
+}
+
+.admin-more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.admin-more-btn:hover {
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+.admin-config-menu {
+  z-index: 30;
+}
+
+.admin-hidden-chip {
+  padding: 2px 7px;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+/* ── 테마 설정: 실제 설정 창의 테마 카드와 같은 사각 미니카드 ─────────────── */
+
+.theme-grid.admin-theme-grid {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+}
+
+.admin-theme-card {
+  position: relative;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.admin-theme-card .theme-preview {
+  cursor: grab;
+  touch-action: none;
+}
+
+.admin-theme-card .theme-preview:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.admin-theme-card .theme-text {
+  flex: 1 1 auto;
+}
+
+.admin-theme-card .theme-text strong {
+  display: block;
+  padding-right: 20px;
+  overflow-wrap: anywhere;
+}
+
+.admin-theme-card .theme-text small {
+  display: block;
+  margin-top: 1px;
+}
+
+.admin-theme-card .admin-config-menu-wrap {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  margin: 0;
+}
+
+.admin-theme-card .admin-more-btn {
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+}
+
+.admin-theme-card .admin-hidden-chip {
+  align-self: flex-start;
+  margin-top: 3px;
+}
+
+.admin-theme-card.is-hidden .theme-preview,
+.admin-theme-card.is-hidden .theme-text {
+  opacity: 0.5;
+}
+
+.admin-theme-card.is-hidden .theme-preview {
+  filter: grayscale(0.45);
+}
+
+.admin-theme-card.is-dragging {
+  opacity: 0.55;
+  cursor: grabbing;
+}
+
+.admin-theme-card.is-over {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--green-tint);
+}
+
+/* ── 메뉴 설정: 실제 왼쪽 사이드바 모양 그대로 ──────────────────────────── */
+
+.admin-nav-preview {
+  width: 250px;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--paper) 0%, var(--bg) 100%);
+  box-shadow: var(--shadow);
+}
+
+/* 사진 테마에서는 실제 사이드바와 같은 반투명 배경을 쓴다. */
+html[data-theme="starry"] .admin-nav-preview {
+  background: linear-gradient(180deg, rgba(24, 21, 48, 0.74) 0%, rgba(14, 12, 34, 0.90) 100%);
+  -webkit-backdrop-filter: blur(18px) saturate(1.05);
+  backdrop-filter: blur(18px) saturate(1.05);
+}
+
+html[data-theme="cross"] .admin-nav-preview {
+  background: linear-gradient(180deg, rgba(28, 22, 17, 0.74) 0%, rgba(16, 12, 9, 0.90) 100%);
+  -webkit-backdrop-filter: blur(18px) saturate(1.05);
+  backdrop-filter: blur(18px) saturate(1.05);
+}
+
+html[data-theme="sea"] .admin-nav-preview {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.60) 0%, rgba(255, 255, 255, 0.84) 100%);
+  -webkit-backdrop-filter: blur(18px) saturate(1.05);
+  backdrop-filter: blur(18px) saturate(1.05);
+}
+
+html[data-theme="night"] .admin-nav-preview {
+  background: linear-gradient(180deg, rgba(14, 20, 38, 0.9) 0%, rgba(7, 11, 23, 0.94) 100%);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.admin-nav-preview .brand {
+  padding: 0 4px;
+}
+
+.admin-nav-preview .brand-mark {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+}
+
+.admin-nav-preview .brand-name {
+  font-size: 14px;
+}
+
+.admin-nav-preview .nav-label {
+  margin: 2px 8px 0;
+}
+
+.admin-nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 2px;
+}
+
+.admin-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 4px;
+  border-radius: 11px;
+  color: var(--ink-2);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.admin-nav-row:hover {
+  background: var(--line-soft);
+}
+
+.admin-nav-grip {
+  width: 28px;
+  height: 30px;
+  flex: 0 0 28px;
+  border-radius: 8px;
+  touch-action: none;
+  cursor: grab;
+}
+
+.admin-nav-grip:focus-visible {
+  outline: none;
+  color: var(--green-deep);
+  box-shadow: 0 0 0 2px var(--green-tint);
+}
+
+.admin-nav-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.admin-nav-row.is-hidden .admin-nav-grip,
+.admin-nav-row.is-hidden .admin-nav-text {
+  opacity: 0.45;
+}
+
+.admin-nav-row.is-dragging {
+  opacity: 0.55;
+  cursor: grabbing;
+}
+
+.admin-nav-row.is-over {
+  background: var(--green-tint);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+@media (max-width: 760px) {
+  .theme-grid.admin-theme-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .admin-theme-card {
+    padding: 8px;
+    gap: 7px;
+  }
+
+  .admin-theme-card .theme-preview {
+    width: 36px;
+    height: 28px;
+    padding: 4px;
+    border-radius: 8px;
+  }
+
+  .admin-theme-card .theme-text strong {
+    padding-right: 18px;
+  }
+}
+
+/* ── 관리자 공지 배너 '자동 사라짐' 슬라이더 ────────────────────────────── */
+.admin-autohide-row {
+  align-items: center;
+}
+
+.admin-autohide-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.settings-range.admin-autohide-range {
+  flex: 1 1 130px;
+  width: auto;
+  max-width: 220px;
+  min-width: 100px;
+}
+
+.admin-autohide-value {
+  flex: 0 0 auto;
+  min-width: 96px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-autohide-hint {
+  flex: 1 1 100%;
 }

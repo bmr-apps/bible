@@ -2848,7 +2848,7 @@ export async function setMemberMuted(userId: string, muted: boolean): Promise<bo
 
 // ── 홈 전체 공지 배너 · 게시판 익명 설정(app_config) ──────────────────
 
-const DEFAULT_BANNER: SiteBanner = { enabled: false, title: '', body: '', tone: 'info' };
+const DEFAULT_BANNER: SiteBanner = { enabled: false, title: '', body: '', tone: 'info', auto_hide_seconds: 0 };
 const DEFAULT_BOARDS: BoardSettings = {
   allow_anonymous_meditation: true,
   allow_anonymous_prayer: true,
@@ -2857,13 +2857,22 @@ const DEFAULT_BOARDS: BoardSettings = {
 
 function bannerOut(value: unknown): SiteBanner {
   if (!value || typeof value !== 'object') return { ...DEFAULT_BANNER };
-  const row = value as { enabled?: unknown; title?: unknown; body?: unknown; tone?: unknown };
+  const row = value as {
+    enabled?: unknown;
+    title?: unknown;
+    body?: unknown;
+    tone?: unknown;
+    auto_hide_seconds?: unknown;
+  };
   const tone = row.tone === 'warm' || row.tone === 'alert' || row.tone === 'info' ? row.tone : 'info';
+  const rawHide = Number(row.auto_hide_seconds);
+  const autoHide = Number.isFinite(rawHide) ? Math.min(10, Math.max(0, Math.round(rawHide))) : 0;
   return {
     enabled: row.enabled === true,
     title: typeof row.title === 'string' ? row.title : '',
     body: typeof row.body === 'string' ? row.body : '',
     tone,
+    auto_hide_seconds: autoHide,
   };
 }
 
@@ -2881,6 +2890,7 @@ export async function saveSiteBanner(input: SiteBanner): Promise<SiteBanner> {
     p_title: input.title,
     p_body: input.body,
     p_tone: input.tone,
+    p_auto_hide_seconds: input.auto_hide_seconds,
   });
   if (error) fail(error, '공지 배너를 저장하지 못했어요.');
   return bannerOut(data);

@@ -7,44 +7,14 @@ import { SettingsDialog } from "./SettingsDialog";
 import { WelcomeDialog } from "./WelcomeDialog";
 import { Avatar } from "./Avatar";
 import { AvatarDialog } from "./AvatarDialog";
-import {
-  BookIcon,
-  GearIcon,
-  GridCheckIcon,
-  HomeIcon,
-  MailIcon,
-  MeditateIcon,
-  PencilIcon,
-  PowerIcon,
-  PrayIcon,
-  QnaIcon,
-  ShieldIcon,
-  TogetherIcon,
-  UsersIcon,
-  type IconComponent,
-} from "./Icons";
+import { GearIcon, NAV_ICONS, PencilIcon, PowerIcon } from "./Icons";
 import { isLegacyDefaultGoal } from "../lib/goals";
 import { formatPercent } from "../lib/format";
-import { navItemOf, navKeyForPath, normalizeNavConfig, visibleNav, withCustomLabel, type NavConfig, type NavKey } from "../lib/nav";
+import { navItemOf, navKeyForPath, normalizeNavConfig, visibleNav, withCustomLabel, type NavConfig } from "../lib/nav";
 import { ROUTES } from "../lib/routes";
 import { useSettings } from "../settings/SettingsContext";
 import { local } from "../store.js";
 import { bi, tpl } from "../lib/i18n";
-
-/** 메뉴 열쇠 → 아이콘. 순서·숨김은 lib/nav.ts 와 DB(bible.app_config)가 정한다. */
-const NAV_ICONS: Record<NavKey, IconComponent> = {
-  home: HomeIcon,
-  read: BookIcon,
-  checklist: GridCheckIcon,
-  goal: TogetherIcon,
-  gratitude: PencilIcon,
-  meditation: MeditateIcon,
-  prayer: PrayIcon,
-  qna: QnaIcon,
-  people: UsersIcon,
-  messages: MailIcon,
-  admin: ShieldIcon,
-};
 
 const TITLES: Record<string, string> = {
   "/": "홈",
@@ -463,16 +433,19 @@ export function Layout() {
         </nav>
 
         <div className="sidebar-spacer" />
-        <div className="goal-mini">
-          <div className="goal-mini-title" title={miniTitle}>🌱 {miniTitle}</div>
-          <p>
-            {mini.completed.toLocaleString("ko-KR")} / {mini.total.toLocaleString("ko-KR")}
-            {bi("장", " chapters")} · {formatPercent(mini.percent)}
-          </p>
-          <div className="mini-track" aria-hidden="true">
-            <i style={{ width: `${Math.min(100, mini.percent)}%` }} />
+        {/* 개인 설정에서 끄면 이 '진행 중인 함께 읽기' 목표 카드만 감춘다. */}
+        {settings.showSidebarGoal && (
+          <div className="goal-mini">
+            <div className="goal-mini-title" title={miniTitle}>🌱 {miniTitle}</div>
+            <p>
+              {mini.completed.toLocaleString("ko-KR")} / {mini.total.toLocaleString("ko-KR")}
+              {bi("장", " chapters")} · {formatPercent(mini.percent)}
+            </p>
+            <div className="mini-track" aria-hidden="true">
+              <i style={{ width: `${Math.min(100, mini.percent)}%` }} />
+            </div>
           </div>
-        </div>
+        )}
 
         <button
           type="button"

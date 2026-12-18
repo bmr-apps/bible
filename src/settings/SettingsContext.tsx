@@ -42,6 +42,8 @@ type SettingsValue = {
   setReader: (patch: Partial<ReaderPrefs>) => void;
   setNotify: (id: NotifyId, on: boolean) => void;
   setReminderTime: (time: string) => void;
+  /** 사이드바 아래 '진행 중인 함께 읽기' 목표 카드 표시 여부(개인 설정) */
+  setShowSidebarGoal: (on: boolean) => void;
   resetSettings: () => void;
   /** 관리자가 테마 설정을 저장했을 때(bmr:theme-config)나 로그인 직후 목록을 다시 읽는다. */
   reloadThemes: () => Promise<void>;
@@ -140,6 +142,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings((current) => ({ ...current, reminderTime: time }));
   }, []);
 
+  const setShowSidebarGoal = useCallback((on: boolean) => {
+    setSettings((current) => (current.showSidebarGoal === on ? current : { ...current, showSidebarGoal: on }));
+  }, []);
+
   const resetSettings = useCallback(() => {
     setSettings(DEFAULT_SETTINGS);
   }, []);
@@ -153,6 +159,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setReader,
       setNotify,
       setReminderTime,
+      setShowSidebarGoal,
       resetSettings,
       reloadThemes,
       siteDisplay,
@@ -166,6 +173,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setReader,
       setNotify,
       setReminderTime,
+      setShowSidebarGoal,
       resetSettings,
       reloadThemes,
       siteDisplay,

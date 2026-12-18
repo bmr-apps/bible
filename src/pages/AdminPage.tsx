@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   api,
@@ -6,10 +6,8 @@ import {
   deleteMember,
   getAdminFlags,
   getBoardSettings,
-  getNavConfig,
   getSiteBanner,
   saveBoardSettings,
-  saveNavConfig,
   saveSiteBanner,
   setDbAdmin,
   setMemberMuted,
@@ -20,6 +18,7 @@ import type { AdminFlag, BoardSettings, SiteBanner, UserSearchItem } from "../ap
 import { useAuth } from "../auth/AuthContext";
 import { useAdminMode } from "../auth/AdminModeContext";
 import { Avatar } from "../components/Avatar";
+import { AdminNavPanel } from "../components/AdminNavPanel";
 import { AdminThemePanel } from "../components/AdminThemePanel";
 import { AdminSiteDisplayPanel } from "../components/AdminSiteDisplayPanel";
 import { useToast } from "../components/Toast";
@@ -27,13 +26,6 @@ import { MEMBER_ROLE_CHOICES, type MemberRoleChoice } from "../lib/cohort";
 import { nameWithNickname } from "../lib/format";
 import { useSettings } from "../settings/SettingsContext";
 import { bi, tpl } from "../lib/i18n";
-import {
-  DEFAULT_NAV_ORDER,
-  navItemOf,
-  normalizeNavConfig,
-  type NavConfig,
-  type NavKey,
-} from "../lib/nav";
 import { ROUTES, personPath } from "../lib/routes";
 
 /**
@@ -55,12 +47,19 @@ export function AdminPage() {
   const { showToast } = useToast();
 
   // ── 홈 전체 공지 배너 ─────────────────────────────────────────────────
-  const [banner, setBanner] = useState<SiteBanner>({ enabled: false, title: "", body: "", tone: "info" });
+  const [banner, setBanner] = useState<SiteBanner>({
+    enabled: false,
+    title: "",
+    body: "",
+    tone: "info",
+    auto_hide_seconds: 0,
+  });
   const [bannerSaved, setBannerSaved] = useState<SiteBanner>({
     enabled: false,
     title: "",
     body: "",
     tone: "info",
+    auto_hide_seconds: 0,
   });
   const [bannerLoading, setBannerLoading] = useState(true);
   const [bannerBusy, setBannerBusy] = useState(false);
@@ -79,18 +78,6 @@ export function AdminPage() {
   const [boardsLoading, setBoardsLoading] = useState(true);
   const [boardsBusy, setBoardsBusy] = useState(false);
 
-  // ── 메뉴 설정 (순서·숨김·이름) ─────────────────────────────────────────
-  const [config, setConfig] = useState<NavConfig | null>(null);
-  const [order, setOrder] = useState<NavKey[]>([...DEFAULT_NAV_ORDER]);
-  const [hidden, setHidden] = useState<Set<NavKey>>(new Set());
-  const [labels, setLabels] = useState<Record<string, string>>({});
-  const [navLoading, setNavLoading] = useState(true);
-  const [navBusy, setNavBusy] = useState(false);
-  const [draggingKey, setDraggingKey] = useState<NavKey | null>(null);
-  const [overKey, setOverKey] = useState<NavKey | null>(null);
-  const dragKeyRef = useRef<NavKey | null>(null);
-  const pointerKeyRef = useRef<NavKey | null>(null);
-
   // ── 관리자·역할 관리 ──────────────────────────────────────────────────
   const [members, setMembers] = useState<UserSearchItem[] | null>(null);
   const [flags, setFlags] = useState<Map<string, AdminFlag>>(new Map());
@@ -105,20 +92,6 @@ export function AdminPage() {
   const [nicknameBusy, setNicknameBusy] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<UserSearchItem | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
-
-  const loadNav = useCallback(async () => {
-    setNavLoading(true);
-    try {
-      const loaded = await getNavConfig();
-      const norm = normalizeNavConfig(loaded);
-      setConfig(loaded);
-      setOrder(norm.order);
-      setHidden(norm.hidden);
-      setLabels(norm.labels);
-    } finally {
-      setNavLoading(false);
-    }
-  }, []);
 
   const loadMembers = useCallback(async () => {
     setMembersLoading(true);
@@ -157,10 +130,9 @@ export function AdminPage() {
 
   useEffect(() => {
     if (admin !== true) return;
-    void loadNav();
     void loadMembers();
     void loadSettings();
-  }, [admin, loadNav, loadMembers, loadSettings]);
+  }, [admin, loadMembers, loadSettings]);
 
   // ⋯ 메뉴는 바깥을 누르면 닫는다.
   useEffect(() => {
@@ -181,24 +153,12 @@ export function AdminPage() {
     };
   }, [menuId]);
 
-  const saved = useMemo(() => normalizeNavConfig(config), [config]);
-  const labelsMatch = (left: Record<string, string>, right: Record<string, string>) => {
-    const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
-    for (const key of keys) {
-      if ((left[key] ?? "").trim() !== (right[key] ?? "").trim()) return false;
-    }
-    return true;
-  };
-  const dirty =
-    order.join(",") !== saved.order.join(",") ||
-    [...hidden].sort().join(",") !== [...saved.hidden].sort().join(",") ||
-    !labelsMatch(labels, saved.labels);
-
   const bannerDirty =
     banner.enabled !== bannerSaved.enabled ||
     banner.title !== bannerSaved.title ||
     banner.body !== bannerSaved.body ||
-    banner.tone !== bannerSaved.tone;
+    banner.tone !== bannerSaved.tone ||
+    banner.auto_hide_seconds !== bannerSaved.auto_hide_seconds;
   const bannerBlank = banner.enabled && !banner.title.trim() && !banner.body.trim();
 
   const boardsDirty =
@@ -243,111 +203,6 @@ export function AdminPage() {
       );
     } finally {
       setBoardsBusy(false);
-    }
-  };
-
-  // ── 메뉴 설정 — 드래그로 순서 바꾸기 ──────────────────────────────────
-  const moveTo = useCallback((key: NavKey, targetKey: NavKey) => {
-    setOrder((current) => {
-      const from = current.indexOf(key);
-      const to = current.indexOf(targetKey);
-      if (from < 0 || to < 0 || from === to) return current;
-      const next = [...current];
-      next.splice(from, 1);
-      next.splice(to, 0, key);
-      return next;
-    });
-  }, []);
-
-  /** 마우스는 HTML5 끌어놓기, 손가락·펜은 포인터 끌기로 순서를 바꾼다. */
-  useEffect(() => {
-    if (!draggingKey) return;
-    const move = (event: PointerEvent) => {
-      const source = pointerKeyRef.current;
-      if (!source) return;
-      const row = (document.elementFromPoint(event.clientX, event.clientY) as Element | null)?.closest(
-        "[data-nav-row]",
-      );
-      const target = row?.getAttribute("data-nav-key") as NavKey | null;
-      if (target) {
-        moveTo(source, target);
-        setOverKey(target);
-      }
-    };
-    const end = () => {
-      pointerKeyRef.current = null;
-      setDraggingKey(null);
-      setOverKey(null);
-    };
-    document.addEventListener("pointermove", move);
-    document.addEventListener("pointerup", end);
-    document.addEventListener("pointercancel", end);
-    return () => {
-      document.removeEventListener("pointermove", move);
-      document.removeEventListener("pointerup", end);
-      document.removeEventListener("pointercancel", end);
-    };
-  }, [draggingKey, moveTo]);
-
-  const onHandlePointerDown = (event: ReactPointerEvent<HTMLSpanElement>, key: NavKey) => {
-    // 마우스는 HTML5 끌어놓기가 맡는다(둘이 겹치면 두 번 움직인다).
-    if (event.pointerType === "mouse") return;
-    pointerKeyRef.current = key;
-    setDraggingKey(key);
-  };
-
-  /** 손잡이에 포커스를 두고 방향키로도 옮길 수 있게 한다(키보드만 쓰는 사람). */
-  const nudge = (key: NavKey, delta: number) => {
-    setOrder((current) => {
-      const from = current.indexOf(key);
-      const to = from + delta;
-      if (from < 0 || to < 0 || to >= current.length) return current;
-      const next = [...current];
-      next.splice(from, 1);
-      next.splice(to, 0, key);
-      return next;
-    });
-  };
-
-  const toggleHidden = (key: NavKey) => {
-    // 안전장치 — 홈은 어떤 경우에도 숨기지 않는다(DB 도 한 번 더 막는다).
-    if (key === "home") return;
-    setHidden((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  };
-
-  const resetMenu = () => {
-    setOrder([...DEFAULT_NAV_ORDER]);
-    setHidden(new Set());
-    setLabels({});
-  };
-
-  const saveMenu = async () => {
-    if (navBusy) return;
-    setNavBusy(true);
-    try {
-      const next = await saveNavConfig(order, [...hidden], labels);
-      const norm = normalizeNavConfig(next);
-      setConfig(next);
-      setOrder(norm.order);
-      setHidden(norm.hidden);
-      setLabels(norm.labels);
-      // 사이드바·하단 탭이 바로 다시 읽게 한다.
-      window.dispatchEvent(new Event("bmr:nav"));
-      showToast(
-        bi("메뉴 설정을 저장했어요. 모든 사용자 화면에 반영돼요.", "Menu settings saved for everyone."),
-      );
-    } catch (caught) {
-      showToast(
-        caught instanceof ApiError ? caught.message : bi("메뉴 설정을 저장하지 못했어요.", "Couldn't save menu settings."),
-        { tone: "error" },
-      );
-    } finally {
-      setNavBusy(false);
     }
   };
 
@@ -695,9 +550,52 @@ export function AdminPage() {
               </div>
             </div>
 
+            <div className="admin-tone-row admin-autohide-row">
+              <span>{bi("자동 사라짐", "Auto hide")}</span>
+              <div className="admin-autohide-control">
+                <input
+                  type="range"
+                  className="settings-range admin-autohide-range"
+                  min={0}
+                  max={10}
+                  step={1}
+                  value={banner.auto_hide_seconds}
+                  aria-label={bi("공지 배너 자동 사라짐 시간(초)", "Banner auto-hide seconds")}
+                  aria-valuetext={
+                    banner.auto_hide_seconds === 0
+                      ? bi("계속 띄우기", "Keep showing")
+                      : bi(`${banner.auto_hide_seconds}초 후 사라짐`, `Hides after ${banner.auto_hide_seconds}s`)
+                  }
+                  onChange={(event) =>
+                    setBanner((current) => ({
+                      ...current,
+                      auto_hide_seconds: Math.min(10, Math.max(0, Number(event.target.value) || 0)),
+                    }))
+                  }
+                />
+                <span className="admin-autohide-value">
+                  {banner.auto_hide_seconds === 0
+                    ? bi("계속 띄우기 (0초)", "Keep showing (0s)")
+                    : bi(`${banner.auto_hide_seconds}초 후 사라짐`, `Hides after ${banner.auto_hide_seconds}s`)}
+                </span>
+              </div>
+              <span className="muted small admin-autohide-hint">
+                {bi(
+                  "0이면 계속 표시되고, 1~10초를 고르면 홈에서 그 시간이 지난 뒤 부드럽게 사라져요.",
+                  "0 keeps it up; 1–10 makes it fade out on home after that many seconds.",
+                )}
+              </span>
+            </div>
+
             {(banner.enabled || banner.title.trim() || banner.body.trim()) && (
               <div>
-                <p className="muted small">{bi("홈에서 보이는 모습", "How it looks on home")}</p>
+                <p className="muted small">
+                  {bi("홈에서 보이는 모습", "How it looks on home")}
+                  {" · "}
+                  {banner.auto_hide_seconds === 0
+                    ? bi("계속 표시", "stays visible")
+                    : bi(`${banner.auto_hide_seconds}초 후 자동으로 사라짐`, `auto-hides after ${banner.auto_hide_seconds}s`)}
+                </p>
                 <div className={`site-banner tone-${banner.tone}`}>
                   <span className="site-banner-mark" aria-hidden="true">
                     {banner.tone === "alert" ? "❗" : banner.tone === "warm" ? "🌷" : "📢"}
@@ -736,150 +634,7 @@ export function AdminPage() {
         )}
       </section>
 
-      <section className="card panel" aria-label={bi("메뉴 설정", "Menu settings")}>
-        <div className="panel-head">
-          <div>
-            <h2>{bi("메뉴 설정", "Menu settings")}</h2>
-            <p className="muted small">
-              {bi(
-                "손잡이(⋮⋮)를 끌어 순서를 바꾸고, 이름을 고치고, 숨길 메뉴를 정해요. 저장하면 모든 사용자의 사이드바와 하단 탭에 함께 반영돼요.",
-                "Drag the ⋮⋮ handle to reorder, rename a menu, and choose what to hide. Saving applies to everyone's sidebar and tab bar.",
-              )}
-            </p>
-          </div>
-          {dirty && <span className="chip subtle">{bi("저장 전", "Unsaved")}</span>}
-        </div>
-
-        {navLoading ? (
-          <p className="muted">{bi("불러오는 중…", "Loading…")}</p>
-        ) : (
-          <ul className="admin-menu-list">
-            {order.map((key, index) => {
-              const item = navItemOf(key);
-              if (!item) return null;
-              const isHidden = hidden.has(key);
-              const canHide = key !== "home";
-              const dragging = draggingKey === key;
-              const isOver = draggingKey !== null && overKey === key && !dragging;
-              return (
-                <li
-                  key={key}
-                  data-nav-row
-                  data-nav-key={key}
-                  className={`admin-menu-row${isHidden ? " is-hidden" : ""}${dragging ? " is-dragging" : ""}${
-                    isOver ? " is-over" : ""
-                  }`}
-                  onDragOver={(event) => {
-                    if (!dragKeyRef.current) return;
-                    event.preventDefault();
-                    event.dataTransfer.dropEffect = "move";
-                    if (overKey !== key) setOverKey(key);
-                  }}
-                  onDrop={(event) => {
-                    const source = dragKeyRef.current;
-                    if (!source) return;
-                    event.preventDefault();
-                    moveTo(source, key);
-                    dragKeyRef.current = null;
-                    setDraggingKey(null);
-                    setOverKey(null);
-                  }}
-                >
-                  <span
-                    className="admin-drag-handle"
-                    role="button"
-                    tabIndex={0}
-                    draggable
-                    aria-label={`${bi(item.ko, item.en)} ${bi("순서 바꾸기", "reorder")}`}
-                    title={bi("끌어서 순서 바꾸기 (방향키도 돼요)", "Drag to reorder (arrow keys work too)")}
-                    onDragStart={(event) => {
-                      dragKeyRef.current = key;
-                      setDraggingKey(key);
-                      event.dataTransfer.effectAllowed = "move";
-                      event.dataTransfer.setData("text/plain", key);
-                    }}
-                    onDragEnd={() => {
-                      dragKeyRef.current = null;
-                      setDraggingKey(null);
-                      setOverKey(null);
-                    }}
-                    onPointerDown={(event) => onHandlePointerDown(event, key)}
-                    onKeyDown={(event) => {
-                      if (event.key === "ArrowUp") {
-                        event.preventDefault();
-                        nudge(key, -1);
-                      } else if (event.key === "ArrowDown") {
-                        event.preventDefault();
-                        nudge(key, 1);
-                      }
-                    }}
-                  >
-                    ⋮⋮
-                  </span>
-                  <span className="admin-menu-index" aria-hidden="true">
-                    {index + 1}
-                  </span>
-                  <span className="admin-menu-name">
-                    <label className="admin-menu-label">
-                      <span className="sr-only">{`${bi(item.ko, item.en)} ${bi("이름", "name")}`}</span>
-                      <input
-                        type="text"
-                        value={labels[key] ?? ""}
-                        maxLength={20}
-                        placeholder={item.ko}
-                        onChange={(event) =>
-                          setLabels((current) => {
-                            const next = { ...current };
-                            const value = event.target.value;
-                            if (value.trim()) next[key] = value;
-                            else delete next[key];
-                            return next;
-                          })
-                        }
-                      />
-                    </label>
-                    {key === "home" && (
-                      <span className="chip subtle small">{bi("항상 표시", "Always shown")}</span>
-                    )}
-                    {isHidden && <span className="chip subtle small">{bi("숨김", "Hidden")}</span>}
-                  </span>
-                  <label
-                    className={`admin-hide${canHide ? "" : " is-locked"}`}
-                    title={
-                      canHide
-                        ? bi("이 메뉴를 숨기거나 보여요.", "Hide or show this menu.")
-                        : bi("홈은 숨길 수 없어요.", "Home can't be hidden.")
-                    }
-                  >
-                    <input
-                      type="checkbox"
-                      checked={!isHidden}
-                      onChange={() => toggleHidden(key)}
-                      disabled={!canHide}
-                    />
-                    <span className="switch" aria-hidden="true" />
-                    <span className="admin-hide-label">{bi("표시", "Show")}</span>
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        <div className="admin-actions">
-          <button type="button" className="primary-btn" onClick={() => void saveMenu()} disabled={!dirty || navBusy}>
-            {navBusy ? bi("저장하는 중…", "Saving…") : bi("저장", "Save")}
-          </button>
-          <button type="button" className="secondary-btn" onClick={resetMenu} disabled={navBusy}>
-            {bi("기본 순서·이름으로 되돌리기", "Reset order and names")}
-          </button>
-          {dirty && (
-            <span className="muted small">
-              {bi("저장을 눌러야 모든 사용자 화면에 반영돼요.", "Press Save to apply it for everyone.")}
-            </span>
-          )}
-        </div>
-      </section>
+      <AdminNavPanel />
 
       <AdminThemePanel />
 

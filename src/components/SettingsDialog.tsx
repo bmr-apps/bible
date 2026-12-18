@@ -63,7 +63,7 @@ export function SettingsDialog({
   /** 설정 창에서 프로필 사진 고르기 창을 연다. */
   onEditAvatar?: () => void;
 }) {
-  const { settings, themes, setTheme, setLanguage, setReader, setNotify, setReminderTime, resetSettings, siteDisplay } =
+  const { settings, themes, setTheme, setLanguage, setReader, setNotify, setReminderTime, setShowSidebarGoal, resetSettings, siteDisplay } =
     useSettings();
   const { me, refreshMe, logout } = useAuth();
   const { showToast } = useToast();
@@ -270,6 +270,19 @@ export function SettingsDialog({
                 );
               })}
             </div>
+          </section>
+
+          <section className="settings-section" aria-labelledby="settings-sidebar">
+            <div className="settings-head">
+              <h3 id="settings-sidebar">사이드바</h3>
+              <span className="muted small">이 브라우저에 저장돼요</span>
+            </div>
+            <Toggle
+              checked={settings.showSidebarGoal}
+              onChange={setShowSidebarGoal}
+              label="진행 중인 함께 읽기 표시"
+              desc="끄면 왼쪽 사이드바 아래 목표·진행률 카드가 숨겨져요"
+            />
           </section>
 
           <section className="settings-section" aria-labelledby="settings-language">

@@ -62,6 +62,9 @@ export function HomePage() {
   const [cheeringId, setCheeringId] = useState<string | null>(null);
   // 홈 맨 위 전체 공지 배너 — 관리자가 켜 두었을 때만 보인다.
   const [banner, setBanner] = useState<SiteBanner | null>(null);
+  // 자동 사라짐(auto_hide_seconds 1~10초) — 시간이 되면 흐려지며 접힌 뒤 DOM 에서 빠진다.
+  const [bannerLeaving, setBannerLeaving] = useState(false);
+  const [bannerGone, setBannerGone] = useState(false);
   // 인사말은 화면에 들어올 때 한 번만 뽑는다 — 다시 그려져도 문장이 바뀌지 않고, 새로고침하면 바뀐다.
   const [hello] = useState(() => greeting());
 
@@ -118,6 +121,21 @@ export function HomePage() {
       cancelled = true;
     };
   }, []);
+
+  // 공지 배너 자동 사라짐 — 0이면 계속 띄우고, 1~10초면 그 초 뒤 부드럽게 사라진다.
+  useEffect(() => {
+    setBannerLeaving(false);
+    setBannerGone(false);
+    if (!banner || !banner.enabled || banner.auto_hide_seconds <= 0) return;
+    if (!banner.title.trim() && !banner.body.trim()) return;
+    const fadeMs = 420;
+    const startHide = window.setTimeout(() => setBannerLeaving(true), banner.auto_hide_seconds * 1000);
+    const finishHide = window.setTimeout(() => setBannerGone(true), banner.auto_hide_seconds * 1000 + fadeMs);
+    return () => {
+      window.clearTimeout(startHide);
+      window.clearTimeout(finishHide);
+    };
+  }, [banner]);
 
   // 내 목표 + 수락해서 참여 중인 목표 전체. 목표마다 참여자 현황도 읽어 팀 평균과 멤버 달성률에 쓴다.
   useEffect(() => {
@@ -211,9 +229,9 @@ export function HomePage() {
 
   return (
     <div className="page">
-      {banner && banner.enabled && (banner.title.trim() || banner.body.trim()) && (
+      {banner && banner.enabled && !bannerGone && (banner.title.trim() || banner.body.trim()) && (
         <section
-          className={`site-banner tone-${banner.tone}`}
+          className={`site-banner tone-${banner.tone}${bannerLeaving ? " is-leaving" : ""}`}
           role="status"
           aria-label={bi("전체 공지", "Announcement")}
         >

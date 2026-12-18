@@ -237,6 +237,8 @@ export interface SiteBanner {
   body: string;
   /** info(안내) · warm(따뜻한 소식) · alert(꼭 봐야 할 일) */
   tone: "info" | "warm" | "alert";
+  /** 홈에서 자동으로 사라지는 시간(초). 0이면 계속 띄운다(기본값), 1~10이면 그 초 뒤 부드럽게 사라진다. */
+  auto_hide_seconds: number;
 }
 
 /** 게시판별 익명 작성 허용 여부 — 기본값은 모두 허용. */

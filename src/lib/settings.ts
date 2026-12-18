@@ -190,6 +190,8 @@ export type AppSettings = {
   notify: Record<NotifyId, boolean>;
   /** 리마인더 시각(HH:MM) */
   reminderTime: string;
+  /** 왼쪽 사이드바 아래 '진행 중인 함께 읽기' 목표 카드를 보일지 — 이 브라우저에만 저장한다(기본 켜짐). */
+  showSidebarGoal: boolean;
 };
 
 const KEY = "settings";
@@ -211,6 +213,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     cheer: true,
   },
   reminderTime: "20:00",
+  showSidebarGoal: true,
 };
 
 export function readerPx(size: ReaderSize): number {
@@ -226,6 +229,7 @@ export function loadSettings(): AppSettings {
     reader?: Partial<ReaderPrefs> & { roomy?: boolean };
     notify?: Partial<Record<NotifyId, boolean>>;
     reminderTime?: string;
+    showSidebarGoal?: unknown;
   };
   const oldFont = Number(local.get(OLD_FONT_KEY) ?? 0);
   const size: ReaderSize =
@@ -260,6 +264,7 @@ export function loadSettings(): AppSettings {
       cheer: saved.notify?.cheer ?? true,
     },
     reminderTime: /^\d{2}:\d{2}$/.test(saved.reminderTime ?? "") ? saved.reminderTime! : "20:00",
+    showSidebarGoal: saved.showSidebarGoal !== false,
   };
 }
 

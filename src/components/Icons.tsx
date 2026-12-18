@@ -190,3 +190,18 @@ export function ShieldIcon(props: IconProps) {
     </Svg>
   );
 }
+
+/** 메뉴 열쇠 → 아이콘. 순서·숨김은 lib/nav.ts 와 DB(bible.app_config)가 정한다. */
+export const NAV_ICONS: Record<import("../lib/nav").NavKey, IconComponent> = {
+  home: HomeIcon,
+  read: BookIcon,
+  checklist: GridCheckIcon,
+  goal: TogetherIcon,
+  gratitude: PencilIcon,
+  meditation: MeditateIcon,
+  prayer: PrayIcon,
+  qna: QnaIcon,
+  people: UsersIcon,
+  messages: MailIcon,
+  admin: ShieldIcon,
+};

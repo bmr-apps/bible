@@ -7199,3 +7199,15 @@ html[data-theme="night"] .admin-nav-preview {
 .admin-autohide-hint {
   flex: 1 1 100%;
 }
+
+/* ── 성경 본문 카드 불투명도 예외: Pink · Emerald · Space ──────────────────
+   이 세 테마는 배경 그림이 진해 카드 불투명도를 낮추면 성경 본문 카드 뒤로 그림이 비쳐
+   읽기를 방해한다. 본문이 적힌 카드(.reader-card)만은 관리자 카드 불투명도(--card-alpha)와
+   상관없이 테마의 카드 색(--card-rgb)을 100% 불투명으로 유지한다.
+   (night 테마에 있던 '본문 카드 transparent' 규칙도 여기서 테마 카드 색으로 덮는다.
+    홈·목록 등 다른 카드와 나머지 테마의 본문 카드는 기존처럼 불투명도 설정을 따른다.) */
+html[data-theme="pink"] .reader-card,
+html[data-theme="sea"] .reader-card,
+html[data-theme="night"] .reader-card {
+  background-color: rgb(var(--card-rgb));
+}

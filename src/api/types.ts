@@ -248,6 +248,48 @@ export interface BoardSettings {
   allow_anonymous_qna: boolean;
 }
 
+/** 금칙어·AI 안전 필터 설정 (/admin → [금칙어 · 안전 필터]). */
+export interface SafetyConfig {
+  /** 1차 금칙어·우회 패턴 필터를 켤지. */
+  primary_enabled: boolean;
+  /** 2차 AI 문맥 검사를 켤지. */
+  ai_enabled: boolean;
+  /** 지금 쓰는 금칙어 전체 목록(정규화된 모양). */
+  banned_words: string[];
+  /** 관리자가 따로 고친 목록인지(거짓이면 기본 목록). */
+  banned_words_custom: boolean;
+  /** 2차 AI 판정 프롬프트 — 지금 적용 중인 문장. */
+  ai_prompt: string;
+  /** 기본 AI 프롬프트 — 되돌리기에 쓴다. */
+  default_ai_prompt: string;
+  /** 기본 금칙어 목록 — 되돌리기에 쓴다. */
+  default_banned_words: string[];
+}
+
+/** 서버 함수(bible-fn)가 보고하는 AI API 키 연결 상태. */
+export interface SafetyServerStatus {
+  /** 서버 함수에 닿았는지. */
+  ok: boolean;
+  openai: boolean;
+  gemini: boolean;
+  provider: "openai" | "gemini" | null;
+}
+
+/** 차단 로그 한 건 — 누가, 어느 게시판에서, 어떤 사유/표현으로 막혔는지. */
+export interface SafetyLog {
+  id: number;
+  created_at: string;
+  user_id: string | null;
+  user_name: string | null;
+  board: string;
+  field: string | null;
+  source: "rule" | "ai" | string;
+  category: string;
+  matched: string | null;
+  reason: string | null;
+  excerpt: string | null;
+}
+
 export interface UserCard extends PublicUser {
   checklist_visibility: "school" | "private" | string;
   /** 이 사람이 팔로우 수 감추기를 켜 두었는지. */

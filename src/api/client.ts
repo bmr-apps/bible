@@ -63,6 +63,9 @@ import type {
   QnaQuestionDetail,
   QnaQuestionInput,
   QnaQuestionList,
+  SafetyConfig,
+  SafetyLog,
+  SafetyServerStatus,
   SiteBanner,
   User,
   UserCard,
@@ -71,6 +74,7 @@ import type {
   UserSearchItem,
 } from './types';
 import { tpl } from "../lib/i18n";
+import { safetyBlockedMessage } from "../lib/safety";
 import { DEFAULT_NAV_CONFIG, DEFAULT_NAV_ORDER, type NavConfig } from "../lib/nav";
 import {
   DEFAULT_THEME_CONFIG,
@@ -105,6 +109,10 @@ export class ApiError extends Error {
 /** Supabase 오류를 화면이 쓰는 ApiError 로 바꾼다. */
 function fail(error: { message?: string; code?: string; details?: string } | null, fallback: string): never {
   const message = error?.message || fallback;
+  // DB 트리거(bible.safety_guard)가 1차 금칙어로 막으면 SQLSTATE BB001 로 거절한다.
+  if (error?.code === 'BB001' || /safety_blocked/i.test(message)) {
+    throw new ApiError(400, 'safety_blocked', safetyBlockedMessage());
+  }
   if (error?.code === '42501' || /permission denied|row-level security/i.test(message)) {
     // 화면에는 짧게 알리고, 원인은 콘솔에 남긴다.
     console.error('[bible] 권한 오류', error?.code, message);
@@ -114,6 +122,29 @@ function fail(error: { message?: string; code?: string; details?: string } | nul
     throw new ApiError(409, 'duplicate', '이미 있는 기록이에요.');
   }
   throw new ApiError(400, error?.code ?? 'unknown_error', message);
+}
+
+/**
+ * 저장 전 안전 검사 — 서버 함수(bible-fn)가 1차 금칙어와 (키가 있으면) 2차 AI 문맥 검사를 한다.
+ * 차단이면 안내 문구와 함께 ApiError 를 던진다. 서버 함수에 닿지 않으면 그냥 넘긴다 —
+ * DB 트리거(bible.safety_guard)가 저장 직전에 1차 금칙어를 다시 막기 때문이다.
+ */
+async function checkSafety(board: string, items: { field: string; text: string }[]): Promise<void> {
+  const list = items
+    .map((item) => ({ field: item.field, text: (item.text ?? '').trim() }))
+    .filter((item) => item.text.length > 0);
+  if (list.length === 0) return;
+  try {
+    const { data, error } = await db.functions.invoke('bible-fn/moderation/check', {
+      body: { board, items: list },
+    });
+    if (!error && data && typeof data === 'object' && (data as { allow?: unknown }).allow === false) {
+      throw new ApiError(400, 'safety_blocked', safetyBlockedMessage());
+    }
+  } catch (caught) {
+    if (caught instanceof ApiError) throw caught;
+    // 서버 함수를 부르지 못해도 저장은 DB 트리거가 다시 검사한다.
+  }
 }
 
 // ── 기준 자료 ────────────────────────────────────────────────────────────
@@ -537,6 +568,7 @@ export const api = {
     if (body.nickname !== undefined) {
       // 앞뒤 공백을 지우고 20자까지만 — 비어 있으면 null 로 저장해 성명 표시로 돌아간다.
       const nick = (body.nickname ?? '').trim().slice(0, 20);
+      if (nick.length > 0) await checkSafety('profile', [{ field: 'nickname', text: nick }]);
       patch.nickname = nick.length > 0 ? nick : null;
     }
     if (body.checklist_visibility !== undefined) patch.checklist_visibility = body.checklist_visibility;
@@ -804,11 +836,13 @@ export const api = {
     if (body.end_date < body.start_date) {
       throw new ApiError(400, 'invalid_goal_dates', '종료일은 시작일보다 빠를 수 없어요.');
     }
+    const title = (body.title ?? '').trim() || DEFAULT_GOAL_TITLE;
+    await checkSafety('goal', [{ field: 'title', text: title }]);
     // INSERT … RETURNING 은 새 행에 목표 SELECT 정책(bible.is_goal_member)을 다시 적용하는데,
     // 같은 문장 안에서는 방금 넣은 행이 보이지 않아 'row-level security policy for table goals'(42501)로
     // 거절된다. 그래서 표 주인 권한으로 도는 DB 함수가 넣고 그 행을 그대로 돌려준다.
     const { data, error } = await db.rpc('create_goal', {
-      p_title: (body.title ?? '').trim() || DEFAULT_GOAL_TITLE,
+      p_title: title,
       p_start_date: body.start_date,
       p_end_date: body.end_date,
       p_scope_preset: preset,
@@ -836,7 +870,11 @@ export const api = {
   ): Promise<Goal> {
     const user = await authUser();
     const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-    if (body.title !== undefined) patch.title = body.title.trim() || DEFAULT_GOAL_TITLE;
+    if (body.title !== undefined) {
+      const title = body.title.trim() || DEFAULT_GOAL_TITLE;
+      await checkSafety('goal', [{ field: 'title', text: title }]);
+      patch.title = title;
+    }
     if (body.start_date !== undefined) patch.start_date = body.start_date;
     if (body.end_date !== undefined) patch.end_date = body.end_date;
     if (body.status !== undefined) patch.status = body.status;
@@ -1142,6 +1180,7 @@ export const api = {
     const text = body.trim();
     if (!text) throw new ApiError(400, 'empty_message', '메시지 내용을 입력해 주세요.');
     if (text.length > MAX_MESSAGE) throw new ApiError(400, 'message_too_long', tpl`메시지는 ${MAX_MESSAGE}자까지 보낼 수 있습니다.`);
+    await checkSafety('message', [{ field: 'body', text }]);
     const now = new Date().toISOString();
     const { data, error } = await db
       .from('messages')
@@ -1204,12 +1243,14 @@ export const api = {
         throw new ApiError(400, 'invitee_not_follower', tpl`${name}님과는 아직 팔로우로 이어져 있지 않아 초대할 수 없습니다.`);
       }
     }
+    const note = (message ?? '').trim().slice(0, 200);
+    if (note) await checkSafety('goal_invitation', [{ field: 'message', text: note }]);
     const { error } = await db.from('goal_invitations').upsert(
       [...new Set(inviteeIds)].map((inviteeId) => ({
         goal_id: goalId,
         inviter_id: user.id,
         invitee_id: inviteeId,
-        message: (message ?? '').trim().slice(0, 200) || null,
+        message: note || null,
         status: 'pending',
       })),
       { onConflict: 'goal_id,invitee_id', ignoreDuplicates: true },
@@ -1391,6 +1432,7 @@ export const api = {
     const text = body.trim();
     if (!text) throw new ApiError(400, 'empty_message', '메시지 내용을 입력해 주세요.');
     if (text.length > MAX_MESSAGE) throw new ApiError(400, 'message_too_long', tpl`메시지는 ${MAX_MESSAGE}자까지 보낼 수 있습니다.`);
+    await checkSafety('goal_message', [{ field: 'body', text }]);
     const { data, error } = await db
       .from('goal_messages')
       .insert({ goal_id: goalId, sender_id: user.id, body: text })
@@ -1423,6 +1465,7 @@ export const api = {
     if (text.length > MAX_GRATITUDE) {
       throw new ApiError(400, 'gratitude_too_long', tpl`한줄감사는 ${MAX_GRATITUDE}자까지 쓸 수 있어요.`);
     }
+    await checkSafety('gratitude', [{ field: 'body', text }]);
     const { error } = await db.from('gratitude_entries').insert({ user_id: user.id, body: text });
     if (error) fail(error, '한줄감사를 저장하지 못했어요.');
     return gratitudeDay(user.id);
@@ -1435,6 +1478,7 @@ export const api = {
     if (text.length > MAX_GRATITUDE) {
       throw new ApiError(400, 'gratitude_too_long', tpl`한줄감사는 ${MAX_GRATITUDE}자까지 쓸 수 있어요.`);
     }
+    await checkSafety('gratitude', [{ field: 'body', text }]);
     const { data: current, error: readError } = await db
       .from('gratitude_entries')
       .select('edit_count')
@@ -1497,6 +1541,10 @@ export const api = {
   async writeMeditation(input: MeditationInput): Promise<MeditationPostDetail> {
     const user = await authUser();
     const clean = cleanMeditation(input);
+    await checkSafety('meditation', [
+      { field: 'title', text: clean.title },
+      { field: 'body', text: clean.body },
+    ]);
     const { data, error } = await db
       .from('meditation_posts')
       .insert({ user_id: user.id, ...clean })
@@ -1518,6 +1566,10 @@ export const api = {
     if (!current || !(current as { mine: boolean }).mine) {
       throw new ApiError(404, 'meditation_not_found', '묵상 글을 찾을 수 없습니다.');
     }
+    await checkSafety('meditation', [
+      { field: 'title', text: clean.title },
+      { field: 'body', text: clean.body },
+    ]);
     // 고치기·지우기는 RLS(내 글만)가 막아 주므로 표에서는 id 로만 고른다.
     const { error } = await db
       .from('meditation_posts')
@@ -1577,6 +1629,7 @@ export const api = {
     if (text.length > MAX_MEDITATION_COMMENT) {
       throw new ApiError(400, 'comment_too_long', tpl`댓글은 ${MAX_MEDITATION_COMMENT}자까지 쓸 수 있어요.`);
     }
+    await checkSafety('meditation_comment', [{ field: 'body', text }]);
     const { data, error } = await db
       .from('meditation_comments')
       .insert({ post_id: postId, user_id: user.id, body: text })
@@ -1622,6 +1675,10 @@ export const api = {
   async writePrayer(input: PrayerInput): Promise<PrayerRequest> {
     const user = await authUser();
     const clean = cleanPrayer(input);
+    await checkSafety('prayer', [
+      { field: 'title', text: clean.title },
+      { field: 'body', text: clean.body },
+    ]);
     const { data, error } = await db
       .from('prayer_requests')
       .insert({ user_id: user.id, ...clean })
@@ -1637,6 +1694,10 @@ export const api = {
     if (!current.mine) {
       throw new ApiError(404, 'prayer_not_found', '기도 제목을 찾을 수 없어요.');
     }
+    await checkSafety('prayer', [
+      { field: 'title', text: clean.title },
+      { field: 'body', text: clean.body },
+    ]);
     // 고치기·지우기는 RLS(내 글만)가 막아 준다.
     const { error } = await db
       .from('prayer_requests')
@@ -1697,6 +1758,11 @@ export const api = {
   async writeQuestion(input: QnaQuestionInput): Promise<QnaQuestion> {
     const user = await authUser();
     const clean = cleanQuestion(input);
+    await checkSafety('qna_question', [
+      { field: 'title', text: clean.title },
+      { field: 'body', text: clean.body },
+      { field: 'verse_ref', text: clean.verse_ref ?? '' },
+    ]);
     const { data, error } = await db
       .from('qna_questions')
       .insert({ user_id: user.id, ...clean })
@@ -1710,6 +1776,11 @@ export const api = {
     const clean = cleanQuestion(input);
     const current = await qnaQuestionRow(questionId);
     if (!current.mine) throw new ApiError(404, 'question_not_found', '질문을 찾을 수 없어요.');
+    await checkSafety('qna_question', [
+      { field: 'title', text: clean.title },
+      { field: 'body', text: clean.body },
+      { field: 'verse_ref', text: clean.verse_ref ?? '' },
+    ]);
     const { error } = await db
       .from('qna_questions')
       .update({
@@ -1740,6 +1811,7 @@ export const api = {
     if (text.length > MAX_QNA_BODY) {
       throw new ApiError(400, 'answer_too_long', tpl`답변은 ${MAX_QNA_BODY}자까지 쓸 수 있어요.`);
     }
+    await checkSafety('qna_answer', [{ field: 'body', text }]);
     const { data, error } = await db
       .from('qna_answers')
       .insert({ question_id: questionId, user_id: user.id, body: text, is_anonymous: isAnonymous })
@@ -2953,12 +3025,14 @@ export async function setMemberRole(
 
 /** 회원 닉네임을 관리자가 직접 정한다(관리자만). 비우면 성명 표시로 돌아간다. */
 export async function setMemberNickname(userId: string, nickname: string): Promise<string> {
+  const nick = nickname.trim();
+  if (nick) await checkSafety('profile', [{ field: 'nickname', text: nick }]);
   const { data, error } = await db.rpc('set_member_nickname', {
     p_user: userId,
-    p_nickname: nickname.trim(),
+    p_nickname: nick,
   });
   if (error) fail(error, '닉네임을 바꾸지 못했어요.');
-  return typeof data === 'string' ? data : nickname.trim();
+  return typeof data === 'string' ? data : nick;
 }
 
 /** 멤버를 삭제한다(관리자만) — 앱 안의 프로필과 그 회원의 글·기록이 함께 지워진다. */
@@ -2986,6 +3060,115 @@ export async function setPostHidden(kind: PostKind, id: string, hidden: boolean)
   });
   if (error) fail(error, '글을 숨기지 못했어요.');
   return Boolean(data);
+}
+
+// ── 금칙어 · AI 안전 필터 (/admin → [금칙어 · 안전 필터]) ─────────────────
+
+function safetyConfigOut(value: unknown): SafetyConfig {
+  const row = (value ?? {}) as Record<string, unknown>;
+  const words: string[] = [];
+  if (Array.isArray(row.banned_words)) {
+    for (const item of row.banned_words) {
+      if (typeof item === 'string' && item.trim()) words.push(item.trim());
+    }
+  }
+  const defaultWords: string[] = Array.isArray(row.default_banned_words)
+    ? row.default_banned_words.filter((item): item is string => typeof item === 'string')
+    : [];
+  return {
+    primary_enabled: row.primary_enabled !== false,
+    ai_enabled: row.ai_enabled !== false,
+    banned_words: words,
+    banned_words_custom: row.banned_words_custom === true,
+    ai_prompt: typeof row.ai_prompt === 'string' ? row.ai_prompt : '',
+    default_ai_prompt: typeof row.default_ai_prompt === 'string' ? row.default_ai_prompt : '',
+    default_banned_words: defaultWords,
+  };
+}
+
+/** 금칙어·안전 필터 설정 — 관리자만 받는다. */
+export async function getSafetyConfig(): Promise<SafetyConfig> {
+  const { data, error } = await db.rpc('get_safety_config');
+  if (error) fail(error, '안전 필터 설정을 불러오지 못했어요.');
+  return safetyConfigOut(data);
+}
+
+/** 금칙어·안전 필터 설정을 저장한다(관리자만). */
+export async function saveSafetyConfig(input: {
+  primary_enabled: boolean;
+  ai_enabled: boolean;
+  banned_words: string[];
+  ai_prompt: string;
+}): Promise<SafetyConfig> {
+  const { data, error } = await db.rpc('save_safety_config', {
+    p_primary_enabled: input.primary_enabled,
+    p_ai_enabled: input.ai_enabled,
+    p_banned_words: input.banned_words,
+    p_ai_prompt: input.ai_prompt,
+  });
+  if (error) fail(error, '안전 필터 설정을 저장하지 못했어요.');
+  return safetyConfigOut(data);
+}
+
+/** 차단 로그 — 최신 순, 관리자만. */
+export async function getSafetyLogs(limit = 100): Promise<SafetyLog[]> {
+  const { data, error } = await db.rpc('safety_logs_list', { p_limit: limit });
+  if (error) fail(error, '차단 기록을 불러오지 못했어요.');
+  type Row = {
+    id: number | string;
+    created_at: string;
+    user_id: string | null;
+    user_name: string | null;
+    board: string;
+    field: string | null;
+    source: string;
+    category: string;
+    matched: string | null;
+    reason: string | null;
+    excerpt: string | null;
+  };
+  return ((data ?? []) as Row[]).map((row) => ({
+    id: Number(row.id),
+    created_at: row.created_at,
+    user_id: row.user_id ?? null,
+    user_name: row.user_name ?? null,
+    board: row.board ?? '',
+    field: row.field ?? null,
+    source: row.source === 'ai' ? 'ai' : 'rule',
+    category: row.category ?? '',
+    matched: row.matched ?? null,
+    reason: row.reason ?? null,
+    excerpt: row.excerpt ?? null,
+  }));
+}
+
+/** 차단 로그 한 건을 지운다(관리자만). */
+export async function deleteSafetyLog(id: number): Promise<boolean> {
+  const { data, error } = await db.rpc('delete_safety_log', { p_id: id });
+  if (error) fail(error, '차단 기록을 지우지 못했어요.');
+  return Boolean(data);
+}
+
+/** 차단 로그를 모두 지운다(관리자만). 지운 건수를 돌려준다. */
+export async function clearSafetyLogs(): Promise<number> {
+  const { data, error } = await db.rpc('clear_safety_logs');
+  if (error) fail(error, '차단 기록을 모두 지우지 못했어요.');
+  return Number(data ?? 0);
+}
+
+/** 서버 함수(bible-fn)의 AI API 키 연결 상태 — 키 값은 받지 않고 연결 여부만 본다. */
+export async function getSafetyServerStatus(): Promise<SafetyServerStatus> {
+  try {
+    const { data, error } = await db.functions.invoke('bible-fn/moderation/status', { method: 'GET' });
+    if (error || !data || typeof data !== 'object') {
+      return { ok: false, openai: false, gemini: false, provider: null };
+    }
+    const row = data as { openai?: unknown; gemini?: unknown; provider?: unknown };
+    const provider = row.provider === 'openai' || row.provider === 'gemini' ? row.provider : null;
+    return { ok: true, openai: row.openai === true, gemini: row.gemini === true, provider };
+  } catch {
+    return { ok: false, openai: false, gemini: false, provider: null };
+  }
 }
 
 // ── 기도 나눔 ──────────────────────────────────────────────────────────

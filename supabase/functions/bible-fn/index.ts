@@ -16,6 +16,7 @@
 //   POST /documents         (로그인 필요) { "collection": "notice", "data": { … } } 저장
 import postgres from 'npm:postgres@3.4.5';
 import { checkHubAuth, healthJson, type HubUser } from './lib/hub.ts';
+import { aiKeyStatus, aiProvider, moderateWithGemini, moderateWithOpenAi } from './lib/safety.ts';
 
 const FN = 'bible-fn';
 const SCHEMA = 'bible';
@@ -47,6 +48,42 @@ const route = (req: Request) => {
   return (i < 0 ? '/' : p.slice(i + FN.length + 1)).replace(/\/+$/, '') || '/';
 };
 
+// ── 안전 필터(금칙어·AI 문맥 검사) 도우미 ────────────────────────────────
+type SafetyConfigShape = { primary_enabled?: boolean; ai_enabled?: boolean; ai_prompt?: string };
+
+/** 관리자 설정(bible.app_config.safety_filter)을 DB 함수로 읽는다 — 저장값이 없으면 기본값. */
+async function loadSafetyConfig(): Promise<SafetyConfigShape> {
+  if (!db) return {};
+  const [row] = await db`select bible.safety_config_internal() as cfg`;
+  return ((row?.cfg ?? {}) as SafetyConfigShape);
+}
+
+/** 차단 로그 한 건을 남긴다 — 로그를 못 남겨도 글 등록 판정은 그대로 진행한다. */
+async function logSafetyBlock(input: {
+  userId: string | null;
+  board: string;
+  field: string | null;
+  source: 'rule' | 'ai';
+  category: string;
+  matched: string | null;
+  reason: string;
+  excerpt: string;
+}): Promise<void> {
+  if (!db) return;
+  try {
+    let userName: string | null = null;
+    if (input.userId) {
+      const [p] = await db`select display_name from ${db(SCHEMA)}.profiles where user_id = ${input.userId} limit 1`;
+      if (p?.display_name) userName = String(p.display_name);
+    }
+    await db`insert into ${db(SCHEMA)}.safety_logs
+      (user_id, user_name, board, field, source, category, matched, reason, excerpt)
+      values (${input.userId}, ${userName}, ${input.board}, ${input.field}, ${input.source}, ${input.category}, ${input.matched}, ${input.reason}, ${input.excerpt})`;
+  } catch (e) {
+    console.error(FN, 'safety_log_failed', (e as Error)?.message ?? e);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
   const o = req.headers.get('Origin');
@@ -63,7 +100,80 @@ Deno.serve(async (req) => {
     if (path === '/hello') {
       return json(req, 200, { app: SCHEMA, user, example_secret_set: Boolean(secret('EXAMPLE_KEY')), time: new Date().toISOString() });
     }
+    if (path === '/moderation/status' && req.method === 'GET') {
+      // AI API 키 연결 여부만 알려 준다(값은 절대 내려보내지 않는다).
+      return json(req, 200, aiKeyStatus());
+    }
     if (!db) return json(req, 503, { error: '서버 설정이 아직 끝나지 않았습니다 (DB 연결 정보 없음).' });
+    if (path === '/moderation/check' && req.method === 'POST') {
+      // 글을 저장하기 전에 앱이 부른다. 1차 금칙어 → (키가 있으면) 2차 AI 문맥 검사.
+      // 차단 로그는 이 함수가 따로 남긴다(차단을 돌려주고 앱은 저장하지 않는다).
+      if (!user) return json(req, 401, { error: '로그인이 필요합니다.' });
+      const t = await req.text();
+      if (t.length > 20000) return json(req, 413, { error: '요청이 너무 큽니다.' });
+      let b: { board?: unknown; items?: unknown };
+      try { b = JSON.parse(t); } catch { return json(req, 400, { error: 'JSON 형식이 아닙니다.' }); }
+      const board = typeof b.board === 'string' ? b.board.slice(0, 40) : '';
+      if (!board) return json(req, 400, { error: 'board 가 필요합니다.' });
+      const rawItems = Array.isArray(b.items) ? b.items : [];
+      const items: { field: string; text: string }[] = [];
+      let totalChars = 0;
+      for (const raw of rawItems.slice(0, 12)) {
+        if (!raw || typeof raw !== 'object') continue;
+        const it = raw as { field?: unknown; text?: unknown };
+        if (typeof it.text !== 'string' || !it.text.trim()) continue;
+        const text = it.text.slice(0, 8000);
+        totalChars += text.length;
+        if (totalChars > 12000) break;
+        items.push({ field: (typeof it.field === 'string' ? it.field : 'text').slice(0, 40), text });
+      }
+      if (items.length === 0) return json(req, 200, { allow: true });
+
+      const cfg = await loadSafetyConfig();
+      if (cfg.primary_enabled !== false) {
+        for (const it of items) {
+          const [row] = await db`select bible.safety_rule_check(${it.text}) as r`;
+          const res = ((row?.r ?? {}) as { blocked?: boolean; matched?: string; category?: string; reason?: string });
+          if (res.blocked) {
+            await logSafetyBlock({
+              userId: user.id, board, field: it.field, source: 'rule',
+              category: res.category ?? 'profanity',
+              matched: res.matched ?? null,
+              reason: res.reason ?? '금칙어 포함',
+              excerpt: it.text.slice(0, 200),
+            });
+            // 어떤 금칙어가 걸렸는지는 사용자에게 알려 주지 않는다(필터 우회 방지).
+            return json(req, 200, { allow: false, source: 'rule' });
+          }
+        }
+      }
+
+      if (cfg.ai_enabled === false) return json(req, 200, { allow: true, ai: 'disabled' });
+      const provider = aiProvider();
+      if (!provider) return json(req, 200, { allow: true, ai: 'no_key' });
+
+      const combined = items.map((it) => `[${it.field}]\n${it.text}`).join('\n\n').slice(0, 8000);
+      try {
+        const verdict = provider === 'openai'
+          ? await moderateWithOpenAi(cfg.ai_prompt ?? '', combined)
+          : await moderateWithGemini(cfg.ai_prompt ?? '', combined);
+        if (!verdict.allow) {
+          await logSafetyBlock({
+            userId: user.id, board, field: null, source: 'ai',
+            category: verdict.category,
+            matched: null,
+            reason: verdict.reason || 'AI 문맥 검사 차단',
+            excerpt: combined.slice(0, 200),
+          });
+          return json(req, 200, { allow: false, source: 'ai' });
+        }
+        return json(req, 200, { allow: true, ai: 'ok', provider });
+      } catch (e) {
+        // AI 에러는 글 등록을 막지 않는다 — 1차 금칙어와 DB 트리거는 그대로 동작.
+        console.error(FN, 'moderation_ai_failed', (e as Error)?.message ?? e);
+        return json(req, 200, { allow: true, ai: 'error' });
+      }
+    }
     if (path === '/documents' && req.method === 'GET') {
       const c = new URL(req.url).searchParams.get('collection') ?? '';
       if (!c || c.length > 100) return json(req, 400, { error: 'collection 을 적어 주세요.' });

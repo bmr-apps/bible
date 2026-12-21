@@ -21,6 +21,7 @@ import { Avatar } from "../components/Avatar";
 import { AdminNavPanel } from "../components/AdminNavPanel";
 import { AdminThemePanel } from "../components/AdminThemePanel";
 import { AdminSiteDisplayPanel } from "../components/AdminSiteDisplayPanel";
+import { AdminSafetyPanel } from "../components/AdminSafetyPanel";
 import { useToast } from "../components/Toast";
 import { MEMBER_ROLE_CHOICES, type MemberRoleChoice } from "../lib/cohort";
 import { nameWithNickname } from "../lib/format";
@@ -430,8 +431,8 @@ export function AdminPage() {
           <h1>{bi("관리자", "Admin")}</h1>
           <p className="page-copy">
             {bi(
-              "관리자 모드·공지·게시판·메뉴·테마·회원을 관리해요.",
-              "Manage admin mode, the home banner, boards, menus, themes, and members.",
+              "관리자 모드·공지·안전 필터·게시판·메뉴·테마·회원을 관리해요.",
+              "Manage admin mode, the home banner, the safety filter, boards, menus, themes, and members.",
             )}
           </p>
         </div>
@@ -639,6 +640,8 @@ export function AdminPage() {
       <AdminThemePanel />
 
       <AdminSiteDisplayPanel />
+
+      <AdminSafetyPanel />
 
       <section className="card panel" aria-label={bi("게시판 익명 설정", "Anonymous posting settings")}>
         <div className="panel-head">

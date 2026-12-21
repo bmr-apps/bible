@@ -3156,18 +3156,24 @@ export async function clearSafetyLogs(): Promise<number> {
   return Number(data ?? 0);
 }
 
-/** 서버 함수(bible-fn)의 AI API 키 연결 상태 — 키 값은 받지 않고 연결 여부만 본다. */
+/** 서버 함수(bible-fn)의 AI 연결 상태 — 토큰·키 값은 받지 않고 연결 여부만 본다. */
 export async function getSafetyServerStatus(): Promise<SafetyServerStatus> {
   try {
     const { data, error } = await db.functions.invoke('bible-fn/moderation/status', { method: 'GET' });
     if (error || !data || typeof data !== 'object') {
-      return { ok: false, openai: false, gemini: false, provider: null };
+      return { ok: false, hub_ai: false, openai: false, gemini: false, provider: null };
     }
-    const row = data as { openai?: unknown; gemini?: unknown; provider?: unknown };
-    const provider = row.provider === 'openai' || row.provider === 'gemini' ? row.provider : null;
-    return { ok: true, openai: row.openai === true, gemini: row.gemini === true, provider };
+    const row = data as { hub_ai?: unknown; openai?: unknown; gemini?: unknown; provider?: unknown };
+    const provider = row.provider === 'hub-ai' || row.provider === 'openai' || row.provider === 'gemini' ? row.provider : null;
+    return {
+      ok: true,
+      hub_ai: row.hub_ai === true,
+      openai: row.openai === true,
+      gemini: row.gemini === true,
+      provider,
+    };
   } catch {
-    return { ok: false, openai: false, gemini: false, provider: null };
+    return { ok: false, hub_ai: false, openai: false, gemini: false, provider: null };
   }
 }
 

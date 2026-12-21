@@ -323,9 +323,9 @@ const r = await fetch(`${FN_URL}/documents?collection=notice`, { headers: sessio
 ### 금칙어·AI 안전 필터
 
 - **1차 금칙어·우회 패턴 필터**는 DB 트리거(`bible.safety_guard`)가 글·댓글·채팅·메시지·목표 제목·닉네임을 저장하기 전에 직접 검사합니다(`supabase/migrations/20261221190000_safety_filter.sql`). 걸리면 SQLSTATE `BB001` 로 막고, 앱은 "공동체 분위기에 맞지 않는 표현이 포함되어 등록할 수 없어요." 안내를 보여 줍니다.
-- **2차 AI 문맥 검사**는 서버 함수 `bible-fn` 의 `POST /moderation/check` 가 합니다. 글을 저장하기 전에 앱이 먼저 부르고, 차단 로그는 이때 `bible.safety_logs` 에 남습니다.
-- AI 키는 함수 비밀값 `BIBLE_OPENAI_API_KEY`(OpenAI `gpt-4o-mini`) 또는 `BIBLE_GEMINI_API_KEY`(Gemini Flash) 중 하나를 허브 → 내 서비스 → 앱 정보 → **개발자 셀프서비스**에서 등록합니다. 둘 다 없으면 AI 검사는 건너뛰고 1차 필터만 동작합니다(글 등록은 막지 않음).
-- 설정과 차단 로그는 앱의 `/admin` → **[금칙어 · 안전 필터]** 에서 관리합니다. 연결 상태는 `GET /moderation/status` 가 키 값 없이 여부만 알려 줍니다.
+- **2차 AI 문맥 검사**는 서버 함수 `bible-fn` 의 `POST /moderation/check` 가 합니다. 글을 저장하기 전에 앱이 먼저 부르고, 차단 로그는 이때 `bible.safety_logs` 에 남습니다. `lib/safety.ts` 가 `lib/hub.ts` 의 `askHubAi`(`hub-ai`, `response_mime_type: 'application/json'`)를 우선 불러 판정 JSON 을 읽습니다.
+- AI 연결은 함수 비밀값 `BIBLE_AI_TOKEN`(허브 🤖 앱 AI 토큰)이 우선이고, 없으면 메일 토큰 `BIBLE_MAIL_TOKEN` 도 hub-ai 신분으로 씁니다. 허브 토큰이 없을 때는 `BIBLE_OPENAI_API_KEY`(OpenAI `gpt-4o-mini`) · `BIBLE_GEMINI_API_KEY`(Gemini Flash)를 대신 씁니다. 아무것도 없으면 AI 검사는 건너뛰고 1차 필터만 동작합니다(글 등록은 막지 않음).
+- 설정과 차단 로그는 앱의 `/admin` → **[금칙어 · 안전 필터]** 에서 관리합니다. 연결 상태는 `GET /moderation/status` 가 `{ hub_ai, openai, gemini, provider }` 로 토큰·키 값 없이 여부만 알려 줍니다.
 
 ### 허브 도우미 (`lib/hub.ts`) — 메일·AI·그룹을 한 줄로
 
@@ -351,7 +351,7 @@ const { group, members } = await hubGroupMembers('grade-10');
 return new Response(JSON.stringify(healthJson(true)), { headers: { 'Content-Type': 'application/json' } });
 ```
 
-- 토큰이 없으면 `BIBLE_MAIL_TOKEN`·`BIBLE_AI_TOKEN` 을 허브 → 내 서비스 → 이 앱 → **개발자 셀프서비스**에서 발급하세요 (새 앱은 만들 때 자동 발급).
+- 토큰이 없으면 `BIBLE_MAIL_TOKEN`·`BIBLE_AI_TOKEN` 을 허브 → 내 서비스 → 이 앱 → **개발자 셀프서비스**에서 발급하세요 (새 앱은 만들 때 자동 발급). `askHubAi` 는 `BIBLE_AI_TOKEN` 이 있으면 그것을, 없으면 `BIBLE_MAIL_TOKEN` 을 앱 신분으로 씁니다.
 - `healthJson(DB연결됨)` 은 `{ ok, db, app, mail_ready, ai_hub, time }` 을 돌려줍니다. `mail_ready`·`ai_hub` 는 토큰이 있는지로 정해집니다.
 
 ### 이메일 보내기

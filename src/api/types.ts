@@ -266,13 +266,15 @@ export interface SafetyConfig {
   default_banned_words: string[];
 }
 
-/** 서버 함수(bible-fn)가 보고하는 AI API 키 연결 상태. */
+/** 서버 함수(bible-fn)가 보고하는 AI 연결 상태(공용 AI 토큰 또는 OpenAI·Gemini 키). */
 export interface SafetyServerStatus {
   /** 서버 함수에 닿았는지. */
   ok: boolean;
+  /** BMR APPS 허브 공용 AI(hub-ai) 토큰이 있는지. */
+  hub_ai: boolean;
   openai: boolean;
   gemini: boolean;
-  provider: "openai" | "gemini" | null;
+  provider: "hub-ai" | "openai" | "gemini" | null;
 }
 
 /** 차단 로그 한 건 — 누가, 어느 게시판에서, 어떤 사유/표현으로 막혔는지. */

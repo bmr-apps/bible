@@ -1,9 +1,12 @@
-// 2차 AI 문맥 검사 — OpenAI(gpt-4o-mini) 또는 Gemini Flash.
-// 키(BIBLE_OPENAI_API_KEY · BIBLE_GEMINI_API_KEY)가 없으면 부르지 않는다(1차 금칙어만 동작).
+// 2차 AI 문맥 검사 — 학교 공용 AI(BMR APPS hub-ai) 우선, 없으면 OpenAI(gpt-4o-mini) 또는 Gemini Flash.
+// 허브 토큰(BIBLE_AI_TOKEN · BIBLE_MAIL_TOKEN)이나 키(BIBLE_OPENAI_API_KEY · BIBLE_GEMINI_API_KEY)가
+// 없으면 부르지 않는다(1차 금칙어만 동작).
 // 판정 프롬프트는 관리자 설정(bible.app_config.safety_filter.ai_prompt)에서 읽어 넘긴다.
 
+import { askHubAi, hubAiReady } from "./hub.ts";
+
 export type SafetyVerdict = { allow: boolean; category: string; reason: string };
-export type AiProvider = "openai" | "gemini";
+export type AiProvider = "hub-ai" | "openai" | "gemini";
 
 const CATEGORIES = new Set(["clean", "profanity", "sexual", "harassment", "hate", "spam"]);
 const JSON_HINT =
@@ -11,18 +14,26 @@ const JSON_HINT =
 
 const envTrim = (name: string): string => (Deno.env.get(name) ?? "").trim();
 
-/** 지금 쓸 수 있는 AI 제공자 — OpenAI 키가 있으면 OpenAI, 없으면 Gemini, 둘 다 없으면 null. */
-export function aiProvider(): AiProvider | null {
-  if (envTrim("BIBLE_OPENAI_API_KEY")) return "openai";
-  if (envTrim("BIBLE_GEMINI_API_KEY")) return "gemini";
-  return null;
+/** 쓸 수 있는 AI 제공자를 우선순위대로 — 공용 AI(hub-ai) 토큰이 있으면 hub-ai, 그다음 OpenAI, Gemini. */
+export function aiProviders(): AiProvider[] {
+  const list: AiProvider[] = [];
+  if (hubAiReady()) list.push("hub-ai");
+  if (envTrim("BIBLE_OPENAI_API_KEY")) list.push("openai");
+  if (envTrim("BIBLE_GEMINI_API_KEY")) list.push("gemini");
+  return list;
 }
 
-/** 키 값은 돌려주지 않고 연결 여부만 — 관리자 화면의 연결 상태 표시에 쓴다. */
-export function aiKeyStatus(): { openai: boolean; gemini: boolean; provider: AiProvider | null } {
+/** 지금 기본으로 쓸 AI 제공자 — 없으면 null. */
+export function aiProvider(): AiProvider | null {
+  return aiProviders()[0] ?? null;
+}
+
+/** 키·토큰 값은 돌려주지 않고 연결 여부만 — 관리자 화면의 연결 상태 표시에 쓴다. */
+export function aiKeyStatus(): { openai: boolean; gemini: boolean; hub_ai: boolean; provider: AiProvider | null } {
   const openai = Boolean(envTrim("BIBLE_OPENAI_API_KEY"));
   const gemini = Boolean(envTrim("BIBLE_GEMINI_API_KEY"));
-  return { openai, gemini, provider: openai ? "openai" : gemini ? "gemini" : null };
+  const hub_ai = hubAiReady();
+  return { openai, gemini, hub_ai, provider: hub_ai ? "hub-ai" : openai ? "openai" : gemini ? "gemini" : null };
 }
 
 function parseVerdict(raw: string): SafetyVerdict | null {
@@ -51,6 +62,19 @@ function systemPrompt(prompt: string): string {
   const base = (prompt ?? "").trim();
   if (base.includes('"allow"') && base.includes('"category"')) return base;
   return `${base}\n\n${JSON_HINT}`;
+}
+
+/** 학교 공용 AI(hub-ai)로 2차 문맥 검사 — 판정은 OpenAI·Gemini 와 같은 JSON 형식으로 받는다. */
+export async function moderateWithHubAi(prompt: string, text: string): Promise<SafetyVerdict> {
+  if (!hubAiReady()) throw new Error("허브 AI 토큰(BIBLE_AI_TOKEN · BIBLE_MAIL_TOKEN) 없음");
+  const res = await askHubAi({
+    system: systemPrompt(prompt),
+    prompt: `검사할 글:\n${text}`,
+    response_mime_type: "application/json",
+  });
+  const verdict = parseVerdict(res.text);
+  if (!verdict) throw new Error("hub-ai 판정 형식을 읽지 못했습니다.");
+  return verdict;
 }
 
 export async function moderateWithOpenAi(prompt: string, text: string): Promise<SafetyVerdict> {

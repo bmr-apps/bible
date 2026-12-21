@@ -15,9 +15,10 @@ import { useToast } from "./Toast";
 /**
  * 관리자 화면(/admin)의 [금칙어 · 안전 필터] 카드.
  *  · 1차 금칙어·우회 패턴 필터 ON/OFF 와 금칙어 목록 직접 추가·삭제(기본 목록으로 되돌리기).
- *  · 2차 AI 문맥 검사 ON/OFF, AI 판정 프롬프트 편집, 서버의 AI API 키 연결 상태.
- *    키가 없으면 BMR APPS 허브 → 개발자 셀프서비스에서 BIBLE_OPENAI_API_KEY 또는
- *    BIBLE_GEMINI_API_KEY 를 등록하라고 안내한다(키가 없어도 1차 필터만으로 동작).
+ *  · 2차 AI 문맥 검사 ON/OFF, AI 판정 프롬프트 편집, 서버의 AI 연결 상태.
+ *    학교 공용 AI(BMR APPS hub-ai) 토큰이 우선이고, 없으면 OpenAI·Gemini 키를 쓴다.
+ *    연결이 없으면 BMR APPS 허브 → 개발자 셀프서비스에서 공용 AI 토큰이나 키를
+ *    등록하라고 안내한다(연결이 없어도 1차 필터만으로 동작).
  *  · 차단 로그 — 누가, 어느 게시판에서, 어떤 사유/표현으로 막혔는지 · 지우기.
  */
 
@@ -260,11 +261,13 @@ export function AdminSafetyPanel() {
     ? bi("확인 중…", "Checking…")
     : !status || !status.ok
       ? bi("서버 함수에 연결하지 못했어요", "Couldn't reach the server function")
-      : status.provider === "openai"
-        ? bi("연결됨 · OpenAI (gpt-4o-mini)", "Connected · OpenAI (gpt-4o-mini)")
-        : status.provider === "gemini"
-          ? bi("연결됨 · Gemini (Gemini Flash)", "Connected · Gemini (Gemini Flash)")
-          : bi("API 키 미연결 — 1차 금칙어만 동작", "No API key — rule filter only");
+      : status.provider === "hub-ai"
+        ? bi("학교 공용 AI (BMR APPS hub-ai) 연결됨", "Connected · School shared AI (BMR APPS hub-ai)")
+        : status.provider === "openai"
+          ? bi("연결됨 · OpenAI (gpt-4o-mini)", "Connected · OpenAI (gpt-4o-mini)")
+          : status.provider === "gemini"
+            ? bi("연결됨 · Gemini (Gemini Flash)", "Connected · Gemini (Gemini Flash)")
+            : bi("API 키 미연결 — 1차 금칙어만 동작", "No API key — rule filter only");
 
   const providerConnected = Boolean(status?.ok && status.provider);
 
@@ -275,8 +278,8 @@ export function AdminSafetyPanel() {
           <h2>{bi("금칙어 · 안전 필터", "Profanity & AI safety filter")}</h2>
           <p className="muted small">
             {bi(
-              "글이 저장되기 전에 1차 금칙어·우회 패턴을 걸러 내고, AI 키가 연결되어 있으면 2차 문맥 검사까지 해요.",
-              "Filters profanity and disguised patterns before saving, then runs an AI context check when a key is connected.",
+              "글이 저장되기 전에 1차 금칙어·우회 패턴을 걸러 내고, AI가 연결되어 있으면(학교 공용 AI hub-ai 또는 OpenAI·Gemini 키) 2차 문맥 검사까지 해요.",
+              "Filters profanity and disguised patterns before saving, then runs an AI context check when AI is connected (school shared AI hub-ai, or an OpenAI/Gemini key).",
             )}
           </p>
         </div>
@@ -399,8 +402,8 @@ export function AdminSafetyPanel() {
           {status?.ok && !status.provider && (
             <p className="settings-note safety-key-note">
               {bi(
-                "2차 AI 문맥 검사를 쓰려면 BMR APPS 허브 → 내 서비스 → 이 앱 → 앱 정보 → 개발자 셀프서비스에서 함수 비밀값 BIBLE_OPENAI_API_KEY 또는 BIBLE_GEMINI_API_KEY 를 등록해 주세요. 키가 없어도 글 등록은 막지 않고 1차 금칙어 필터만 동작해요.",
-                "To use the AI context check, register the function secret BIBLE_OPENAI_API_KEY or BIBLE_GEMINI_API_KEY in BMR APPS hub → My services → this app → App info → developer self-service. Without a key, posting still works and only the rule filter runs.",
+                "2차 AI 문맥 검사를 쓰려면 BMR APPS 허브 → 내 서비스 → 이 앱 → 앱 정보 → 개발자 셀프서비스에서 공용 AI(🤖 앱 AI) 토큰 BIBLE_AI_TOKEN 을 발급(또는 BIBLE_MAIL_TOKEN 사용)하거나 함수 비밀값 BIBLE_OPENAI_API_KEY · BIBLE_GEMINI_API_KEY 를 등록해 주세요. 연결이 없어도 글 등록은 막지 않고 1차 금칙어 필터만 동작해요.",
+                "To use the AI context check, issue the shared AI token BIBLE_AI_TOKEN (or use BIBLE_MAIL_TOKEN) or register the function secrets BIBLE_OPENAI_API_KEY / BIBLE_GEMINI_API_KEY in BMR APPS hub → My services → this app → App info → developer self-service. Without a connection, posting still works and only the rule filter runs.",
               )}
             </p>
           )}

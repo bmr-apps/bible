@@ -16,7 +16,7 @@
 //   POST /documents         (로그인 필요) { "collection": "notice", "data": { … } } 저장
 import postgres from 'npm:postgres@3.4.5';
 import { checkHubAuth, healthJson, type HubUser } from './lib/hub.ts';
-import { aiKeyStatus, aiProvider, moderateWithGemini, moderateWithOpenAi } from './lib/safety.ts';
+import { aiKeyStatus, aiProviders, moderateWithGemini, moderateWithHubAi, moderateWithOpenAi, type SafetyVerdict } from './lib/safety.ts';
 
 const FN = 'bible-fn';
 const SCHEMA = 'bible';
@@ -101,7 +101,7 @@ Deno.serve(async (req) => {
       return json(req, 200, { app: SCHEMA, user, example_secret_set: Boolean(secret('EXAMPLE_KEY')), time: new Date().toISOString() });
     }
     if (path === '/moderation/status' && req.method === 'GET') {
-      // AI API 키 연결 여부만 알려 준다(값은 절대 내려보내지 않는다).
+      // AI 연결 여부만 알려 준다 — 공용 AI(hub_ai) 우선, 그다음 OpenAI·Gemini 키(값은 절대 내려보내지 않는다).
       return json(req, 200, aiKeyStatus());
     }
     if (!db) return json(req, 503, { error: '서버 설정이 아직 끝나지 않았습니다 (DB 연결 정보 없음).' });
@@ -149,30 +149,39 @@ Deno.serve(async (req) => {
       }
 
       if (cfg.ai_enabled === false) return json(req, 200, { allow: true, ai: 'disabled' });
-      const provider = aiProvider();
-      if (!provider) return json(req, 200, { allow: true, ai: 'no_key' });
+      const providers = aiProviders();
+      if (providers.length === 0) return json(req, 200, { allow: true, ai: 'no_key' });
 
       const combined = items.map((it) => `[${it.field}]\n${it.text}`).join('\n\n').slice(0, 8000);
-      try {
-        const verdict = provider === 'openai'
-          ? await moderateWithOpenAi(cfg.ai_prompt ?? '', combined)
-          : await moderateWithGemini(cfg.ai_prompt ?? '', combined);
-        if (!verdict.allow) {
-          await logSafetyBlock({
-            userId: user.id, board, field: null, source: 'ai',
-            category: verdict.category,
-            matched: null,
-            reason: verdict.reason || 'AI 문맥 검사 차단',
-            excerpt: combined.slice(0, 200),
-          });
-          return json(req, 200, { allow: false, source: 'ai' });
+      let verdict: SafetyVerdict | null = null;
+      let usedProvider = '';
+      for (const provider of providers) {
+        try {
+          verdict = provider === 'hub-ai'
+            ? await moderateWithHubAi(cfg.ai_prompt ?? '', combined)
+            : provider === 'openai'
+              ? await moderateWithOpenAi(cfg.ai_prompt ?? '', combined)
+              : await moderateWithGemini(cfg.ai_prompt ?? '', combined);
+          usedProvider = provider;
+          break;
+        } catch (e) {
+          // 한 제공자가 실패해도 다른 제공자(있으면)를 이어서 시도한다. 모두 실패하면 글 등록을 막지 않는다.
+          console.error(FN, 'moderation_ai_failed', provider, (e as Error)?.message ?? e);
         }
-        return json(req, 200, { allow: true, ai: 'ok', provider });
-      } catch (e) {
-        // AI 에러는 글 등록을 막지 않는다 — 1차 금칙어와 DB 트리거는 그대로 동작.
-        console.error(FN, 'moderation_ai_failed', (e as Error)?.message ?? e);
-        return json(req, 200, { allow: true, ai: 'error' });
       }
+      // AI 에러는 글 등록을 막지 않는다 — 1차 금칙어와 DB 트리거는 그대로 동작.
+      if (!verdict) return json(req, 200, { allow: true, ai: 'error' });
+      if (!verdict.allow) {
+        await logSafetyBlock({
+          userId: user.id, board, field: null, source: 'ai',
+          category: verdict.category,
+          matched: null,
+          reason: verdict.reason || 'AI 문맥 검사 차단',
+          excerpt: combined.slice(0, 200),
+        });
+        return json(req, 200, { allow: false, source: 'ai' });
+      }
+      return json(req, 200, { allow: true, ai: 'ok', provider: usedProvider });
     }
     if (path === '/documents' && req.method === 'GET') {
       const c = new URL(req.url).searchParams.get('collection') ?? '';

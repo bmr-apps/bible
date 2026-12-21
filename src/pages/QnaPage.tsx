@@ -128,7 +128,7 @@ export function QnaPage() {
         <div>
           <p className="eyebrow">궁금한 것을 함께</p>
           <h1>성경 Q&amp;A</h1>
-          <p className="page-copy">성경과 신앙에 대해 궁금한 점을 편하게 물어요.</p>
+          <p className="page-copy">궁금한 성경·신앙 이야기를 자유롭게 묻고, 정답이 아니더라도 각자의 생각을 편하게 나눠 주세요.</p>
         </div>
         <button
           type="button"
@@ -672,7 +672,9 @@ export function QnaDetailPage() {
                   <div className="meditation-comment-head">
                     <Avatar small name={answerName} url={answer.author.avatar_url} />
                     <strong>{answerName}</strong>
-                    {answer.is_teacher_answer && <span className="qna-teacher-badge">교사</span>}
+                    {!answer.is_anonymous && answer.is_teacher_answer && (
+                      <span className="qna-teacher-badge">교사</span>
+                    )}
                     <span className="muted small">{formatRelativeTime(answer.created_at)}</span>
                     {answer.is_hidden && <span className="chip admin-hidden-chip">{hiddenLabel()}</span>}
                     {(answer.mine || (canModerate && adminMode)) && (
@@ -735,7 +737,7 @@ export function QnaDetailPage() {
                       checked={anonymousAnswer}
                       onChange={(event) => setAnonymousAnswer(event.target.checked)}
                     />
-                    <span>익명으로 답하기</span>
+                    <span>익명으로 남기기</span>
                   </label>
                 )}
                 <div className="gratitude-compose-actions">

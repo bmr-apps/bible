@@ -4058,6 +4058,10 @@ html[data-theme="dark"] .brand-mark {
   flex-wrap: wrap;
 }
 
+.meditation-compose-foot .gratitude-compose-actions {
+  margin-left: auto;
+}
+
 .meditation-back {
   align-self: flex-start;
   padding-left: 0;

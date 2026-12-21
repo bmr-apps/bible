@@ -840,6 +840,7 @@ export function MeditationDetailPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [commentDraft, setCommentDraft] = useState("");
+  const [anonymousComment, setAnonymousComment] = useState(false);
   const [savingComment, setSavingComment] = useState(false);
   const [busyLike, setBusyLike] = useState(false);
   const [deletingComment, setDeletingComment] = useState<string | null>(null);
@@ -960,13 +961,18 @@ export function MeditationDetailPage() {
     if (!text) return;
     setSavingComment(true);
     try {
-      const comment = await api.addMeditationComment(post.id, text);
+      const comment = await api.addMeditationComment(
+        post.id,
+        text,
+        boards.allow_anonymous_meditation ? anonymousComment : false,
+      );
       setPost({
         ...post,
         comments: [...post.comments, comment],
         comment_count: post.comment_count + 1,
       });
       setCommentDraft("");
+      setAnonymousComment(false);
     } catch (caught) {
       showToast(caught instanceof ApiError ? caught.message : "댓글을 남기지 못했어요.", {
         tone: "error",
@@ -1131,11 +1137,22 @@ export function MeditationDetailPage() {
             <ul className="meditation-comment-list">
               {post.comments
                 .filter((comment) => adminMode || !comment.is_hidden)
-                .map((comment) => (
+                .map((comment) => {
+                  // 익명 댓글은 이름·아바타를 가리고, 관리자 모드일 때만 실명을 보여 준다.
+                  const commentName = displayAuthorName(
+                    comment.author.display_name,
+                    comment.is_anonymous,
+                    adminMode,
+                  );
+                  return (
                 <li key={comment.id} className="meditation-comment">
                   <div className="meditation-comment-head">
-                    <Avatar small name={comment.author.display_name} url={comment.author.avatar_url} />
-                    <strong>{comment.author.display_name}</strong>
+                    <Avatar
+                      small
+                      name={commentName}
+                      url={comment.is_anonymous ? null : comment.author.avatar_url}
+                    />
+                    <strong>{commentName}</strong>
                     <span className="muted small">{formatRelativeTime(comment.created_at)}</span>
                     {comment.is_hidden && <span className="chip admin-hidden-chip">{hiddenLabel()}</span>}
                     {comment.mine && (
@@ -1160,7 +1177,8 @@ export function MeditationDetailPage() {
                   </div>
                   <p className="meditation-comment-body">{comment.body}</p>
                 </li>
-              ))}
+                  );
+                })}
             </ul>
 
             <form className="meditation-comment-form" onSubmit={(event) => void addComment(event)}>
@@ -1177,16 +1195,28 @@ export function MeditationDetailPage() {
                 onChange={(event) => setCommentDraft(event.target.value)}
               />
               <div className="meditation-compose-foot">
-                <span className="gratitude-counter">
-                  {commentDraft.length} / {MAX_COMMENT}
-                </span>
-                <button
-                  type="submit"
-                  className="primary-btn"
-                  disabled={savingComment || muted || !commentDraft.trim()}
-                >
-                  {savingComment ? "남기는 중…" : "댓글 남기기"}
-                </button>
+                {boards.allow_anonymous_meditation && (
+                  <label className="checkline">
+                    <input
+                      type="checkbox"
+                      checked={anonymousComment}
+                      onChange={(event) => setAnonymousComment(event.target.checked)}
+                    />
+                    <span>익명으로 남기기</span>
+                  </label>
+                )}
+                <div className="gratitude-compose-actions">
+                  <span className="gratitude-counter">
+                    {commentDraft.length} / {MAX_COMMENT}
+                  </span>
+                  <button
+                    type="submit"
+                    className="primary-btn"
+                    disabled={savingComment || muted || !commentDraft.trim()}
+                  >
+                    {savingComment ? "남기는 중…" : "댓글 남기기"}
+                  </button>
+                </div>
               </div>
             </form>
           </section>

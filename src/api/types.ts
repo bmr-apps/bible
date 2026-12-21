@@ -550,9 +550,12 @@ export interface MeditationPost {
 
 export interface MeditationComment {
   id: string;
+  /** 익명 댓글은 id 가 빈 문자열 — 화면에서 이름을 누를 수 없게 하려는 표시다. */
   author: PublicUser;
   body: string;
   mine: boolean;
+  /** 익명으로 남긴 댓글 — 작성자 이름이 '익명'으로 가려진다(관리자에게는 '익명 (실명)'). */
+  is_anonymous: boolean;
   created_at: string;
   is_hidden: boolean;
 }

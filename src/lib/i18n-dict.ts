@@ -582,6 +582,8 @@ export const DICT: Record<string, string> = {
   "성경 Q&amp;A": "Bible Q&amp;A",
   "성경과 신앙에 대해 궁금한 점을 편하게 물어요.":
     "Ask freely about the Bible and faith.",
+  "궁금한 성경·신앙 이야기를 자유롭게 묻고, 정답이 아니더라도 각자의 생각을 편하게 나눠 주세요.":
+    "Ask freely about the Bible and faith, and share your own thoughts — there's no one right answer.",
   "✎ 질문하기": "✎ Ask a question",
   "성경 Q&A 질문 목록": "Question list",
   "질문 목록": "Questions",
@@ -616,6 +618,7 @@ export const DICT: Record<string, string> = {
   "답변 입력": "Write an answer",
   "질문에 대한 답변을 남겨 주세요.": "Write an answer to the question.",
   "익명으로 답하기": "Answer anonymously",
+  "익명으로 남기기": "Post anonymously",
   "답변 남기기": "Post answer",
   "성경 Q&A를 불러오지 못했어요.": "Couldn't load Bible Q&A.",
   "질문을 불러오지 못했어요.": "Couldn't load questions.",

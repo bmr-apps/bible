@@ -1622,7 +1622,11 @@ export const api = {
     return { liked: !existing, like_count: count ?? 0 };
   },
 
-  async addMeditationComment(postId: string, body: string): Promise<MeditationComment> {
+  async addMeditationComment(
+    postId: string,
+    body: string,
+    isAnonymous = false,
+  ): Promise<MeditationComment> {
     const user = await authUser();
     const text = body.trim();
     if (!text) throw new ApiError(400, 'empty_comment', '댓글 내용을 입력해 주세요.');
@@ -1632,23 +1636,19 @@ export const api = {
     await checkSafety('meditation_comment', [{ field: 'body', text }]);
     const { data, error } = await db
       .from('meditation_comments')
-      .insert({ post_id: postId, user_id: user.id, body: text })
-      .select('*')
+      .insert({ post_id: postId, user_id: user.id, body: text, is_anonymous: isAnonymous })
+      .select('id')
       .single();
     if (error) fail(error, '댓글을 남기지 못했어요.');
-    const row = data as MeditationCommentRow;
-    const map = await profilesByIds([row.user_id]);
-    const author = map.get(row.user_id);
-    return {
-      id: row.id,
-      author: author
-        ? publicUser(author)
-        : { id: row.user_id, display_name: '나', nickname: null, avatar_url: null, role: 'student' },
-      body: row.body,
-      mine: true,
-      created_at: row.created_at,
-      is_hidden: Boolean(row.is_hidden),
-    };
+    // 작성자를 가려서 돌려주는 창구(meditation_comment_feed)로 새 댓글을 다시 읽는다.
+    const { data: row, error: readError } = await db
+      .rpc('meditation_comment_feed', { p_post: postId })
+      .select('*')
+      .eq('id', (data as { id: string }).id)
+      .maybeSingle();
+    if (readError) fail(readError, '댓글을 불러오지 못했어요.');
+    if (!row) throw new ApiError(404, 'comment_not_found', '댓글을 찾을 수 없어요.');
+    return meditationCommentOut(row as MeditationCommentRow);
   },
 
   async deleteMeditationComment(commentId: string): Promise<{ deleted: boolean; id: string }> {
@@ -1962,7 +1962,6 @@ export const api = {
   },
 
   async countMeditationSince(since: string): Promise<number> {
-    const user = await authUser();
     const [posts, comments] = await Promise.all([
       db
         .rpc('meditation_feed')
@@ -1971,14 +1970,18 @@ export const api = {
         .gt('created_at', since)
         .limit(500),
       db
-        .from('meditation_comments')
-        .select('id', { count: 'exact', head: true })
-        .neq('user_id', user.id)
-        .gt('created_at', since),
+        .rpc('meditation_comment_feed', { p_post: null })
+        .select('id')
+        .eq('mine', false)
+        .gt('created_at', since)
+        .limit(500),
     ]);
     if (posts.error) fail(posts.error, '새 묵상 소식을 확인하지 못했어요.');
     if (comments.error) fail(comments.error, '새 묵상 소식을 확인하지 못했어요.');
-    return ((posts.data ?? []) as { id: string }[]).length + (comments.count ?? 0);
+    return (
+      ((posts.data ?? []) as { id: string }[]).length +
+      ((comments.data ?? []) as { id: string }[]).length
+    );
   },
 
   /** 오늘 다른 사람이 남긴 감사 중 이 시각 뒤에 올라온 수 */
@@ -2390,11 +2393,36 @@ type MeditationRow = {
 type MeditationCommentRow = {
   id: string;
   post_id: string;
-  user_id: string;
+  /** 익명 댓글은 다른 사람에게 null 로 온다(관리자·본인에게만 채워진다). */
+  author_id: string | null;
+  author_name: string;
+  author_avatar_url: string | null;
+  author_role: string;
+  mine: boolean;
   body: string;
+  is_anonymous: boolean;
   created_at: string;
   is_hidden: boolean;
 };
+
+function meditationCommentOut(row: MeditationCommentRow): MeditationComment {
+  return {
+    id: row.id,
+    // 익명 댓글은 id 가 비어 있다 — 화면에서 이름을 누를 수 없게 하려는 표시다.
+    author: {
+      id: row.author_id ?? '',
+      display_name: row.author_name,
+      nickname: null,
+      avatar_url: row.author_avatar_url,
+      role: row.author_role,
+    },
+    body: row.body,
+    mine: Boolean(row.mine),
+    is_anonymous: Boolean(row.is_anonymous),
+    created_at: row.created_at,
+    is_hidden: Boolean(row.is_hidden),
+  };
+}
 
 function fallbackUser(id: string): PublicUser {
   return { id, display_name: '친구', nickname: null, avatar_url: null, role: 'student' };
@@ -2464,26 +2492,16 @@ async function meditationDetail(postId: string): Promise<MeditationPostDetail> {
   if (!data) throw new ApiError(404, 'meditation_not_found', '묵상 글을 찾을 수 없습니다.');
   const [post] = await meditationOut([data as MeditationRow]);
 
+  // 댓글은 작성자를 가려서 돌려주는 DB 함수(meditation_comment_feed)로 읽는다 —
+  // 익명 댓글의 실제 작성자는 관리자·본인에게만 내려온다.
   const { data: rows, error: commentError } = await db
-    .from('meditation_comments')
+    .rpc('meditation_comment_feed', { p_post: postId })
     .select('*')
-    .eq('post_id', postId)
     .order('created_at', { ascending: true });
   if (commentError) fail(commentError, '댓글을 불러오지 못했어요.');
-  const commentRows = (rows ?? []) as MeditationCommentRow[];
-  const me = (await authUser()).id;
-  const map = await profilesByIds(commentRows.map((row) => row.user_id));
-  const comments: MeditationComment[] = commentRows.map((row) => {
-    const author = map.get(row.user_id);
-    return {
-      id: row.id,
-      author: author ? publicUser(author) : fallbackUser(row.user_id),
-      body: row.body,
-      mine: row.user_id === me,
-      created_at: row.created_at,
-      is_hidden: Boolean(row.is_hidden),
-    };
-  });
+  const comments: MeditationComment[] = ((rows ?? []) as MeditationCommentRow[]).map(
+    meditationCommentOut,
+  );
   return { ...post, comments };
 }
 

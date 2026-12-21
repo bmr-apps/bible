@@ -320,6 +320,13 @@ const r = await fetch(`${FN_URL}/documents?collection=notice`, { headers: sessio
 > 함수는 표 주인 권한으로 접속해서 RLS 를 거치지 않습니다. 누가 무엇을 볼 수 있는지는 함수 코드에서 직접 확인하세요.
 > 함수는 함수 전용 DB 계정(`bible_fn`, 내 계정 권한을 그대로 물려받음)으로 접속해서, 내 비밀번호를 바꿔도 함수는 계속 동작합니다.
 
+### 금칙어·AI 안전 필터
+
+- **1차 금칙어·우회 패턴 필터**는 DB 트리거(`bible.safety_guard`)가 글·댓글·채팅·메시지·목표 제목·닉네임을 저장하기 전에 직접 검사합니다(`supabase/migrations/20261221190000_safety_filter.sql`). 걸리면 SQLSTATE `BB001` 로 막고, 앱은 "공동체 분위기에 맞지 않는 표현이 포함되어 등록할 수 없어요." 안내를 보여 줍니다.
+- **2차 AI 문맥 검사**는 서버 함수 `bible-fn` 의 `POST /moderation/check` 가 합니다. 글을 저장하기 전에 앱이 먼저 부르고, 차단 로그는 이때 `bible.safety_logs` 에 남습니다.
+- AI 키는 함수 비밀값 `BIBLE_OPENAI_API_KEY`(OpenAI `gpt-4o-mini`) 또는 `BIBLE_GEMINI_API_KEY`(Gemini Flash) 중 하나를 허브 → 내 서비스 → 앱 정보 → **개발자 셀프서비스**에서 등록합니다. 둘 다 없으면 AI 검사는 건너뛰고 1차 필터만 동작합니다(글 등록은 막지 않음).
+- 설정과 차단 로그는 앱의 `/admin` → **[금칙어 · 안전 필터]** 에서 관리합니다. 연결 상태는 `GET /moderation/status` 가 키 값 없이 여부만 알려 줍니다.
+
 ### 허브 도우미 (`lib/hub.ts`) — 메일·AI·그룹을 한 줄로
 
 `supabase/functions/bible-fn/lib/hub.ts` 에 바로 쓸 수 있는 도우미가 들어 있습니다. 토큰은 함수 비밀값에만 있고 브라우저로 나가지 않습니다.

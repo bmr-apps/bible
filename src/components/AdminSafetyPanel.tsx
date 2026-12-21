@@ -150,6 +150,12 @@ export function AdminSafetyPanel() {
     return words.some((word, index) => word !== saved.banned_words[index]);
   }, [saved, primary, aiEnabled, prompt, words]);
 
+  const usingDefaultWords = useMemo(() => {
+    if (!saved) return true;
+    if (words.length !== saved.default_banned_words.length) return false;
+    return words.every((word, index) => word === saved.default_banned_words[index]);
+  }, [saved, words]);
+
   const addWord = () => {
     const raw = wordInput.trim();
     if (!raw) return;
@@ -318,7 +324,7 @@ export function AdminSafetyPanel() {
                 type="button"
                 className="text-btn"
                 onClick={resetWords}
-                disabled={!saved || words.length === saved.default_banned_words.length}
+                disabled={!saved || usingDefaultWords}
               >
                 {bi("기본 목록으로 되돌리기", "Restore default list")}
               </button>

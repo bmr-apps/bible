@@ -1,6 +1,6 @@
 // BMR APPS(Supabase 공용 프로젝트, bible 스키마)에서 직접 읽고 쓴다.
 // 화면 코드는 예전 REST API 때와 같은 api.* 모양을 그대로 쓴다 — 안쪽만 supabase-js 로 바뀌었다.
-import { supabase } from '../supabase.js';
+import { supabase, FN_URL } from '../supabase.js';
 import { BOOKS, TOTAL_CHAPTERS, TRANSLATION, TRANSLATION_EN, type BibleLang, type BookMeta } from './catalog';
 import { normalizeScopeInput, resolveScope, scopeMetrics, type ScopeSpec } from './scope';
 import { APP_VERSION } from '../lib/settings';
@@ -128,15 +128,31 @@ function fail(error: { message?: string; code?: string; details?: string } | nul
  * 저장 전 안전 검사 — 서버 함수(bible-fn)가 1차 금칙어와 (키가 있으면) 2차 AI 문맥 검사를 한다.
  * 차단이면 안내 문구와 함께 ApiError 를 던진다. 서버 함수에 닿지 않으면 그냥 넘긴다 —
  * DB 트리거(bible.safety_guard)가 저장 직전에 1차 금칙어를 다시 막기 때문이다.
+ *
+ * 게시판 글·댓글 6종(DEFERRED_AI_BOARDS)은 1차 금칙어만 저장 전에 보고(mode: 'primary_only'),
+ * 2차 AI 문맥 검사는 저장 뒤 scanPostSafety()로 비동기로 돌린다. 채팅·쪽지·닉네임·목표 제목·초대는
+ * 지금처럼 저장 전에 1·2차를 한 번에 검사한다.
  */
+const DEFERRED_AI_BOARDS = new Set([
+  'meditation',
+  'meditation_comment',
+  'prayer',
+  'qna_question',
+  'qna_answer',
+  'gratitude',
+]);
+
+type SafetyScanBoard = 'meditation' | 'meditation_comment' | 'prayer' | 'qna_question' | 'qna_answer' | 'gratitude';
+
 async function checkSafety(board: string, items: { field: string; text: string }[]): Promise<void> {
   const list = items
     .map((item) => ({ field: item.field, text: (item.text ?? '').trim() }))
     .filter((item) => item.text.length > 0);
   if (list.length === 0) return;
   try {
+    const primaryOnly = DEFERRED_AI_BOARDS.has(board);
     const { data, error } = await db.functions.invoke('bible-fn/moderation/check', {
-      body: { board, items: list },
+      body: primaryOnly ? { board, items: list, mode: 'primary_only' } : { board, items: list },
     });
     if (!error && data && typeof data === 'object' && (data as { allow?: unknown }).allow === false) {
       throw new ApiError(400, 'safety_blocked', safetyBlockedMessage());
@@ -145,6 +161,33 @@ async function checkSafety(board: string, items: { field: string; text: string }
     if (caught instanceof ApiError) throw caught;
     // 서버 함수를 부르지 못해도 저장은 DB 트리거가 다시 검사한다.
   }
+}
+
+/**
+ * 저장이 끝난 글·댓글의 2차 AI 문맥 검사를 서버 함수에 맡긴다(fire-and-forget).
+ * 응답을 기다리지 않아 화면에는 바로 보이고, keepalive: true 로 페이지를 옮겨도 요청이 이어진다.
+ * 서버가 부적절하다고 판정하면 그 글을 숨기고(is_hidden=true) 차단 로그·관리자 메일을 남긴다.
+ */
+function scanPostSafety(board: SafetyScanBoard, id: string): void {
+  void (async () => {
+    try {
+      const { data } = await db.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+      await fetch(`${FN_URL}/moderation/scan-post`, {
+        method: 'POST',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          apikey: String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? ''),
+        },
+        body: JSON.stringify({ board, id }),
+      });
+    } catch {
+      // 백그라운드 검사 — 실패해도 글 등록과 화면 동작에는 영향이 없다.
+    }
+  })();
 }
 
 // ── 기준 자료 ────────────────────────────────────────────────────────────
@@ -1466,8 +1509,13 @@ export const api = {
       throw new ApiError(400, 'gratitude_too_long', tpl`한줄감사는 ${MAX_GRATITUDE}자까지 쓸 수 있어요.`);
     }
     await checkSafety('gratitude', [{ field: 'body', text }]);
-    const { error } = await db.from('gratitude_entries').insert({ user_id: user.id, body: text });
+    const { data: inserted, error } = await db
+      .from('gratitude_entries')
+      .insert({ user_id: user.id, body: text })
+      .select('id')
+      .single();
     if (error) fail(error, '한줄감사를 저장하지 못했어요.');
+    scanPostSafety('gratitude', (inserted as { id: string }).id);
     return gratitudeDay(user.id);
   },
 
@@ -1497,6 +1545,7 @@ export const api = {
       .eq('id', entryId)
       .eq('user_id', user.id);
     if (error) fail(error, '한줄감사를 고치지 못했어요.');
+    scanPostSafety('gratitude', entryId);
     return gratitudeDay(user.id);
   },
 
@@ -1551,7 +1600,9 @@ export const api = {
       .select('id')
       .single();
     if (error) fail(error, '묵상을 올리지 못했어요.');
-    return meditationDetail((data as { id: string }).id);
+    const newId = (data as { id: string }).id;
+    scanPostSafety('meditation', newId);
+    return meditationDetail(newId);
   },
 
   async updateMeditation(postId: string, input: MeditationInput): Promise<MeditationPostDetail> {
@@ -1580,6 +1631,7 @@ export const api = {
       })
       .eq('id', postId);
     if (error) fail(error, '묵상을 고치지 못했어요.');
+    scanPostSafety('meditation', postId);
     return meditationDetail(postId);
   },
 
@@ -1640,11 +1692,13 @@ export const api = {
       .select('id')
       .single();
     if (error) fail(error, '댓글을 남기지 못했어요.');
+    const newCommentId = (data as { id: string }).id;
+    scanPostSafety('meditation_comment', newCommentId);
     // 작성자를 가려서 돌려주는 창구(meditation_comment_feed)로 새 댓글을 다시 읽는다.
     const { data: row, error: readError } = await db
       .rpc('meditation_comment_feed', { p_post: postId })
       .select('*')
-      .eq('id', (data as { id: string }).id)
+      .eq('id', newCommentId)
       .maybeSingle();
     if (readError) fail(readError, '댓글을 불러오지 못했어요.');
     if (!row) throw new ApiError(404, 'comment_not_found', '댓글을 찾을 수 없어요.');
@@ -1685,7 +1739,9 @@ export const api = {
       .select('id')
       .single();
     if (error) fail(error, '기도 제목을 올리지 못했어요.');
-    return prayerOut(await prayerRow((data as { id: string }).id));
+    const newPrayerId = (data as { id: string }).id;
+    scanPostSafety('prayer', newPrayerId);
+    return prayerOut(await prayerRow(newPrayerId));
   },
 
   async updatePrayer(prayerId: string, input: PrayerInput): Promise<PrayerRequest> {
@@ -1708,6 +1764,7 @@ export const api = {
       })
       .eq('id', prayerId);
     if (error) fail(error, '기도 제목을 고치지 못했어요.');
+    scanPostSafety('prayer', prayerId);
     return prayerOut(await prayerRow(prayerId));
   },
 
@@ -1769,7 +1826,9 @@ export const api = {
       .select('id')
       .single();
     if (error) fail(error, '질문을 올리지 못했어요.');
-    return qnaQuestionOut(await qnaQuestionRow((data as { id: string }).id));
+    const newQuestionId = (data as { id: string }).id;
+    scanPostSafety('qna_question', newQuestionId);
+    return qnaQuestionOut(await qnaQuestionRow(newQuestionId));
   },
 
   async updateQuestion(questionId: string, input: QnaQuestionInput): Promise<QnaQuestion> {
@@ -1790,6 +1849,7 @@ export const api = {
       })
       .eq('id', questionId);
     if (error) fail(error, '질문을 고치지 못했어요.');
+    scanPostSafety('qna_question', questionId);
     return qnaQuestionOut(await qnaQuestionRow(questionId));
   },
 
@@ -1818,10 +1878,12 @@ export const api = {
       .select('id')
       .single();
     if (error) fail(error, '답변을 남기지 못했어요.');
+    const newAnswerId = (data as { id: string }).id;
+    scanPostSafety('qna_answer', newAnswerId);
     const { data: row, error: readError } = await db
       .rpc('qna_answer_feed', { p_question: questionId })
       .select('*')
-      .eq('id', (data as { id: string }).id)
+      .eq('id', newAnswerId)
       .maybeSingle();
     if (readError) fail(readError, '답변을 불러오지 못했어요.');
     return qnaAnswerOut(row as QnaAnswerRow);
@@ -3128,7 +3190,7 @@ export async function saveSafetyConfig(input: {
   return safetyConfigOut(data);
 }
 
-/** 차단 로그 — 최신 순, 관리자만. */
+/** 차단 로그 — 최신 순, 관리자만. AI 자동 숨김 기록은 target_id·auto_hidden·acknowledged 를 함께 준다. */
 export async function getSafetyLogs(limit = 100): Promise<SafetyLog[]> {
   const { data, error } = await db.rpc('safety_logs_list', { p_limit: limit });
   if (error) fail(error, '차단 기록을 불러오지 못했어요.');
@@ -3144,6 +3206,9 @@ export async function getSafetyLogs(limit = 100): Promise<SafetyLog[]> {
     matched: string | null;
     reason: string | null;
     excerpt: string | null;
+    target_id?: string | null;
+    auto_hidden?: boolean | null;
+    acknowledged?: boolean | null;
   };
   return ((data ?? []) as Row[]).map((row) => ({
     id: Number(row.id),
@@ -3157,7 +3222,31 @@ export async function getSafetyLogs(limit = 100): Promise<SafetyLog[]> {
     matched: row.matched ?? null,
     reason: row.reason ?? null,
     excerpt: row.excerpt ?? null,
+    target_id: row.target_id ?? null,
+    auto_hidden: row.auto_hidden === true,
+    acknowledged: row.acknowledged === true,
   }));
+}
+
+/** 관리자가 아직 확인하지 않은 AI 자동 숨김 알림 수 — 관리자 메뉴 배지에 쓴다(관리자만). */
+export async function getSafetyAlertCount(): Promise<number> {
+  const { data, error } = await db.rpc('safety_alert_count');
+  if (error) fail(error, '자동 숨김 알림을 불러오지 못했어요.');
+  return Number(data ?? 0);
+}
+
+/** AI 자동 숨김 알림 한 건을 확인 처리한다(관리자만). */
+export async function acknowledgeSafetyAlert(id: number): Promise<boolean> {
+  const { data, error } = await db.rpc('acknowledge_safety_alert', { p_id: id });
+  if (error) fail(error, '자동 숨김 알림을 확인 처리하지 못했어요.');
+  return Boolean(data);
+}
+
+/** AI 자동 숨김 알림을 모두 확인 처리한다(관리자만). 처리한 건수를 돌려준다. */
+export async function acknowledgeSafetyAlerts(): Promise<number> {
+  const { data, error } = await db.rpc('acknowledge_safety_alerts');
+  if (error) fail(error, '자동 숨김 알림을 확인 처리하지 못했어요.');
+  return Number(data ?? 0);
 }
 
 /** 차단 로그 한 건을 지운다(관리자만). */

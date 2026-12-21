@@ -7380,3 +7380,35 @@ html[data-theme="pink"] .reader-card {
   line-height: 1.5;
   word-break: break-word;
 }
+
+.safety-alert-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper-2);
+}
+
+.safety-alert-banner p {
+  margin: 4px 0 0;
+}
+
+.safety-auto-chip {
+  background: var(--danger-tint);
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.safety-log-ack {
+  font-size: 12px;
+}
+
+.safety-log-target {
+  margin: 6px 0 0;
+  line-height: 1.5;
+}

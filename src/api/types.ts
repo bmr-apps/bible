@@ -290,6 +290,12 @@ export interface SafetyLog {
   matched: string | null;
   reason: string | null;
   excerpt: string | null;
+  /** AI 가 자동 숨김 처리한 글·댓글의 id(저장 전에 막힌 시도는 null). */
+  target_id: string | null;
+  /** AI 문맥 검사로 글을 자동 숨김(is_hidden=true) 처리한 기록인지. */
+  auto_hidden: boolean;
+  /** 관리자가 자동 숨김 알림을 확인했는지. */
+  acknowledged: boolean;
 }
 
 export interface UserCard extends PublicUser {

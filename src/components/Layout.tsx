@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { api, getNavConfig } from "../api/client";
+import { api, getNavConfig, getSafetyAlertCount } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { useAdminMode } from "../auth/AdminModeContext";
 import { SettingsDialog } from "./SettingsDialog";
@@ -124,6 +124,8 @@ export function Layout() {
     }
   }, []);
   const [unread, setUnread] = useState(0);
+  // 관리자에게만 보이는 '미확인 AI 자동 숨김' 알림 수 — 관리자 메뉴 배지에 쓴다.
+  const [adminAlerts, setAdminAlerts] = useState(0);
   // 메뉴 순서·숨김 — DB(bible.app_config)에 저장된 값을 모든 사용자가 함께 쓴다.
   const [navConfig, setNavConfig] = useState<NavConfig | null>(null);
   const [badges, setBadges] = useState({ meditation: 0, following: 0, gratitude: 0, goal: 0, prayer: 0, qna: 0 });
@@ -321,6 +323,26 @@ export function Layout() {
     };
   }, [location.pathname, loadBadges]);
 
+  // 관리자 메뉴 배지 — 미확인 AI 자동 숨김 알림 수(관리자만). 패널에서 확인 처리하면 bmr:safety-alerts 로 바로 새로 읽는다.
+  useEffect(() => {
+    if (admin !== true) {
+      setAdminAlerts(0);
+      return;
+    }
+    const loadAlerts = () => {
+      void getSafetyAlertCount()
+        .then(setAdminAlerts)
+        .catch(() => {});
+    };
+    loadAlerts();
+    window.addEventListener("bmr:safety-alerts", loadAlerts);
+    const timer = window.setInterval(loadAlerts, 60_000);
+    return () => {
+      window.removeEventListener("bmr:safety-alerts", loadAlerts);
+      window.clearInterval(timer);
+    };
+  }, [admin]);
+
   // 매일 성경읽기 리마인더 — 앱을 열어 둔 동안, 하루 한 번.
   useEffect(() => {
     if (!notify.reminder) return;
@@ -390,6 +412,7 @@ export function Layout() {
     if (to === ROUTES.goal) return notify.goal ? badges.goal : 0;
     if (to === ROUTES.prayer) return notify.prayer ? badges.prayer : 0;
     if (to === ROUTES.qna) return notify.qna ? badges.qna : 0;
+    if (to === ROUTES.admin) return adminAlerts;
     return 0;
   };
   const badgeText = (count: number) => (count > 99 ? "99+" : String(count));

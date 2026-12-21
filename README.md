@@ -324,9 +324,12 @@ const r = await fetch(`${FN_URL}/documents?collection=notice`, { headers: sessio
 
 - **1차 금칙어·우회 패턴 필터**는 DB 트리거(`bible.safety_guard`)가 글·댓글·채팅·메시지·목표 제목·닉네임을 저장하기 전에 직접 검사합니다(`supabase/migrations/20261221190000_safety_filter.sql`). 걸리면 SQLSTATE `BB001` 로 막고, 앱은 "공동체 분위기에 맞지 않는 표현이 포함되어 등록할 수 없어요." 안내를 보여 줍니다.
 - 정규화(`bible.safety_normalize`, `supabase/migrations/20261221203000_safety_word_boundary_fix.sql`)는 어절별로 숫자·특수문자를 지운 뒤 **연속된 1글자 한글/자모 어절(`시 발`, `시 1 발`, `ㅅ ㅂ`)만 이어 붙이고**, 2글자 이상 어절 사이의 공백은 남깁니다. 그래서 `"다시 발견"`·`"도시 발전"`·`"상처 박히다"` 같은 정상 문장은 막히지 않으면서 `시1발`·`씨*발` 같은 우회는 그대로 차단됩니다. `bible-fn` 도 같은 DB 함수(`bible.safety_rule_check`)를 부르므로 규칙이 하나입니다.
-- **2차 AI 문맥 검사**는 서버 함수 `bible-fn` 의 `POST /moderation/check` 가 합니다. 글을 저장하기 전에 앱이 먼저 부르고, 차단 로그는 이때 `bible.safety_logs` 에 남습니다. `lib/safety.ts` 가 `lib/hub.ts` 의 `askHubAi`(`hub-ai`, `response_mime_type: 'application/json'`)를 우선 불러 판정 JSON 을 읽습니다.
+- **2차 AI 문맥 검사**는 서버 함수 `bible-fn` 이 합니다. `lib/safety.ts` 가 `lib/hub.ts` 의 `askHubAi`(`hub-ai`, `response_mime_type: 'application/json'`)를 우선 불러 판정 JSON 을 읽습니다.
+  - **게시판 글·댓글 6종**(`meditation`·`meditation_comment`·`prayer`·`qna_question`·`qna_answer`·`gratitude`)은 저장 전에 `POST /moderation/check` 를 `mode: 'primary_only'` 로 불러 **1차 금칙어만** 보고 바로 저장합니다. 저장 뒤 앱이 `POST /moderation/scan-post` `{ board, id }` 를 `keepalive: true` 로 보내면(기다리지 않음), 서버가 DB 에서 본인 글인지 확인하고 2차 AI 문맥 검사를 돌립니다. 부적절하면(`!verdict.allow`) 그 글의 `is_hidden` 을 `true` 로 숨기고 `bible.safety_logs`(`source='ai'`, `auto_hidden=true`, `target_id`)에 남기며 `baro@bmrschool.org` 로 `sendHubMail` 알림을 보냅니다(메일 실패가 숨김을 되돌리지 않음). 관리자 화면에는 미확인 자동 숨김 배지(`safety_alert_count`)와 차단 로그의 **자동 숨김 · 미확인** 표시가 붙습니다(`supabase/migrations/20261221223000_async_ai_scan_auto_hide.sql`).
+  - **채팅·쪽지·닉네임·목표 제목·초대 메시지**(`goal_message`·`message`·`profile`·`goal`·`goal_invitation`)는 지금처럼 저장 전에 `POST /moderation/check` 로 1·2차를 함께 검사하고 차단하면 저장하지 않습니다.
+  - 차단 로그는 저장 전에 막힌 시도(`source='rule'` 또는 동기 `ai`)에도 남고, 비동기 자동 숨김은 `auto_hidden=true`·`acknowledged` 로 구분합니다.
 - AI 연결은 함수 비밀값 `BIBLE_AI_TOKEN`(허브 🤖 앱 AI 토큰)이 우선이고, 없으면 메일 토큰 `BIBLE_MAIL_TOKEN` 도 hub-ai 신분으로 씁니다. 허브 토큰이 없을 때는 `BIBLE_OPENAI_API_KEY`(OpenAI `gpt-4o-mini`) · `BIBLE_GEMINI_API_KEY`(Gemini Flash)를 대신 씁니다. 아무것도 없으면 AI 검사는 건너뛰고 1차 필터만 동작합니다(글 등록은 막지 않음).
-- 설정과 차단 로그는 앱의 `/admin` → **[금칙어 · 안전 필터]** 에서 관리합니다. 연결 상태는 `GET /moderation/status` 가 `{ hub_ai, openai, gemini, provider }` 로 토큰·키 값 없이 여부만 알려 줍니다.
+- 설정과 차단 로그는 앱의 `/admin` → **[금칙어 · 안전 필터]** 에서 관리합니다. 연결 상태는 `GET /moderation/status` 가 `{ hub_ai, openai, gemini, provider }` 로 토큰·키 값 없이 여부만 알려 줍니다. AI 자동 숨김은 차단 로그에 **자동 숨김** 표시와 게시판 바로가기가 붙고, 관리자 메뉴 배지에 미확인 건수가 보입니다(`GET`/`POST` 없이 RPC `safety_alert_count`·`acknowledge_safety_alert`·`acknowledge_safety_alerts`).
 
 ### 허브 도우미 (`lib/hub.ts`) — 메일·AI·그룹을 한 줄로
 

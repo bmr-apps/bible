@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
+  acknowledgeSafetyAlert,
+  acknowledgeSafetyAlerts,
   ApiError,
   clearSafetyLogs,
   deleteSafetyLog,
@@ -10,6 +13,7 @@ import {
 } from "../api/client";
 import type { SafetyConfig, SafetyLog, SafetyServerStatus } from "../api/types";
 import { bi } from "../lib/i18n";
+import { ROUTES } from "../lib/routes";
 import { useToast } from "./Toast";
 
 /**
@@ -79,6 +83,24 @@ function boardLabel(board: string): string {
   return label ? bi(label.ko, label.en) : board;
 }
 
+/** 자동 숨김된 글을 볼 수 있는 게시판 화면 주소(관리자에게는 숨긴 글도 보인다). */
+function boardPath(board: string): string {
+  switch (board) {
+    case "meditation":
+    case "meditation_comment":
+      return ROUTES.meditation;
+    case "prayer":
+      return ROUTES.prayer;
+    case "qna_question":
+    case "qna_answer":
+      return ROUTES.qna;
+    case "gratitude":
+      return ROUTES.gratitude;
+    default:
+      return ROUTES.admin;
+  }
+}
+
 function categoryLabel(category: string): string {
   const label = CATEGORY_LABELS[category];
   return label ? bi(label.ko, label.en) : category;
@@ -104,6 +126,11 @@ export function AdminSafetyPanel() {
   const [logBusyId, setLogBusyId] = useState<number | null>(null);
   const [clearBusy, setClearBusy] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [ackBusy, setAckBusy] = useState(false);
+  const unackAutoHidden = useMemo(
+    () => logs.filter((log) => log.auto_hidden && !log.acknowledged).length,
+    [logs],
+  );
 
   const applyConfig = (config: SafetyConfig) => {
     setSaved(config);
@@ -238,6 +265,7 @@ export function AdminSafetyPanel() {
     try {
       await deleteSafetyLog(id);
       setLogs((current) => current.filter((item) => item.id !== id));
+      window.dispatchEvent(new CustomEvent("bmr:safety-alerts"));
     } catch (caught) {
       showToast(
         caught instanceof ApiError
@@ -250,6 +278,49 @@ export function AdminSafetyPanel() {
     }
   };
 
+  const ackLog = async (id: number) => {
+    if (logBusyId !== null) return;
+    setLogBusyId(id);
+    try {
+      await acknowledgeSafetyAlert(id);
+      setLogs((current) => current.map((item) => (item.id === id ? { ...item, acknowledged: true } : item)));
+      window.dispatchEvent(new CustomEvent("bmr:safety-alerts"));
+    } catch (caught) {
+      showToast(
+        caught instanceof ApiError
+          ? caught.message
+          : bi("자동 숨김 알림을 확인 처리하지 못했어요.", "Couldn't mark the auto-hide alert as reviewed."),
+        { tone: "error" },
+      );
+    } finally {
+      setLogBusyId(null);
+    }
+  };
+
+  const ackAllLogs = async () => {
+    if (ackBusy) return;
+    setAckBusy(true);
+    try {
+      const count = await acknowledgeSafetyAlerts();
+      setLogs((current) => current.map((item) => (item.auto_hidden ? { ...item, acknowledged: true } : item)));
+      window.dispatchEvent(new CustomEvent("bmr:safety-alerts"));
+      showToast(
+        count > 0
+          ? bi(`자동 숨김 알림 ${count}건을 확인 처리했어요.`, `Marked ${count} auto-hide alerts as reviewed.`)
+          : bi("확인할 자동 숨김 알림이 없었어요.", "There were no auto-hide alerts to review."),
+      );
+    } catch (caught) {
+      showToast(
+        caught instanceof ApiError
+          ? caught.message
+          : bi("자동 숨김 알림을 확인 처리하지 못했어요.", "Couldn't mark the auto-hide alerts as reviewed."),
+        { tone: "error" },
+      );
+    } finally {
+      setAckBusy(false);
+    }
+  };
+
   const clearLogs = async () => {
     if (clearBusy) return;
     setClearBusy(true);
@@ -257,6 +328,7 @@ export function AdminSafetyPanel() {
       const count = await clearSafetyLogs();
       setLogs([]);
       setConfirmClear(false);
+      window.dispatchEvent(new CustomEvent("bmr:safety-alerts"));
       showToast(
         count > 0
           ? bi(`차단 기록 ${count}건을 모두 지웠어요.`, `Deleted all ${count} block log entries.`)
@@ -295,8 +367,8 @@ export function AdminSafetyPanel() {
           <h2>{bi("금칙어 · 안전 필터", "Profanity & AI safety filter")}</h2>
           <p className="muted small">
             {bi(
-              "글이 저장되기 전에 1차 금칙어·우회 패턴을 걸러 내고, AI가 연결되어 있으면(학교 공용 AI hub-ai 또는 OpenAI·Gemini 키) 2차 문맥 검사까지 해요.",
-              "Filters profanity and disguised patterns before saving, then runs an AI context check when AI is connected (school shared AI hub-ai, or an OpenAI/Gemini key).",
+              "글이 저장되기 전에 1차 금칙어·우회 패턴을 걸러 내고, AI가 연결되어 있으면(학교 공용 AI hub-ai 또는 OpenAI·Gemini 키) 2차 문맥 검사까지 해요. 게시판 글·댓글 6종은 1차만 저장 전에 보고 저장 뒤 AI가 이어서 검사하며, 부적절하면 자동으로 숨기고 관리자에게 알려요(채팅·쪽지·닉네임·목표 제목·초대는 저장 전에 함께 검사).",
+              "Filters profanity and disguised patterns before saving, then runs an AI context check when AI is connected (school shared AI hub-ai, or an OpenAI/Gemini key). Posts and comments on the six boards are saved after the rule check only; AI then checks them in the background, hides inappropriate ones automatically, and alerts the admin (chat, messages, nicknames, goal titles and invitations are still checked fully before saving).",
             )}
           </p>
         </div>
@@ -510,6 +582,32 @@ export function AdminSafetyPanel() {
             </div>
           </div>
 
+          {unackAutoHidden > 0 && (
+            <div className="safety-alert-banner" role="status">
+              <div>
+                <strong>
+                  {bi(`🤖 AI 자동 숨김 미확인 ${unackAutoHidden}건`, `🤖 ${unackAutoHidden} unreviewed AI auto-hides`)}
+                </strong>
+                <p className="muted small">
+                  {bi(
+                    "AI가 부적절하다고 판정해 자동으로 숨긴 글·댓글이 있어요. 아래 기록에서 해당 게시판으로 가 숨김을 풀거나 삭제할 수 있어요.",
+                    "AI judged these posts or comments inappropriate and hid them automatically. Open the board from the log below to restore or delete them.",
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={() => void ackAllLogs()}
+                disabled={ackBusy}
+              >
+                {ackBusy
+                  ? bi("처리하는 중…", "Marking…")
+                  : bi("모두 확인 처리", "Mark all reviewed")}
+              </button>
+            </div>
+          )}
+
           {logsLoading ? (
             <p className="muted">{bi("차단 기록을 불러오는 중…", "Loading the block log…")}</p>
           ) : logs.length === 0 ? (
@@ -522,10 +620,27 @@ export function AdminSafetyPanel() {
                     <strong>{log.user_name || bi("알 수 없음", "Unknown")}</strong>
                     <span className="chip subtle">{boardLabel(log.board)}</span>
                     <span className="chip subtle">{log.source === "ai" ? "AI" : bi("금칙어", "Rule")}</span>
+                    {log.auto_hidden && (
+                      <span className="chip safety-auto-chip">
+                        {log.acknowledged
+                          ? bi("자동 숨김", "Auto-hidden")
+                          : bi("자동 숨김 · 미확인", "Auto-hidden · New")}
+                      </span>
+                    )}
                     <span className="chip subtle">{categoryLabel(log.category)}</span>
                     <time className="muted small safety-log-time" dateTime={log.created_at}>
                       {formatLogTime(log.created_at)}
                     </time>
+                    {log.auto_hidden && !log.acknowledged && (
+                      <button
+                        type="button"
+                        className="text-btn safety-log-ack"
+                        onClick={() => void ackLog(log.id)}
+                        disabled={logBusyId === log.id}
+                      >
+                        {bi("확인", "Mark reviewed")}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="icon-btn safety-log-delete"
@@ -544,6 +659,14 @@ export function AdminSafetyPanel() {
                     {log.field ? ` (${log.field})` : ""}
                   </p>
                   {log.excerpt && <p className="safety-log-excerpt">“{log.excerpt}”</p>}
+                  {log.auto_hidden && log.target_id && (
+                    <p className="safety-log-target">
+                      <Link className="text-btn" to={boardPath(log.board)}>
+                        {bi("게시판에서 이 글 보기 · 숨김 풀기 / 삭제", "View this post on the board · restore or delete")}
+                      </Link>
+                      <span className="muted small"> · {bi("관리자 모드에서 숨김 배지가 보여요", "Shown with a hidden badge in admin mode")}</span>
+                    </p>
+                  )}
                 </li>
               ))}
             </ul>

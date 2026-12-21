@@ -409,10 +409,6 @@ export function ReadPage() {
                         : ""}
                   </p>
                 )}
-                <p className="muted small">
-                  본문은 원문을 고치지 않고 그대로 보여 드립니다. 절 번호는 읽기 편하도록 붙인
-                  표시예요.
-                </p>
               </footer>
             </>
           )}

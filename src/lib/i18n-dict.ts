@@ -280,8 +280,6 @@ export const DICT: Record<string, string> = {
   "본문은 아직 준비 중이에요": "This text isn't ready yet",
   "화면 구성과 읽기 기록은 그대로 쓸 수 있어요. 본문 공급이 연결되면 이 자리에 본문이 표시됩니다.":
     "You can still use the screen and your reading records. The text will appear here once it is available.",
-  "본문은 원문을 고치지 않고 그대로 보여 드립니다. 절 번호는 읽기 편하도록 붙인 표시예요.":
-    "The text is shown exactly as published. Verse numbers are added for easier reading.",
   "· 저작권 만료(퍼블릭 도메인)": "· Public domain",
   "· 사용 허가": "· Used by permission",
   "읽기표 보기 →": "View reading log →",

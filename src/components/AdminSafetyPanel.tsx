@@ -45,9 +45,26 @@ const CATEGORY_LABELS: Record<string, { ko: string; en: string }> = {
   spam: { ko: "도배·장난", en: "Spam" },
 };
 
-/** 서버(bible.safety_normalize)와 같은 규칙 — 소문자로 만들고 한글·영문만 남긴다. */
+/** 서버(bible.safety_normalize)와 같은 규칙 — 어절별로 한글·영문만 남기고,
+ *  연속된 1글자 한글/자모 어절만 이어 붙인다(2글자 이상 어절 사이 공백은 유지). */
 function normalizeWord(value: string): string {
-  return value.toLowerCase().replace(/[^가-힣ㄱ-ㅎㅏ-ㅣa-z]/g, "");
+  const parts: string[] = [];
+  let pending = "";
+  for (const raw of value.toLowerCase().split(/\s+/)) {
+    const tok = raw.replace(/[^가-힣ㄱ-ㅎㅏ-ㅣa-z]/g, "");
+    if (!tok) continue;
+    if (tok.length === 1 && /^[가-힣ㄱ-ㅎㅏ-ㅣ]$/.test(tok)) {
+      pending += tok;
+    } else {
+      if (pending) {
+        parts.push(pending);
+        pending = "";
+      }
+      parts.push(tok);
+    }
+  }
+  if (pending) parts.push(pending);
+  return parts.join(" ");
 }
 
 function formatLogTime(iso: string): string {
@@ -375,8 +392,8 @@ export function AdminSafetyPanel() {
             )}
             <p className="settings-note">
               {bi(
-                "공백·숫자·특수문자를 끼워 넣은 우회(시1발, 씨*발, ㅅ.ㅂ)는 자동으로 펴서 검사해요. 정상 단어(시발점, 십팔 등)는 예외로 지켜요.",
-                "Spaces, digits and symbols inserted to dodge the filter (시1발, 씨*발, ㅅ.ㅂ) are normalized before checking. Normal words such as 시발점 and 십팔 are protected.",
+                "공백·숫자·특수문자를 끼워 넣은 우회(시1발, 시 발, 씨*발, ㅅ.ㅂ)는 자동으로 펴서 검사해요. 정상 단어 사이의 띄어쓰기(다시 발견)는 그대로 둬서 오탐을 막고, 정상 단어(시발점, 십팔 등)는 예외로 지켜요.",
+                "Spaces, digits and symbols inserted to dodge the filter (시1발, 시 발, 씨*발, ㅅ.ㅂ) are normalized before checking, while normal word breaks (다시 발견) are kept to avoid false positives. Normal words such as 시발점 and 십팔 are protected.",
               )}
             </p>
           </div>

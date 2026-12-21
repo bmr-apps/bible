@@ -132,6 +132,7 @@ Deno.serve(async (req) => {
       const cfg = await loadSafetyConfig();
       if (cfg.primary_enabled !== false) {
         for (const it of items) {
+          // 1차 검사 규칙(어절 경계 정규화 포함)은 DB 함수 한 곳에만 둔다 — 여기서 다시 구현하지 않는다.
           const [row] = await db`select bible.safety_rule_check(${it.text}) as r`;
           const res = ((row?.r ?? {}) as { blocked?: boolean; matched?: string; category?: string; reason?: string });
           if (res.blocked) {

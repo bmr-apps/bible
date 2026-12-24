@@ -55,10 +55,11 @@ export function ReadPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  // 본문 역본 — 한국어(개역개정) / 영어(World English Bible). 고른 값은 이 브라우저에 기억해 둔다.
-  const [bibleLang, setBibleLang] = useState<BibleLang>(() =>
-    local.get("reader.bible") === "en" ? "en" : "ko",
-  );
+  // 본문 역본 — 개역개정 / 새번역 / 영어(World English Bible). 고른 값은 이 브라우저에 기억해 둔다.
+  const [bibleLang, setBibleLang] = useState<BibleLang>(() => {
+    const saved = local.get("reader.bible");
+    return saved === "en" || saved === "saenew" ? saved : "ko";
+  });
   const chooseBibleLang = (next: BibleLang) => {
     local.set("reader.bible", next);
     setBibleLang(next);
@@ -72,8 +73,8 @@ export function ReadPage() {
     if (bibleLang === "en") return BOOKS.find((item) => item.id === book.id)?.name_en ?? book.name_ko;
     return book.name_ko;
   };
-  /** 본문이 개역개정이면 상단 선택 칸도 한글 — 영어 화면이어도 마찬가지. */
-  const pickerKorean = bibleLang === "ko";
+  /** 본문이 한국어 역본(개역개정·새번역)이면 상단 선택 칸도 한글 — 영어 화면이어도 마찬가지. */
+  const pickerKorean = bibleLang !== "en";
 
   const fallback = me?.progress.next_chapter;
   const bookId = params.bookId ?? fallback?.book_id ?? "gen";
@@ -278,7 +279,12 @@ export function ReadPage() {
         <div className="reader-top">
           <div>
             <p className="reader-label">
-              {content?.translation.name ?? bi("성경전서 개역개정", "Korean Revised Version")} ·{" "}
+              {content?.translation.name ??
+                (bibleLang === "en"
+                  ? "World English Bible (WEB)"
+                  : bibleLang === "saenew"
+                    ? "성경전서 새번역"
+                    : bi("성경전서 개역개정", "Korean Revised Version"))} ·{" "}
               {bi(
                 currentBook?.testament === "new" ? "신약" : "구약",
                 currentBook?.testament === "new" ? "New Testament" : "Old Testament",
@@ -293,10 +299,12 @@ export function ReadPage() {
             </h2>
           </div>
           <div className="reader-nav">
+            {/* 역본 이름은 화면 언어가 아니라 본문 역본을 따른다 — 영어 화면에서도 한국어 역본 이름은 한글로 둔다. */}
             <div
               className="seg version-seg"
               role="group"
               aria-label={bi("본문 역본", "Bible version")}
+              data-no-i18n=""
             >
               <button
                 type="button"
@@ -305,6 +313,14 @@ export function ReadPage() {
                 onClick={() => chooseBibleLang("ko")}
               >
                 개역개정
+              </button>
+              <button
+                type="button"
+                className={`seg-btn${bibleLang === "saenew" ? " active" : ""}`}
+                aria-pressed={bibleLang === "saenew"}
+                onClick={() => chooseBibleLang("saenew")}
+              >
+                새번역
               </button>
               <button
                 type="button"

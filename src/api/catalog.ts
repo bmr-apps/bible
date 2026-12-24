@@ -94,6 +94,15 @@ export const TRANSLATION = {
   copyright: '성경전서 개역개정 · 저작권 (재)대한성서공회',
 };
 
+/** 새번역 — (재)대한성서공회가 2026-12-24 별무리학교 무료 웹앱 안 사용을 허가했다. */
+export const TRANSLATION_SAENEW = {
+  code: 'saenew',
+  name: '성경전서 새번역',
+  source: '(재)대한성서공회',
+  rights_status: 'approved',
+  copyright: '성경전서 새번역 ⓒ (재)대한성서공회',
+};
+
 /** 영문 역본 — 세계영어성경(World English Bible). 퍼블릭 도메인이라 저작권 문제가 없다. */
 export const TRANSLATION_EN = {
   code: 'web',
@@ -103,5 +112,12 @@ export const TRANSLATION_EN = {
   copyright: 'World English Bible (WEB) · Public Domain',
 };
 
-/** 본문 언어 — 한국어(개역개정) / 영어(WEB). */
-export type BibleLang = 'ko' | 'en';
+/** 본문 언어 — 한국어 개역개정 · 한국어 새번역 · 영어(WEB). */
+export type BibleLang = 'ko' | 'saenew' | 'en';
+
+/** 역본 코드별 표기 정보. */
+export const TRANSLATIONS: Record<BibleLang, typeof TRANSLATION> = {
+  ko: TRANSLATION,
+  saenew: TRANSLATION_SAENEW,
+  en: TRANSLATION_EN,
+};

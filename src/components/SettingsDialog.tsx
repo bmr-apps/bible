@@ -562,8 +562,8 @@ export function SettingsDialog({
               </div>
             </dl>
             <p className="settings-note">
-              성경 본문: 성경전서 개역개정 · 저작권 (재)대한성서공회. 별무리학교 안에서만 쓰는
-              앱이에요.
+              성경 본문: 성경전서 개역개정 · 저작권 (재)대한성서공회, 성경전서 새번역 ⓒ
+              (재)대한성서공회. 별무리학교 안에서만 쓰는 앱이에요.
             </p>
             <div className="settings-row">
               <button type="button" className="text-btn" onClick={resetSettings}>

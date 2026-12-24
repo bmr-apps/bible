@@ -1581,7 +1581,7 @@ html[data-theme="dark"] .brand-mark {
   margin-left: 6px;
 }
 
-/* 본문 역본 전환 — 개역개정 / English */
+/* 본문 역본 전환 — 개역개정 / 새번역 / English */
 .version-seg {
   margin-right: 4px;
 }
@@ -1589,6 +1589,18 @@ html[data-theme="dark"] .brand-mark {
 .version-seg .seg-btn {
   padding: 5px 11px;
   font-size: 11.5px;
+}
+
+/* 390px쯤의 좁은 화면에서도 역본 3개·장 이동·글자 크기가 한 줄에 들어가게 버튼을 조금 좁힌다. */
+@media (max-width: 480px) {
+  .version-seg .seg-btn {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+
+  .reader-nav {
+    gap: 5px;
+  }
 }
 
 .reader-body {

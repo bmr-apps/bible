@@ -1,7 +1,7 @@
 // BMR APPS(Supabase 공용 프로젝트, bible 스키마)에서 직접 읽고 쓴다.
 // 화면 코드는 예전 REST API 때와 같은 api.* 모양을 그대로 쓴다 — 안쪽만 supabase-js 로 바뀌었다.
 import { supabase, FN_URL } from '../supabase.js';
-import { BOOKS, TOTAL_CHAPTERS, TRANSLATION, TRANSLATION_EN, type BibleLang, type BookMeta } from './catalog';
+import { BOOKS, TOTAL_CHAPTERS, TRANSLATION, TRANSLATION_EN, TRANSLATION_SAENEW, type BibleLang, type BookMeta } from './catalog';
 import { normalizeScopeInput, resolveScope, scopeMetrics, type ScopeSpec } from './scope';
 import { APP_VERSION } from '../lib/settings';
 import { DEFAULT_SITE_DISPLAY, normalizeSiteDisplay, type SiteDisplayConfig } from '../lib/site-display';
@@ -536,12 +536,13 @@ function cardOf(
 
 const contentCache = new Map<string, { chapters: { verse: number; text: string; label?: string }[][] }>();
 
-/** 본문 파일 — 한국어는 bible/NN.json, 영어(WEB)는 bible/web/NN.json 에 있다. */
+/** 본문 파일 — 개역개정은 bible/NN.json, 새번역은 bible/saenew/NN.json, 영어(WEB)는 bible/web/NN.json 에 있다. */
 async function loadBookContent(order: number, lang: BibleLang = 'ko') {
-  const key = `${lang === 'en' ? 'web/' : ''}${String(order).padStart(2, '0')}`;
+  const dir = lang === 'en' ? 'bible/web' : lang === 'saenew' ? 'bible/saenew' : 'bible';
+  const key = `${dir}/${String(order).padStart(2, '0')}`;
   const cached = contentCache.get(key);
   if (cached) return cached;
-  const url = `${import.meta.env.BASE_URL}${lang === 'en' ? 'bible/web' : 'bible'}/${String(order).padStart(2, '0')}.json`;
+  const url = `${import.meta.env.BASE_URL}${dir}/${String(order).padStart(2, '0')}.json`;
   const response = await fetch(url);
   if (!response.ok) throw new ApiError(502, 'content_unavailable', '본문을 불러오지 못했어요.');
   const data = (await response.json()) as { chapters: { verse: number; text: string; label?: string }[][] };
@@ -713,7 +714,7 @@ export const api = {
     const rows = await myCompletions();
     const done = groupByBook(rows).get(meta.id) ?? new Set<number>();
     const book = bookOut(meta, done);
-    const translation = lang === 'en' ? TRANSLATION_EN : TRANSLATION;
+    const translation = lang === 'en' ? TRANSLATION_EN : lang === 'saenew' ? TRANSLATION_SAENEW : TRANSLATION;
     try {
       const content = await loadBookContent(meta.canonical_order, lang);
       const verses = content.chapters[chapterNumber - 1] ?? [];

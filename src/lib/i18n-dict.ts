@@ -87,9 +87,12 @@ export const DICT: Record<string, string> = {
 
   // ── 역본 표기 ────────────────────────────────────────────
   "성경전서 개역개정": "Korean Revised Version",
+  "성경전서 새번역": "New Korean Standard Version",
   "(재)대한성서공회": "Korean Bible Society",
   "성경전서 개역개정 · 저작권 (재)대한성서공회":
     "Korean Revised Version · © Korean Bible Society",
+  "성경전서 새번역 ⓒ (재)대한성서공회":
+    "New Korean Standard Version · © Korean Bible Society",
   "본문:": "Text:",
 
   // ── 설정 창 ──────────────────────────────────────────────
@@ -152,8 +155,8 @@ export const DICT: Record<string, string> = {
   "이름": "Name",
   "설정 안 함(성명으로 표시)": "Not set (name is shown)",
   "앱 버전": "App version",
-  "성경 본문: 성경전서 개역개정 · 저작권 (재)대한성서공회. 별무리학교 안에서만 쓰는 앱이에요.":
-    "Bible text: Korean Revised Version · © Korean Bible Society. For use inside BMR School.",
+  "성경 본문: 성경전서 개역개정 · 저작권 (재)대한성서공회, 성경전서 새번역 ⓒ (재)대한성서공회. 별무리학교 안에서만 쓰는 앱이에요.":
+    "Bible text: Korean Revised Version · © Korean Bible Society; New Korean Standard Version · © Korean Bible Society. For use inside BMR School.",
   "설정 기본값으로": "Reset settings",
 
   // ── 테마 이름·설명 ────────────────────────────────────────

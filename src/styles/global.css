@@ -1650,7 +1650,7 @@ html[data-theme="dark"] .brand-mark {
 
 .verse {
   margin-bottom: 0.5em;
-  text-align: justify;
+  text-align: left;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
@@ -5075,7 +5075,7 @@ html[data-theme="sea"] :is(.page-copy, .eyebrow) {
   line-height: 1.8;
   color: var(--ink);
   word-break: keep-all;
-  text-align: justify;
+  text-align: left;
 }
 
 .welcome-preview-num {

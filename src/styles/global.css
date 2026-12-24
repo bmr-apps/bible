@@ -1623,8 +1623,8 @@ html[data-theme="dark"] .brand-mark {
 }
 
 .reader-body {
-  /* 본문 글 좌우 여백은 카드 안에서만 좁게 — 22px의 절반(11px). */
-  padding: 20px 11px;
+  /* 왼쪽은 절 번호 칸이 만드는 여백만큼 오른쪽을 조금 넓혀 좌우가 고르게 보이게 한다. */
+  padding: 20px 24px 20px 11px;
   min-height: 260px;
 }
 
@@ -1641,7 +1641,7 @@ html[data-theme="dark"] .brand-mark {
    한 줄이 지나치게 길어 읽기 힘들지 않도록 폭은 52em(본문 보통 크기에서 한글 약 50자)에서 멈춘다. */
 @media (min-width: 1021px) {
   .reader-body {
-    padding: 26px 15px 28px;
+    padding: 26px 28px 28px 15px;
   }
 
   .verses {
@@ -1651,11 +1651,11 @@ html[data-theme="dark"] .brand-mark {
 
 /* 절 번호(왼쪽 칸)와 본문(오른쪽 칸)을 격자로 나눈다. 첫 줄은 본문 첫 글자와 나란히,
    줄이 넘어가도 다음 줄은 늘 본문 첫 글자 밑에서 시작한다(내어쓰기).
-   칸 폭은 3자리 절 번호(119)와 합절 라벨(34-35)이 들어갈 만큼 잡고,
+   칸 폭은 2자리 절 번호(18)와 3자리(119)가 들어갈 만큼 잡고, 합절 라벨(34-35)은 왼쪽 여백으로 조금 넘쳐 들어간다.
    글자 크기 설정(16~24px)을 따라가도록 em 으로 둔다. */
 .verse {
   display: grid;
-  grid-template-columns: 1.9em minmax(0, 1fr);
+  grid-template-columns: 1.35em minmax(0, 1fr);
   column-gap: 0.3em;
   align-items: baseline;
   margin-bottom: 0.5em;
@@ -2506,7 +2506,7 @@ html[data-theme="dark"] .brand-mark {
   }
 
   .reader-body {
-    padding: 16px 8px 18px;
+    padding: 16px 20px 18px 8px;
   }
 
   .reader-actions {

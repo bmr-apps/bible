@@ -1623,7 +1623,8 @@ html[data-theme="dark"] .brand-mark {
 }
 
 .reader-body {
-  padding: 20px 22px;
+  /* 본문 글 좌우 여백은 카드 안에서만 좁게 — 22px의 절반(11px). */
+  padding: 20px 11px;
   min-height: 260px;
 }
 
@@ -1640,7 +1641,7 @@ html[data-theme="dark"] .brand-mark {
    한 줄이 지나치게 길어 읽기 힘들지 않도록 폭은 52em(본문 보통 크기에서 한글 약 50자)에서 멈춘다. */
 @media (min-width: 1021px) {
   .reader-body {
-    padding: 26px 30px 28px;
+    padding: 26px 15px 28px;
   }
 
   .verses {
@@ -2505,7 +2506,7 @@ html[data-theme="dark"] .brand-mark {
   }
 
   .reader-body {
-    padding: 16px 16px 18px;
+    padding: 16px 8px 18px;
   }
 
   .reader-actions {

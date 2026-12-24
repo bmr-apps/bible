@@ -1593,13 +1593,32 @@ html[data-theme="dark"] .brand-mark {
 
 /* 390px쯤의 좁은 화면에서도 역본 3개·장 이동·글자 크기가 한 줄에 들어가게 버튼을 조금 좁힌다. */
 @media (max-width: 480px) {
+  .version-seg {
+    margin-right: 0;
+  }
+
   .version-seg .seg-btn {
     padding: 5px 8px;
     font-size: 11px;
   }
 
   .reader-nav {
-    gap: 5px;
+    gap: 4px;
+  }
+
+  .font-controls {
+    margin-left: 0;
+    gap: 3px;
+  }
+}
+
+@media (max-width: 380px) {
+  .version-seg .seg-btn {
+    padding: 5px 5px;
+  }
+
+  .reader-nav {
+    gap: 3px;
   }
 }
 

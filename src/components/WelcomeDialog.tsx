@@ -212,7 +212,7 @@ export function WelcomeDialog({ open, onDone }: { open: boolean; onDone: () => v
               <span className="welcome-preview-num" aria-hidden="true">
                 {PREVIEW.number}
               </span>
-              {PREVIEW.text}
+              <span className="welcome-preview-text">{PREVIEW.text}</span>
             </p>
           </div>
           <p className="welcome-preview-meta">

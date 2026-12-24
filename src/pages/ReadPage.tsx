@@ -407,7 +407,7 @@ export function ReadPage() {
                     <span className="verse-num" aria-hidden="true">
                       {verse.label ?? verse.verse}
                     </span>
-                    {verse.text}
+                    <span className="verse-text">{verse.text}</span>
                   </p>
                 ))}
               </div>

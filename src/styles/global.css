@@ -1648,22 +1648,38 @@ html[data-theme="dark"] .brand-mark {
   }
 }
 
+/* 절 번호(왼쪽 칸)와 본문(오른쪽 칸)을 격자로 나눈다. 첫 줄은 본문 첫 글자와 나란히,
+   줄이 넘어가도 다음 줄은 늘 본문 첫 글자 밑에서 시작한다(내어쓰기).
+   칸 폭은 3자리 절 번호(119)와 합절 라벨(34-35)이 들어갈 만큼 잡고,
+   글자 크기 설정(16~24px)을 따라가도록 em 으로 둔다. */
 .verse {
+  display: grid;
+  grid-template-columns: 1.9em minmax(0, 1fr);
+  column-gap: 0.3em;
+  align-items: baseline;
   margin-bottom: 0.5em;
   text-align: left;
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
 
+.verse-text {
+  min-width: 0;
+}
+
+/* baseline 으로 맞추면 작은 숫자가 본문 획의 아래쪽에 붙어 보이므로,
+   본문 글자의 시각 중심에 오도록 살짝 올린다(글자 크기를 따라가는 em 값).
+   숫자는 칸 오른쪽 끝에 붙여 1·12·119·34-35 모두 본문 첫 글자와 같은 간격으로 놓인다. */
 .verse-num {
-  display: inline-block;
-  min-width: 1.4em;
-  margin-right: 0.35em;
   color: var(--green-deep);
   font-family: var(--font-ui);
   font-size: 0.62em;
   font-weight: 700;
-  vertical-align: 0.5em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+  position: relative;
+  top: -0.16em;
 }
 
 .reader-actions {
@@ -5070,6 +5086,10 @@ html[data-theme="sea"] :is(.page-copy, .eyebrow) {
 }
 
 .welcome-preview-verse {
+  display: grid;
+  grid-template-columns: 1.9em minmax(0, 1fr);
+  column-gap: 0.3em;
+  align-items: baseline;
   font-family: var(--font-read);
   font-size: var(--welcome-preview-size, 18px);
   line-height: 1.8;
@@ -5078,15 +5098,20 @@ html[data-theme="sea"] :is(.page-copy, .eyebrow) {
   text-align: left;
 }
 
+.welcome-preview-text {
+  min-width: 0;
+}
+
 .welcome-preview-num {
-  display: inline-block;
-  min-width: 1.4em;
-  margin-right: 0.35em;
   color: var(--green-deep);
   font-family: var(--font-ui);
   font-size: 0.62em;
   font-weight: 700;
-  vertical-align: 0.5em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+  position: relative;
+  top: -0.16em;
 }
 
 .welcome-preview-meta {

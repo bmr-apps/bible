@@ -22,6 +22,7 @@ import { AdminNavPanel } from "../components/AdminNavPanel";
 import { AdminThemePanel } from "../components/AdminThemePanel";
 import { AdminSiteDisplayPanel } from "../components/AdminSiteDisplayPanel";
 import { AdminSafetyPanel } from "../components/AdminSafetyPanel";
+import { AdminBackupPanel } from "../components/AdminBackupPanel";
 import { useToast } from "../components/Toast";
 import { MEMBER_ROLE_CHOICES, type MemberRoleChoice } from "../lib/cohort";
 import { nameWithNickname } from "../lib/format";
@@ -906,6 +907,8 @@ export function AdminPage() {
           )}
         </p>
       </section>
+
+      <AdminBackupPanel />
 
       <section className="card panel" aria-label={bi("다른 관리자 화면", "Other admin screens")}>
         <div className="panel-head">

@@ -6510,6 +6510,24 @@ html[data-theme="night"] .content {
   border-top: 1px solid var(--line-soft);
 }
 
+/* ── 관리자 전체 DB 백업 (/admin) ───────────────────────────────────────── */
+.admin-backup-panel summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.admin-backup-table-names {
+  margin-top: 6px;
+  line-height: 1.7;
+  word-break: break-word;
+}
+
+.admin-backup-result {
+  margin-top: 10px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
 @media (max-width: 640px) {
   .admin-member-actions {
     width: 100%;

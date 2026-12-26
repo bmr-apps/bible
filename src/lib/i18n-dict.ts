@@ -957,6 +957,9 @@ export const TEMPLATES: Record<string, string> = {
 
   // 설정·내보내기
   "별무리성경읽기-백업-{}.json": "bmr-bible-backup-{}.json",
+  "별무리성경읽기-전체DB백업-{}.json": "bmr-bible-full-db-backup-{}.json",
+  "총 {}개 테이블 · {}행 저장 완료": "Saved {} tables · {} rows",
+  "포함 표 {}개 보기": "Show {} tables",
   "읽은 장 {}개 · 감사 {}개를 내보냈어요.": "Exported {} chapters read and {} gratitude entries.",
   "닉네임을 '{}'(으)로 저장했어요. 홈에서는 '{}님'으로 불러 드려요.":
     "Nickname saved as '{}'. The home screen will greet you as '{}' too.",

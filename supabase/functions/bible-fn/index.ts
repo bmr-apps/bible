@@ -16,6 +16,7 @@
 //   POST /documents         (로그인 필요) { "collection": "notice", "data": { … } } 저장
 //   POST /moderation/check  (로그인 필요) 1차 금칙어 → (mode 가 primary_only 가 아니면) 2차 AI 문맥 검사
 //   POST /moderation/scan-post (로그인 필요) { board, id } 저장 뒤 비동기 2차 AI 문맥 검사 — 부적절하면 자동 숨김·로그·관리자 메일
+//   GET  /admin/export      (관리자만) bible 스키마 전체 표를 1,000행씩 끝까지 읽어 JSON 하나로 백업
 import postgres from 'npm:postgres@3.4.5';
 import { checkHubAuth, healthJson, sendHubMail, type HubUser } from './lib/hub.ts';
 import { aiKeyStatus, aiProviders, moderateWithGemini, moderateWithHubAi, moderateWithOpenAi, type SafetyVerdict } from './lib/safety.ts';
@@ -40,7 +41,11 @@ function cors(req: Request): Record<string, string> {
   };
 }
 const json = (req: Request, status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors(req), 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+  new Response(
+    // bigint 칸(예: legacy_imports.id)이 와도 JSON.stringify 가 멈추지 않게 문자열로 바꾼다.
+    JSON.stringify(body, (_key, value) => (typeof value === 'bigint' ? value.toString() : value)),
+    { status, headers: { ...cors(req), 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } },
+  );
 
 type User = HubUser | null;
 /** Authorization: Bearer <허브 로그인 토큰> 이면 확인한다 (lib/hub.ts 의 checkHubAuth). 없거나 잘못된 토큰이면 손님(null). */
@@ -294,6 +299,50 @@ async function sendAutoHideMail(input: {
   }
 }
 
+// ── 관리자 전체 DB 백업 (/admin/export) ────────────────────────────────────
+// 관리자만 부를 수 있다. 표 목록은 pg_class 에서 지금 실제로 있는 일반 표만 찾는다 —
+// 마이그레이션에서 지운 표(verse_draws·quiz_* 등)는 저절로 빠지고, 새 표는 뒤에 붙는다.
+// 내부 기록표(_migrations 등 '_' 로 시작)는 뺀다.
+const EXPORT_TABLE_ORDER = [
+  'profiles', 'books', 'reading_completions', 'goals', 'goal_invitations', 'goal_messages',
+  'follows', 'conversations', 'conversation_members', 'messages',
+  'gratitude_entries', 'legacy_imports',
+  'meditation_posts', 'meditation_comments', 'meditation_likes', 'cheers',
+  'prayer_requests', 'prayer_supports',
+  'qna_questions', 'qna_answers', 'qna_answer_likes',
+  'app_config', 'admin_members', 'safety_logs', 'documents',
+];
+const EXPORT_PAGE = 1000;
+
+/**
+ * 부른 사람이 이 앱의 관리자인지 — 브라우저와 똑같이 bible.is_admin() RPC 를
+ * 부른 사람의 로그인 토큰으로 불러 확인한다(기본 관리자 해시·DB 지정 관리자·허브 staff 를 모두 판단).
+ * 확인하지 못하면(네트워크·권한 오류 등) 거짓으로 막는다.
+ */
+async function isAdminByToken(token: string): Promise<boolean> {
+  const url = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/+$/, '');
+  const anon = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
+  if (!url || !anon) return false;
+  try {
+    const r = await fetch(`${url}/rest/v1/rpc/is_admin`, {
+      method: 'POST',
+      headers: {
+        apikey: anon,
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+        'Accept-Profile': SCHEMA,
+        'Content-Profile': SCHEMA,
+      },
+      body: '{}',
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!r.ok) { await r.body?.cancel(); return false; }
+    return (await r.json()) === true;
+  } catch {
+    return false;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
   const o = req.headers.get('Origin');
@@ -315,6 +364,55 @@ Deno.serve(async (req) => {
       return json(req, 200, aiKeyStatus());
     }
     if (!db) return json(req, 503, { error: '서버 설정이 아직 끝나지 않았습니다 (DB 연결 정보 없음).' });
+    if (path === '/admin/export') {
+      // 관리자 전용 전체 DB 백업 — 응답 모양은 brief 의 admin_full_db 형식 그대로.
+      if (req.method !== 'GET') return json(req, 405, { error: 'GET 으로 불러 주세요.' });
+      if (!user) return json(req, 401, { error: '로그인이 필요합니다.' });
+      const token = /^Bearer\s+(.+)$/i.exec(req.headers.get('Authorization') ?? '')?.[1]?.trim() ?? '';
+      if (!token || !(await isAdminByToken(token))) {
+        return json(req, 403, { error: '관리자만 전체 DB 를 내려받을 수 있어요.' });
+      }
+
+      const found = await db`
+        select c.relname as name
+          from pg_class c
+          join pg_namespace n on n.oid = c.relnamespace
+         where n.nspname = ${SCHEMA}
+           and c.relkind = 'r'
+         order by c.relname`;
+      const names = found
+        .map((row) => String(row.name))
+        .filter((name) => /^[a-z][a-z0-9_]*$/.test(name));
+      const ordered = [
+        ...EXPORT_TABLE_ORDER.filter((name) => names.includes(name)),
+        ...names.filter((name) => !EXPORT_TABLE_ORDER.includes(name)),
+      ];
+
+      const tables: Record<string, unknown[]> = {};
+      const counts: Record<string, number> = {};
+      for (const name of ordered) {
+        const rows: unknown[] = [];
+        // supabase-js/PostgREST 의 1,000행 제한과 상관없이 표마다 1,000행씩 offset 을 옮겨 끝까지 읽는다.
+        for (let offset = 0; ; offset += EXPORT_PAGE) {
+          const chunk = await db`select * from ${db(SCHEMA)}.${db(name)} order by ctid limit ${EXPORT_PAGE} offset ${offset}`;
+          for (const row of chunk) rows.push(row);
+          if (chunk.length < EXPORT_PAGE) break;
+        }
+        tables[name] = rows;
+        counts[name] = rows.length;
+      }
+      const totalRows = Object.values(counts).reduce((sum, n) => sum + n, 0);
+      console.log(FN, 'admin_export', user.id, ordered.length, totalRows);
+      return json(req, 200, {
+        app: '별무리 성경읽기',
+        scope: 'admin_full_db',
+        schema: SCHEMA,
+        exported_at: new Date().toISOString(),
+        exported_by: user.email ?? user.id,
+        counts,
+        tables,
+      });
+    }
     if (path === '/moderation/check' && req.method === 'POST') {
       // 글을 저장하기 전에 앱이 부른다. 1차 금칙어 → (키가 있으면) 2차 AI 문맥 검사.
       // 차단 로그는 이 함수가 따로 남긴다(차단을 돌려주고 앱은 저장하지 않는다).

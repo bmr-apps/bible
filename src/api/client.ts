@@ -2844,6 +2844,63 @@ export async function isAdmin(): Promise<boolean> {
   return Boolean(data);
 }
 
+// ── 관리자 전체 DB 백업(/admin/export) ─────────────────────────────────────
+
+export type AdminDbBackup = {
+  app: string;
+  scope: string;
+  schema: string;
+  exported_at: string;
+  exported_by: string;
+  counts: Record<string, number>;
+  tables: Record<string, unknown[]>;
+};
+
+/**
+ * 관리자만 — bible 스키마의 모든 표를 JSON 하나로 내려받는다(서버 함수 bible-fn GET /admin/export).
+ * 서버 함수가 로그인 토큰으로 bible.is_admin() 을 다시 확인한다 — 비로그인 401 · 비관리자 403 이다.
+ */
+export async function exportAdminDbBackup(): Promise<AdminDbBackup> {
+  const { data } = await db.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) {
+    throw new ApiError(401, 'not_logged_in', '로그인이 필요해요. 다시 로그인한 뒤 시도해 주세요.');
+  }
+  let res: Response;
+  try {
+    res = await fetch(`${FN_URL}/admin/export`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        apikey: String(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? ''),
+      },
+    });
+  } catch {
+    throw new ApiError(0, 'network_error', '서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+  }
+  if (res.status === 401) {
+    throw new ApiError(401, 'not_logged_in', '로그인이 필요해요. 다시 로그인한 뒤 시도해 주세요.');
+  }
+  if (res.status === 403) {
+    throw new ApiError(403, 'not_allowed', '관리자만 전체 DB 백업을 내려받을 수 있어요.');
+  }
+  if (!res.ok) {
+    let message = '';
+    try {
+      const body = (await res.json()) as { error?: unknown };
+      if (typeof body?.error === 'string') message = body.error;
+    } catch {
+      // 오류 본문을 읽지 못하면 아래 기본 문구를 쓴다.
+    }
+    throw new ApiError(res.status, 'export_failed', message || '전체 DB 백업을 만들지 못했어요.');
+  }
+  try {
+    return (await res.json()) as AdminDbBackup;
+  } catch {
+    throw new ApiError(500, 'bad_response', '백업 파일을 읽지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+  }
+}
+
 // ── 관리자 화면(/admin) ──────────────────────────────────────────────────
 
 /**

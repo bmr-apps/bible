@@ -155,9 +155,9 @@ export const NOTIFY_ITEMS = [
 
 export type NotifyId = (typeof NOTIFY_ITEMS)[number]["id"];
 
-/** 본문 줄간격(배율) — 설정 슬라이더로 1.5 ~ 2.5 사이를 고른다. */
+/** 본문 줄간격(배율) — 설정 슬라이더로 1.2 ~ 2.5 사이를 고른다. */
 export const READER_LINE = {
-  min: 1.5,
+  min: 1.2,
   max: 2.5,
   step: 0.05,
   /** 예전 기본값 */
@@ -178,7 +178,7 @@ export type ReaderPrefs = {
   size: ReaderSize;
   /** 성경 본문 글씨체 */
   font: ReaderFont;
-  /** 본문 줄간격 배율(1.5 ~ 2.5) */
+  /** 본문 줄간격 배율(1.2 ~ 2.5) */
   lineHeight: number;
 };
 

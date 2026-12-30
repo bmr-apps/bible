@@ -315,7 +315,7 @@ export function SettingsDialog({
 
           <section className="settings-section" aria-labelledby="settings-reader">
             <div className="settings-head">
-              <h3 id="settings-reader">{navLabel(navConfig, "read")} 화면</h3>
+              <h3 id="settings-reader">{`${navLabel(navConfig, "read")} 화면`}</h3>
             </div>
             <div className="settings-field">
               <span className="settings-field-label">기본 글자 크기</span>

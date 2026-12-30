@@ -104,6 +104,24 @@ export function withCustomLabel(item: NavItem, labels: Record<string, string> | 
   return { ...item, ko: custom, koShort: custom };
 }
 
+/** 메뉴 하나의 이름 두 벌 — 한국어는 관리자가 정한 이름(labels) 우선, 영어는 기본 영어 이름.
+ *  사이드바(`withCustomLabel` + `bi(item.ko, item.en)`)와 같은 규칙이다.
+ *  관리자 화면·설정 화면이 메뉴 이름을 가리킬 때 이 이름을 그대로 따라간다. */
+export function navLabelPair(
+  config: NavConfig | null | undefined,
+  key: NavKey,
+): { ko: string; en: string } {
+  const item = navItemOf(key);
+  const custom = normalizeNavConfig(config).labels[key];
+  if (!item) return { ko: custom || key, en: key };
+  return { ko: custom || item.ko, en: item.en };
+}
+
+/** 메뉴 하나의 지금 한국어 이름 — 관리자가 정한 이름이 있으면 그 이름, 없으면 기본 이름. */
+export function navLabel(config: NavConfig | null | undefined, key: NavKey): string {
+  return navLabelPair(config, key).ko;
+}
+
 /** 화면에 그릴 메뉴 — 숨긴 것은 빼고, 관리자면 맨 끝에 '관리자'를 붙인다. */
 export function visibleNav(config: NavConfig | null | undefined, isAdmin: boolean): NavItem[] {
   const { order, hidden, labels } = normalizeNavConfig(config);

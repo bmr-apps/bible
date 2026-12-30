@@ -104,6 +104,7 @@ export const DICT: Record<string, string> = {
   "화면 언어": "Display language",
   "언어를 바꾸면 화면을 새로 고쳐요": "Changing the language reloads the page",
   "성경 읽기 화면": "Bible reading screen",
+  "성경읽기 화면": "Bible reading screen",
   "기본 글자 크기": "Default text size",
   "본문 글씨체": "Body font",
   "본문 줄간격": "Line spacing",
@@ -141,6 +142,9 @@ export const DICT: Record<string, string> = {
   "설정하면 홈 화면에서 닉네임으로 불러 드리고, 멤버 목록엔 '닉네임(성명)'으로 보여요. 비워 두면 성명 그대로 표시됩니다.":
     "When set, the home screen greets you by nickname and the member list shows 'nickname (name)'. Left empty, your name is used.",
   "사이드바·회원 목록·묵상 나눔에 함께 보여요": "Shown in the sidebar, member list and devotions",
+  "사이드바·회원 목록·묵상나눔에 함께 보여요": "Shown in the sidebar, member list and devotions",
+  "진행 중인 목표읽기 표시": "Show active reading goal",
+  "끄면 왼쪽 사이드바 아래 목표·진행률 카드가 숨겨져요": "Off hides the goal and progress card under the sidebar",
   "사진 바꾸기": "Change photo",
   "팔로우·팔로잉 수 숨기기": "Hide follower and following counts",
   "켜면 다른 사람에게 숫자 대신 '비공개'로 보여요 (내 화면은 그대로)":

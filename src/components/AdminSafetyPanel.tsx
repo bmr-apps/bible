@@ -13,7 +13,9 @@ import {
 } from "../api/client";
 import type { SafetyConfig, SafetyLog, SafetyServerStatus } from "../api/types";
 import { bi } from "../lib/i18n";
+import { navLabelPair, type NavConfig, type NavKey } from "../lib/nav";
 import { ROUTES } from "../lib/routes";
+import { useSettings } from "../settings/SettingsContext";
 import { useToast } from "./Toast";
 
 /**
@@ -25,20 +27,6 @@ import { useToast } from "./Toast";
  *    등록하라고 안내한다(연결이 없어도 1차 필터만으로 동작).
  *  · 차단 로그 — 누가, 어느 게시판에서, 어떤 사유/표현으로 막혔는지 · 지우기.
  */
-
-const BOARD_LABELS: Record<string, { ko: string; en: string }> = {
-  meditation: { ko: "묵상나눔", en: "Devotions" },
-  meditation_comment: { ko: "묵상 댓글", en: "Devotion comment" },
-  prayer: { ko: "기도 나눔", en: "Prayer" },
-  gratitude: { ko: "한줄감사", en: "Gratitude" },
-  qna_question: { ko: "성경 Q&A 질문", en: "Bible Q&A question" },
-  qna_answer: { ko: "성경 Q&A 답변", en: "Bible Q&A answer" },
-  goal_message: { ko: "목표읽기 채팅", en: "Goal chat" },
-  message: { ko: "1:1 메시지", en: "Direct message" },
-  goal: { ko: "읽기 목표 제목", en: "Goal title" },
-  goal_invitation: { ko: "목표읽기 초대", en: "Goal invitation" },
-  profile: { ko: "닉네임", en: "Nickname" },
-};
 
 const CATEGORY_LABELS: Record<string, { ko: string; en: string }> = {
   clean: { ko: "이상 없음", en: "Clean" },
@@ -78,11 +66,6 @@ function formatLogTime(iso: string): string {
   return `${date.getFullYear()}.${pad(date.getMonth() + 1)}.${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function boardLabel(board: string): string {
-  const label = BOARD_LABELS[board];
-  return label ? bi(label.ko, label.en) : board;
-}
-
 /** 자동 숨김된 글을 볼 수 있는 게시판 화면 주소(관리자에게는 숨긴 글도 보인다). */
 function boardPath(board: string): string {
   switch (board) {
@@ -106,8 +89,61 @@ function categoryLabel(category: string): string {
   return label ? bi(label.ko, label.en) : category;
 }
 
+/** 차단 로그의 게시판 이름 — 메뉴 이름(nav_config.labels 우선)을 그대로 따라간다.
+ *  예: 기도 나눔 → 함께기도 로 바뀌면 여기에도 함께기도 로 보인다. */
+function boardLabel(board: string, nav: NavConfig): string {
+  const pair = (key: NavKey) => navLabelPair(nav, key);
+  switch (board) {
+    case "meditation": {
+      const p = pair("meditation");
+      return bi(p.ko, p.en);
+    }
+    case "meditation_comment": {
+      const p = pair("meditation");
+      return bi(`${p.ko} 댓글`, "Devotion comment");
+    }
+    case "prayer": {
+      const p = pair("prayer");
+      return bi(p.ko, p.en);
+    }
+    case "gratitude": {
+      const p = pair("gratitude");
+      return bi(p.ko, p.en);
+    }
+    case "qna_question": {
+      const p = pair("qna");
+      return bi(`${p.ko} 질문`, `${p.en} question`);
+    }
+    case "qna_answer": {
+      const p = pair("qna");
+      return bi(`${p.ko} 답변`, `${p.en} answer`);
+    }
+    case "goal_message": {
+      const p = pair("goal");
+      return bi(`${p.ko} 채팅`, "Goal chat");
+    }
+    case "message": {
+      const p = pair("messages");
+      return bi(`1:1 ${p.ko}`, "Direct message");
+    }
+    case "goal": {
+      const p = pair("goal");
+      return bi(`${p.ko} 제목`, "Goal title");
+    }
+    case "goal_invitation": {
+      const p = pair("goal");
+      return bi(`${p.ko} 초대`, "Goal invitation");
+    }
+    case "profile":
+      return bi("닉네임", "Nickname");
+    default:
+      return board;
+  }
+}
+
 export function AdminSafetyPanel() {
   const { showToast } = useToast();
+  const { navConfig } = useSettings();
 
   const [saved, setSaved] = useState<SafetyConfig | null>(null);
   const [primary, setPrimary] = useState(true);
@@ -263,7 +299,13 @@ export function AdminSafetyPanel() {
     if (logBusyId !== null) return;
     setLogBusyId(id);
     try {
-      await deleteSafetyLog(id);
+      const deleted = await deleteSafetyLog(id);
+      if (!deleted) {
+        // 지울 기록을 찾지 못했다(이미 지워졌거나 지울 수 없음) — 목록을 다시 읽어 실제 상태를 보여 준다.
+        showToast(bi("이미 지워졌거나 찾을 수 없는 기록이에요.", "That entry was already gone."));
+        await loadLogs();
+        return;
+      }
       setLogs((current) => current.filter((item) => item.id !== id));
       window.dispatchEvent(new CustomEvent("bmr:safety-alerts"));
     } catch (caught) {
@@ -618,7 +660,7 @@ export function AdminSafetyPanel() {
                 <li key={log.id} className="safety-log-row">
                   <div className="safety-log-top">
                     <strong>{log.user_name || bi("알 수 없음", "Unknown")}</strong>
-                    <span className="chip subtle">{boardLabel(log.board)}</span>
+                    <span className="chip subtle">{boardLabel(log.board, navConfig)}</span>
                     <span className="chip subtle">{log.source === "ai" ? "AI" : bi("금칙어", "Rule")}</span>
                     {log.auto_hidden && (
                       <span className="chip safety-auto-chip">

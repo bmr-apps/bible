@@ -13,6 +13,7 @@ import {
 } from "../lib/settings";
 import { useDialogDrag } from "../lib/useDialogDrag";
 import { useSettings } from "../settings/SettingsContext";
+import { navLabel } from "../lib/nav";
 import { tpl } from "../lib/i18n";
 
 type Permission = "granted" | "denied" | "default" | "unsupported";
@@ -63,7 +64,7 @@ export function SettingsDialog({
   /** 설정 창에서 프로필 사진 고르기 창을 연다. */
   onEditAvatar?: () => void;
 }) {
-  const { settings, themes, setTheme, setLanguage, setReader, setNotify, setReminderTime, setShowSidebarGoal, resetSettings, siteDisplay } =
+  const { settings, themes, setTheme, setLanguage, setReader, setNotify, setReminderTime, setShowSidebarGoal, resetSettings, siteDisplay, navConfig } =
     useSettings();
   const { me, refreshMe, logout } = useAuth();
   const { showToast } = useToast();
@@ -171,7 +172,7 @@ export function SettingsDialog({
       await refreshMe();
       showToast(
         next
-          ? "66권 완독 현황을 읽기표 위에 표시해요. 다른 사람이 내 읽기표를 볼 때도 함께 보여요."
+          ? `66권 완독 현황을 ${navLabel(navConfig, "checklist")} 위에 표시해요. 다른 사람이 내 ${navLabel(navConfig, "checklist")}를 볼 때도 함께 보여요.`
           : "66권 완독 현황을 숨겼어요.",
       );
     } catch (caught) {
@@ -280,7 +281,7 @@ export function SettingsDialog({
             <Toggle
               checked={settings.showSidebarGoal}
               onChange={setShowSidebarGoal}
-              label="진행 중인 목표읽기 표시"
+              label={`진행 중인 ${navLabel(navConfig, "goal")} 표시`}
               desc="끄면 왼쪽 사이드바 아래 목표·진행률 카드가 숨겨져요"
             />
           </section>
@@ -314,7 +315,7 @@ export function SettingsDialog({
 
           <section className="settings-section" aria-labelledby="settings-reader">
             <div className="settings-head">
-              <h3 id="settings-reader">성경 읽기 화면</h3>
+              <h3 id="settings-reader">{navLabel(navConfig, "read")} 화면</h3>
             </div>
             <div className="settings-field">
               <span className="settings-field-label">기본 글자 크기</span>
@@ -394,12 +395,30 @@ export function SettingsDialog({
               <h3 id="settings-notify">알림</h3>
               <span className="muted small">카테고리별로 켜고 꺼요</span>
             </div>
-            {NOTIFY_ITEMS.map((item) => (
+            {NOTIFY_ITEMS.map((item) => {
+              // 알림 카테고리 이름도 사이드바 메뉴 이름을 그대로 따라간다(관리자가 바꾼 이름 포함).
+              const notifyName =
+                item.id === "reminder"
+                  ? `오늘의 ${navLabel(navConfig, "read")} 리마인더`
+                  : item.id === "gratitude"
+                    ? navLabel(navConfig, "gratitude")
+                    : item.id === "meditation"
+                      ? navLabel(navConfig, "meditation")
+                      : item.id === "prayer"
+                        ? navLabel(navConfig, "prayer")
+                        : item.id === "qna"
+                          ? navLabel(navConfig, "qna")
+                          : item.id === "goal"
+                            ? `${navLabel(navConfig, "goal")} 초대`
+                            : item.id === "message"
+                              ? `1:1 ${navLabel(navConfig, "messages")}`
+                              : item.name;
+              return (
               <Fragment key={item.id}>
                 <Toggle
                   checked={settings.notify[item.id as NotifyId]}
                   onChange={(next) => setNotify(item.id as NotifyId, next)}
-                  label={item.name}
+                  label={notifyName}
                   desc={item.desc}
                 />
                 {/* 리마인더 시각은 그 항목 바로 아래에 둔다 — 목록 끝으로 내려가면 찾기 어렵다. */}
@@ -420,7 +439,8 @@ export function SettingsDialog({
                   </div>
                 )}
               </Fragment>
-            ))}
+              );
+            })}
 
             <div className="settings-row">
               <div className="settings-toggle-text">
@@ -446,8 +466,7 @@ export function SettingsDialog({
               <h3 id="settings-data">데이터 · 백업</h3>
             </div>
             <p className="muted small">
-              내 읽기 기록과 한줄감사 기록을 JSON 파일로 내려받아 둘 수 있어요. 서버 기록은 그대로
-              남아요.
+              {`내 읽기 기록과 ${navLabel(navConfig, "gratitude")} 기록을 JSON 파일로 내려받아 둘 수 있어요. 서버 기록은 그대로 남아요.`}
             </p>
             <button
               type="button"
@@ -511,7 +530,7 @@ export function SettingsDialog({
                 <Avatar name={me?.user.display_name ?? "별"} url={me?.user.avatar_url ?? null} />
                 <div className="settings-toggle-text">
                   <strong>프로필 사진</strong>
-                  <small>사이드바·회원 목록·묵상 나눔에 함께 보여요</small>
+                  <small>{`사이드바·회원 목록·${navLabel(navConfig, "meditation")}에 함께 보여요`}</small>
                 </div>
               </div>
               <button
@@ -533,7 +552,7 @@ export function SettingsDialog({
               checked={Boolean(me?.user.show_completed_books)}
               onChange={(next) => void toggleShowCompletedBooks(next)}
               label="66권 완독 표시"
-              desc="켜면 읽기표 위 카드에 N / 66권 완독 현황과 66권 칩을 보여요 (다른 사람이 볼 때도 같아요)"
+              desc={`켜면 ${navLabel(navConfig, "checklist")} 위 카드에 N / 66권 완독 현황과 66권 칩을 보여요 (다른 사람이 볼 때도 같아요)`}
             />
           </section>
 

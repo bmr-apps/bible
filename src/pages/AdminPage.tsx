@@ -28,6 +28,7 @@ import { MEMBER_ROLE_CHOICES, type MemberRoleChoice } from "../lib/cohort";
 import { nameWithNickname } from "../lib/format";
 import { useSettings } from "../settings/SettingsContext";
 import { bi, tpl } from "../lib/i18n";
+import { navLabelPair, type NavKey } from "../lib/nav";
 import { ROUTES, personPath } from "../lib/routes";
 
 /**
@@ -44,7 +45,7 @@ import { ROUTES, personPath } from "../lib/routes";
  */
 export function AdminPage() {
   const { admin, me } = useAuth();
-  const { siteDisplay } = useSettings();
+  const { siteDisplay, navConfig } = useSettings();
   const { adminMode, canToggle, toggleAdminMode } = useAdminMode();
   const { showToast } = useToast();
 
@@ -297,7 +298,7 @@ export function AdminPage() {
       showToast(
         next
           ? bi(
-              `${member.display_name}님의 글쓰기를 제한했어요. 읽기와 읽기표 체크는 그대로 할 수 있어요.`,
+              `${member.display_name}님의 글쓰기를 제한했어요. 읽기와 ${navLabelPair(navConfig, "checklist").ko} 체크는 그대로 할 수 있어요.`,
               `${member.display_name} can no longer post. Reading and checklist stay open.`,
             )
           : bi(`${member.display_name}님의 글쓰기 제한을 풀었어요.`, `${member.display_name} can post again.`),
@@ -665,15 +666,17 @@ export function AdminPage() {
             <ul className="admin-board-list">
               {(
                 [
-                  { key: "allow_anonymous_meditation", ko: "묵상나눔", en: "Devotions" },
-                  { key: "allow_anonymous_prayer", ko: "기도 나눔", en: "Prayer" },
-                  { key: "allow_anonymous_qna", ko: "성경 Q&A", en: "Bible Q&A" },
-                ] as const
+                  { key: "allow_anonymous_meditation", nav: "meditation" },
+                  { key: "allow_anonymous_prayer", nav: "prayer" },
+                  { key: "allow_anonymous_qna", nav: "qna" },
+                ] as { key: keyof BoardSettings; nav: NavKey }[]
               ).map((board) => {
                 const allowed = boards[board.key];
+                // 게시판 이름은 사이드바 메뉴 이름을 그대로 따라간다(관리자가 바꾼 이름 포함).
+                const label = navLabelPair(navConfig, board.nav);
                 return (
                   <li key={board.key} className="admin-board-row">
-                    <span className="admin-board-name">{bi(board.ko, board.en)}</span>
+                    <span className="admin-board-name">{bi(label.ko, label.en)}</span>
                     <label
                       className="admin-hide"
                       title={bi("익명 작성을 허용하거나 막아요.", "Allow or block anonymous posts.")}

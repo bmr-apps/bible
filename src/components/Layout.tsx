@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { api, getNavConfig, getSafetyAlertCount } from "../api/client";
+import { api, getSafetyAlertCount } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { useAdminMode } from "../auth/AdminModeContext";
 import { SettingsDialog } from "./SettingsDialog";
@@ -100,7 +100,7 @@ function seenAt(key: string): string {
 export function Layout() {
   const { me, logout, admin } = useAuth();
   const { adminMode, canToggle, toggleAdminMode } = useAdminMode();
-  const { settings, reloadThemes, reloadSiteDisplay } = useSettings();
+  const { settings, reloadThemes, reloadSiteDisplay, navConfig, reloadNav } = useSettings();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -126,8 +126,6 @@ export function Layout() {
   const [unread, setUnread] = useState(0);
   // 관리자에게만 보이는 '미확인 AI 자동 숨김' 알림 수 — 관리자 메뉴 배지에 쓴다.
   const [adminAlerts, setAdminAlerts] = useState(0);
-  // 메뉴 순서·숨김 — DB(bible.app_config)에 저장된 값을 모든 사용자가 함께 쓴다.
-  const [navConfig, setNavConfig] = useState<NavConfig | null>(null);
   const [badges, setBadges] = useState({ meditation: 0, following: 0, gratitude: 0, goal: 0, prayer: 0, qna: 0 });
   const menuRef = useRef<HTMLDivElement | null>(null);
   const mobileNavRef = useRef<HTMLElement | null>(null);
@@ -144,16 +142,10 @@ export function Layout() {
     void reloadSiteDisplay();
   }, [reloadThemes, reloadSiteDisplay]);
 
-  // 관리자가 메뉴를 저장하면(bmr:nav) 사이드바·하단 탭을 바로 다시 읽는다.
-  const loadNav = useCallback(() => {
-    void getNavConfig().then(setNavConfig);
-  }, []);
-
+  // 관리자가 메뉴를 저장하면(bmr:nav) 사이드바·하단 탭을 바로 다시 읽는다 — 값은 설정 컨텍스트(SettingsProvider)가 들고 있다.
   useEffect(() => {
-    loadNav();
-    window.addEventListener("bmr:nav", loadNav);
-    return () => window.removeEventListener("bmr:nav", loadNav);
-  }, [loadNav]);
+    void reloadNav();
+  }, [reloadNav]);
 
   // 하단 탭이 12개로 늘어 가로로 넘친다 — 지금 화면의 탭이 가운데로 오게 옮겨 준다.
   useEffect(() => {

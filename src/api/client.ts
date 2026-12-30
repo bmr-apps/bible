@@ -118,6 +118,13 @@ function fail(error: { message?: string; code?: string; details?: string } | nul
     console.error('[bible] 권한 오류', error?.code, message);
     throw new ApiError(403, 'not_allowed', '이 작업을 할 수 없어요. @bmrschool.org 계정으로 로그인했는지 확인해 주세요.');
   }
+  // 로그인이 오래되어 토큰이 만료된 경우·인터넷이 잠시 불안정한 경우도 사람이 읽을 수 있게 알린다.
+  if (error?.code === 'PGRST301' || /jwt expired|invalid refresh token/i.test(message)) {
+    throw new ApiError(401, 'session_expired', '로그인이 오래되었어요. 새로고침한 뒤 다시 시도해 주세요.');
+  }
+  if (/failed to fetch|networkerror|load failed/i.test(message)) {
+    throw new ApiError(503, 'network_error', '인터넷 연결이 잠시 불안정해요. 잠시 뒤 다시 시도해 주세요.');
+  }
   if (error?.code === '23505') {
     throw new ApiError(409, 'duplicate', '이미 있는 기록이에요.');
   }

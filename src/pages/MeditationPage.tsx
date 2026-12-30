@@ -145,7 +145,7 @@ function MeditationPassage({
             ))}
           </ol>
           <p className="meditation-passage-copy">
-            {passage.copyright ?? "성경전서 개역개정 · 저작권 (재)대한성서공회"}
+            {passage.copyright ?? "성경전서 개역개정 ⓒ (재)대한성서공회"}
           </p>
         </>
       )}

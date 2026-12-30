@@ -91,7 +91,7 @@ export const TRANSLATION = {
   name: '성경전서 개역개정',
   source: '(재)대한성서공회',
   rights_status: 'approved',
-  copyright: '성경전서 개역개정 · 저작권 (재)대한성서공회',
+  copyright: '성경전서 개역개정 ⓒ (재)대한성서공회',
 };
 
 /** 새번역 — (재)대한성서공회가 2026-12-24 별무리학교 무료 웹앱 안 사용을 허가했다. */

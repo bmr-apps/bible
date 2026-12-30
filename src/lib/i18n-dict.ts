@@ -660,6 +660,8 @@ export const DICT: Record<string, string> = {
   "아직 팔로우한 사람이 없어요. 전체 회원에서 이름을 찾아 팔로우해 보세요.":
     "You don't follow anyone yet. Find names under all members and follow them.",
   "아직 나를 팔로우한 사람이 없어요.": "No one follows you yet.",
+  "팔로우하면 그 친구의 묵상·감사를 모아 보고 새 글 알림을 받을 수 있으며, 팔로우로 이어진 친구는 함께 읽기 목표에 초대할 수 있어요.":
+    "Follow friends to gather their meditations and gratitude notes, get new post alerts, and invite anyone connected by a follow to shared reading goals.",
   "프로필을 불러오지 못했어요.": "Couldn't load the profile.",
   "프로필을 불러오는 중…": "Loading the profile…",
   "멤버로 돌아가기": "Back to members",

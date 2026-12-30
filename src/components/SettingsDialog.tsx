@@ -280,7 +280,7 @@ export function SettingsDialog({
             <Toggle
               checked={settings.showSidebarGoal}
               onChange={setShowSidebarGoal}
-              label="진행 중인 함께 읽기 표시"
+              label="진행 중인 목표읽기 표시"
               desc="끄면 왼쪽 사이드바 아래 목표·진행률 카드가 숨겨져요"
             />
           </section>

@@ -68,6 +68,7 @@ export const DICT: Record<string, string> = {
   "목표": "Goals",
   "한줄감사": "Gratitude",
   "묵상 나눔": "Devotions",
+  "묵상나눔": "Devotions",
   "묵상": "Devotion",
   "기도 나눔": "Prayer",
   "기도": "Prayer",
@@ -192,7 +193,7 @@ export const DICT: Record<string, string> = {
   "팔로잉 새 묵상": "New devotions from following",
   "오늘의 감사 TOP, 새 감사": "Today's gratitude top, new gratitude",
   "목표 초대와 참여 소식": "Goal invitations and joins",
-  "함께 읽기 초대": "Reading invitations",
+  "목표읽기 초대": "Reading invitations",
   "1:1 메시지": "Direct messages",
   "받은 메시지와 멤버 소식": "Messages and member news",
   "오늘의 성경읽기 리마인더": "Daily reading reminder",
@@ -244,13 +245,13 @@ export const DICT: Record<string, string> = {
   "전체 완독": "Whole Bible",
   "진행": "Progress",
   "📚 이어 읽기": "📚 Continue reading",
-  "성경 읽기 →": "Read →",
+  "성경읽기 →": "Read →",
   "모든 장을 한 번씩 읽었어요. 참 잘했어요! 🎉": "You've read every chapter once. Well done! 🎉",
   "최근 읽은 장": "Recently read",
   "읽기표 →": "Reading log →",
   "아직 기록이 없어요.": "No records yet.",
   "첫 장 읽으러 가기": "Go read the first chapter",
-  "🌱 함께 읽기": "🌱 Reading goals",
+  "🌱 목표읽기": "🌱 Reading goals",
   "자세히 →": "Details →",
   "목표 진행률은 목표 범위(": "Goal progress counts the chapters read within the goal range (",
   "아직 목표가 없어요. 읽을 범위와 기간을 정해 목표를 세워 볼까요?":
@@ -258,7 +259,7 @@ export const DICT: Record<string, string> = {
   "목표 만들기": "Create a goal",
   "🌷 멤버 소식": "🌷 Member news",
   "멤버 →": "Members →",
-  "멤버 화면에서 학교 식구를 찾아 팔로우하고, 읽기표를 구경하거나 메시지를 보낼 수 있어요. 함께 읽기에서는 함께 읽을 사람을 초대해요.":
+  "멤버 화면에서 학교 식구를 찾아 팔로우하고, 읽기표를 구경하거나 메시지를 보낼 수 있어요. 목표읽기에서는 함께 읽을 사람을 초대해요.":
     "Find school members and follow them, browse their checklists or send a message. In reading goals you can invite people to read with you.",
   "함께 읽는 친구": "Reading with you",
   "👏 응원": "👏 Cheer",
@@ -328,7 +329,7 @@ export const DICT: Record<string, string> = {
   "읽음. 누르면 완료를 취소합니다.": "Read. Press to undo.",
   "읽지 않음. 누르면 완료로 표시합니다.": "Unread. Press to mark as read.",
 
-  // ── 함께 읽기 ────────────────────────────────────────────
+  // ── 목표읽기 ────────────────────────────────────────────
   "목표 만든 사람": "Goal owner",
   "응답 기다리는 중": "Waiting for a reply",
   "함께 읽는 중": "Reading together",
@@ -348,7 +349,7 @@ export const DICT: Record<string, string> = {
   "목표를 삭제했어요.": "Goal deleted.",
   "제안을 거절했어요.": "Invitation declined.",
   "응답하지 못했어요.": "Couldn't send your response.",
-  "함께 읽기 제안을 보냈어요.": "Invitation sent.",
+  "목표읽기 제안을 보냈어요.": "Invitation sent.",
   "제안을 보내지 못했어요.": "Couldn't send the invitation.",
   "제안을 취소하지 못했어요.": "Couldn't cancel the invitation.",
   "내 목표": "My goal",
@@ -362,7 +363,7 @@ export const DICT: Record<string, string> = {
   "아직 대화가 없어요. 함께 읽는 사람에게 첫 인사를 건네 보세요.":
     "No messages yet. Say hello to the people reading with you.",
   "함께 읽는 사람에게 한마디": "Say something to the readers",
-  "함께 읽기 제안": "Reading invitation",
+  "목표읽기 제안": "Reading invitation",
   "팔로우로 이어진 친구만": "Only friends connected by following",
   "＋ 친구 초대": "＋ Invite friends",
   "아직 함께 읽을 친구가 없어요. [멤버] 화면에서 서로 팔로우하면(내가 팔로우한 사람도, 나를 팔로우한 사람도) 초대할 수 있어요.":
@@ -371,7 +372,7 @@ export const DICT: Record<string, string> = {
   "같이 읽어 볼래?": "Want to read this together?",
   "함께 목표를 세우고 성경을 읽어요.": "Set a goal and read the Bible together.",
   "＋ 새 목표": "＋ New goal",
-  "받은 함께 읽기 제안": "Invitations received",
+  "받은 목표읽기 제안": "Invitations received",
   "개 기다림": " pending",
   "제안을 수락해도 서로의 읽기 기록은 바뀌지 않아요. 각자 자기 읽기표로 진행합니다.":
     "Accepting does not change anyone's reading record. Each person keeps their own checklist.",
@@ -462,16 +463,16 @@ export const DICT: Record<string, string> = {
     "Tap a date to open that day's gratitude — you can keep several days open at once.",
   "아직 남긴 감사가 없어요.": "No gratitude left yet.",
 
-  // ── 묵상 나눔 ────────────────────────────────────────────
+  // ── 묵상나눔 ────────────────────────────────────────────
   "이 장 전체 읽기 →": "Read this whole chapter →",
   "말씀 접기": "Hide the text",
   "말씀 펼치기 (이 장 전체)": "Show the text (whole chapter)",
   "말씀 나눔": "Share a devotion",
   "읽은 말씀에서 받은 은혜를 나눠 보세요.": "Share what the passage gave you.",
   "✎ 글쓰기": "✎ Write",
-  "묵상 나눔 글 목록": "Devotion list",
+  "묵상나눔 글 목록": "Devotion list",
   "나눔 목록": "Devotions shared",
-  "묵상 나눔 보기 범위": "Whose devotions to show",
+  "묵상나눔 보기 범위": "Whose devotions to show",
   "아직 나눈 묵상이 없어요": "No devotions shared yet",
   "첫 번째 묵상을 남겨 보세요.": "Be the first to share a devotion.",
   "팔로우한 친구의 묵상이 아직 없어요": "No devotions from friends you follow yet",
@@ -517,7 +518,7 @@ export const DICT: Record<string, string> = {
     "Write what you felt, a prayer request, or today's decision.",
   "묵상을 지웠어요.": "Devotion deleted.",
   "댓글을 지웠어요.": "Comment deleted.",
-  "← 묵상 나눔": "← Devotions",
+  "← 묵상나눔": "← Devotions",
   "목록으로": "Back to list",
   "공감": "Like",
   "묵상 삭제 확인": "Confirm deleting devotion",
@@ -569,7 +570,7 @@ export const DICT: Record<string, string> = {
   "기도 제목을 불러오지 못했어요.": "Couldn't load prayer requests.",
   "기도 제목을 짧게 적어 주세요.": "Please write a short title.",
   "기도 내용을 적어 주세요.": "Please write the prayer details.",
-  "함께 읽기": "Reading goals",
+  "목표읽기": "Reading goals",
   "이전 성경읽기표 기록을 이어받았어요.": "Imported your reading record from the old checklist.",
   "⠿ 끌어서 옮기기": "⠿ Drag to move",
   "기도 나눔을 불러오지 못했어요.": "Couldn't load prayer requests.",
@@ -660,7 +661,7 @@ export const DICT: Record<string, string> = {
   "아직 팔로우한 사람이 없어요. 전체 회원에서 이름을 찾아 팔로우해 보세요.":
     "You don't follow anyone yet. Find names under all members and follow them.",
   "아직 나를 팔로우한 사람이 없어요.": "No one follows you yet.",
-  "팔로우하면 그 친구의 묵상·감사를 모아 보고 새 글 알림을 받을 수 있으며, 팔로우로 이어진 친구는 함께 읽기 목표에 초대할 수 있어요.":
+  "팔로우하면 그 친구의 묵상·감사를 모아 보고 새 글 알림을 받을 수 있으며, 팔로우로 이어진 친구는 목표읽기에 초대할 수 있어요.":
     "Follow friends to gather their meditations and gratitude notes, get new post alerts, and invite anyone connected by a follow to shared reading goals.",
   "프로필을 불러오지 못했어요.": "Couldn't load the profile.",
   "프로필을 불러오는 중…": "Loading the profile…",
@@ -797,7 +798,7 @@ export const DICT: Record<string, string> = {
   "팔로우하지 못했습니다.": "Couldn't follow.",
   "팔로우를 취소하지 못했습니다.": "Couldn't unfollow.",
   "대화를 시작하지 못했습니다.": "Couldn't start the conversation.",
-  "함께 읽기 제안을 불러오지 못했습니다.": "Couldn't load reading invitations.",
+  "목표읽기 제안을 불러오지 못했습니다.": "Couldn't load reading invitations.",
   "제안을 보내지 못했습니다.": "Couldn't send the invitation.",
   "응답하지 못했습니다.": "Couldn't send your response.",
   "제안을 취소하지 못했습니다.": "Couldn't cancel the invitation.",
@@ -809,7 +810,7 @@ export const DICT: Record<string, string> = {
   "한줄감사를 고치지 못했어요.": "Couldn't update the gratitude.",
   "감사 기록을 찾을 수 없습니다.": "Gratitude record not found.",
   "한줄감사를 지우지 못했어요.": "Couldn't delete the gratitude.",
-  "묵상 나눔을 불러오지 못했어요.": "Couldn't load devotions.",
+  "묵상나눔을 불러오지 못했어요.": "Couldn't load devotions.",
   "묵상을 올리지 못했어요.": "Couldn't post the devotion.",
   "묵상을 고치지 못했어요.": "Couldn't update the devotion.",
   "묵상 글을 찾을 수 없습니다.": "Devotion not found.",
@@ -944,12 +945,12 @@ export const TEMPLATES: Record<string, string> = {
 
   // 알림·배지
   "팔로잉 새 묵상 {}건": "{} new devotions from following",
-  "묵상 나눔 새 소식 {}건": "{} new devotion posts",
+  "묵상나눔 새 소식 {}건": "{} new devotion posts",
   "오늘의 한줄감사 새 글 {}건": "{} new gratitude today",
   "기도 나눔 새 글 {}건": "{} new prayer requests",
   "성경 Q&A 새 소식 {}건": "{} new in Bible Q&A",
   "친구 응원 {}건": "{} cheers today",
-  "함께 읽기 초대 {}건": "{} reading invitations",
+  "목표읽기 초대 {}건": "{} reading invitations",
   "읽지 않은 메시지 {}건": "{} unread messages",
   "읽지 않은 메시지 {}개": "{} unread messages",
   "새 알림 {}개": "{} new",

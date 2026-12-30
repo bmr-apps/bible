@@ -27,16 +27,16 @@ import { useToast } from "./Toast";
  */
 
 const BOARD_LABELS: Record<string, { ko: string; en: string }> = {
-  meditation: { ko: "묵상 나눔", en: "Devotions" },
+  meditation: { ko: "묵상나눔", en: "Devotions" },
   meditation_comment: { ko: "묵상 댓글", en: "Devotion comment" },
   prayer: { ko: "기도 나눔", en: "Prayer" },
   gratitude: { ko: "한줄감사", en: "Gratitude" },
   qna_question: { ko: "성경 Q&A 질문", en: "Bible Q&A question" },
   qna_answer: { ko: "성경 Q&A 답변", en: "Bible Q&A answer" },
-  goal_message: { ko: "함께 읽기 채팅", en: "Goal chat" },
+  goal_message: { ko: "목표읽기 채팅", en: "Goal chat" },
   message: { ko: "1:1 메시지", en: "Direct message" },
   goal: { ko: "읽기 목표 제목", en: "Goal title" },
-  goal_invitation: { ko: "함께 읽기 초대", en: "Goal invitation" },
+  goal_invitation: { ko: "목표읽기 초대", en: "Goal invitation" },
   profile: { ko: "닉네임", en: "Nickname" },
 };
 

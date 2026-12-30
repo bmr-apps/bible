@@ -191,7 +191,7 @@ export function ReadPage() {
       <div className="page-head compact">
         <div>
           <p className="eyebrow">말씀 한 장</p>
-          <h1>성경 읽기</h1>
+          <h1>성경읽기</h1>
           <p className="page-copy">성경 본문을 읽고 기록해요.</p>
         </div>
         <Link className="secondary-btn" to={ROUTES.checklist}>

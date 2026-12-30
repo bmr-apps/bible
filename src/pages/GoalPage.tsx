@@ -262,7 +262,7 @@ export function GoalPage() {
   const [joinedGoals, setJoinedGoals] = useState<JoinedGoal[]>([]);
   const [inviteBusy, setInviteBusy] = useState<string | null>(null);
 
-  // 목표 카드마다 따로 여는 '함께 읽기 제안' 상자 — 어떤 목표의 상자를 열었는지, 고른 사람·한 마디.
+  // 목표 카드마다 따로 여는 '목표읽기 제안' 상자 — 어떤 목표의 상자를 열었는지, 고른 사람·한 마디.
   const [inviteOpenFor, setInviteOpenFor] = useState<string | null>(null);
   const [invitePick, setInvitePick] = useState<Record<string, Set<string>>>({});
   const [inviteNote, setInviteNote] = useState<Record<string, string>>({});
@@ -284,7 +284,7 @@ export function GoalPage() {
         api.getFollows(),
         api.getJoinedGoals(),
       ]);
-      // 예전 기본값(3년 성경 한 바퀴) 목표는 목록에서 숨긴다 — 내 목표·함께 읽기 모두.
+      // 예전 기본값(3년 성경 한 바퀴) 목표는 목록에서 숨긴다 — 내 목표·목표읽기 모두.
       setGoals(own.items.filter((goal) => !isLegacyDefaultGoal(goal)));
       setInvitations(received.items);
       setFollowers(follows.followers);
@@ -677,7 +677,7 @@ export function GoalPage() {
       setInviteOpenFor(null);
       await refreshCard(goalId);
       setInvitations((await api.getGoalInvitations()).items);
-      showToast("함께 읽기 제안을 보냈어요.");
+      showToast("목표읽기 제안을 보냈어요.");
     } catch (caught) {
       showToast(caught instanceof ApiError ? caught.message : "제안을 보내지 못했어요.", {
         tone: "error",
@@ -755,7 +755,7 @@ export function GoalPage() {
 
   /**
    * 목표 카드 한 장 — 제목·진행률과 함께 그 목표만의 참여자별 달성률, 목표 전용 채팅방,
-   * 친구 초대(함께 읽기 제안)를 카드 안에 모두 담는다. [메시지] 탭의 1:1 대화와는 섞이지 않는다.
+   * 친구 초대(목표읽기 제안)를 카드 안에 모두 담는다. [메시지] 탭의 1:1 대화와는 섞이지 않는다.
    */
   const renderGoalCard = (card: GoalCardModel) => {
     const data = board[card.id];
@@ -940,7 +940,7 @@ export function GoalPage() {
         {canInvite && (
           <section className="goal-inline" aria-label={tpl`${card.title} 친구 초대`}>
             <div className="goal-inline-head">
-              <h4>함께 읽기 제안</h4>
+              <h4>목표읽기 제안</h4>
               <span className="muted small">팔로우로 이어진 친구만</span>
             </div>
             {!inviteOpen ? (
@@ -1016,8 +1016,8 @@ export function GoalPage() {
     <div className="page">
       <div className="page-head compact">
         <div>
-          <p className="eyebrow">함께 읽기</p>
-          <h1>함께 읽기</h1>
+          <p className="eyebrow">목표읽기</p>
+          <h1>목표읽기</h1>
           <p className="page-copy">함께 목표를 세우고 성경을 읽어요.</p>
         </div>
         <button type="button" className="primary-btn" onClick={startNewGoal}>
@@ -1034,11 +1034,11 @@ export function GoalPage() {
         </div>
       )}
 
-      {/* 받은 함께 읽기 제안 — 1건이라도 있으면 맨 위에 두고, 없으면 아예 보이지 않는다. */}
+      {/* 받은 목표읽기 제안 — 1건이라도 있으면 맨 위에 두고, 없으면 아예 보이지 않는다. */}
       {invitations.length > 0 && (
         <section className="card panel" aria-labelledby="goal-invitations">
           <div className="panel-head">
-            <h2 id="goal-invitations">받은 함께 읽기 제안</h2>
+            <h2 id="goal-invitations">받은 목표읽기 제안</h2>
             {pendingInvitations.length > 0 && (
               <span className="chip">{bi(`${pendingInvitations.length}개 기다림`, `${pendingInvitations.length} pending`)}</span>
             )}
@@ -1097,7 +1097,7 @@ export function GoalPage() {
 
       <section className="card panel" aria-labelledby="goal-list">
         <div className="panel-head">
-          <h2 id="goal-list">함께 읽기</h2>
+          <h2 id="goal-list">목표읽기</h2>
           <span className="chip subtle">
             내 목표 {goals.length} · 함께 읽는 목표 {joinedGoals.length}
           </span>
@@ -1130,7 +1130,7 @@ export function GoalPage() {
           >
             <div className="modal-head">
               <div>
-                <p className="eyebrow">{bi("함께 읽기", "Reading together")}</p>
+                <p className="eyebrow">{bi("목표읽기", "Reading goals")}</p>
                 <h2 id="goal-form">{editingId ? "목표 수정" : "새 목표 만들기"}</h2>
               </div>
               <div className="panel-head-actions">

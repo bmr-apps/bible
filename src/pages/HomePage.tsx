@@ -26,7 +26,7 @@ import { bookNameEn } from "../api/catalog";
 import { bi, tpl } from "../lib/i18n";
 import { useSettings } from "../settings/SettingsContext";
 
-/** 홈 '함께 읽기' 카드에 차례로 보여 주는 목표 한 개 — 내 목표와 수락한 목표를 같은 모양으로 담는다. */
+/** 홈 '목표읽기' 카드에 차례로 보여 주는 목표 한 개 — 내 목표와 수락한 목표를 같은 모양으로 담는다. */
 type HomeGoal = {
   id: string;
   title: string;
@@ -68,7 +68,7 @@ export function HomePage() {
   // 인사말은 화면에 들어올 때 한 번만 뽑는다 — 다시 그려져도 문장이 바뀌지 않고, 새로고침하면 바뀐다.
   const [hello] = useState(() => greeting());
 
-  // 함께 읽기 — 내가 만든 목표와 수락해 참여 중인 목표를 모두 모아 보여 준다.
+  // 목표읽기 — 내가 만든 목표와 수락해 참여 중인 목표를 모두 모아 보여 준다.
   const [goals, setGoals] = useState<HomeGoal[]>([]);
   const [goalsLoaded, setGoalsLoaded] = useState(false);
   const [goalsError, setGoalsError] = useState<string | null>(null);
@@ -95,7 +95,7 @@ export function HomePage() {
     };
   }, []);
 
-  // 오늘 주고받은 응원 — 홈에서는 함께 읽기 멤버에게만 보낼 수 있고(멤버 명단은 멤버 화면에서),
+  // 오늘 주고받은 응원 — 홈에서는 목표읽기 멤버에게만 보낼 수 있고(멤버 명단은 멤버 화면에서),
   // 나에게 온 응원은 아래에 한 줄로 요약해 보여 준다.
   useEffect(() => {
     let cancelled = false;
@@ -264,7 +264,7 @@ export function HomePage() {
           <div className="panel-head">
             <h2 id="home-continue">📚 이어 읽기</h2>
             <Link className="text-link" to={ROUTES.read}>
-              성경 읽기 →
+              성경읽기 →
             </Link>
           </div>
 
@@ -319,7 +319,7 @@ export function HomePage() {
 
         <section className="card panel" aria-labelledby="home-goal">
           <div className="panel-head">
-            <h2 id="home-goal">🌱 함께 읽기</h2>
+            <h2 id="home-goal">🌱 목표읽기</h2>
             <Link className="text-link" to={ROUTES.goal}>
               자세히 →
             </Link>

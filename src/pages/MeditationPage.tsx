@@ -262,7 +262,7 @@ export function MeditationPage() {
       const data = await api.listMeditations();
       setPosts(data.items);
     } catch (caught) {
-      showToast(caught instanceof ApiError ? caught.message : "묵상 나눔을 불러오지 못했어요.", {
+      showToast(caught instanceof ApiError ? caught.message : "묵상나눔을 불러오지 못했어요.", {
         tone: "error",
       });
     } finally {
@@ -366,7 +366,7 @@ export function MeditationPage() {
       <div className="page-head compact">
         <div>
           <p className="eyebrow">말씀 나눔</p>
-          <h1>묵상 나눔</h1>
+          <h1>묵상나눔</h1>
           <p className="page-copy">읽은 말씀에서 받은 은혜를 나눠 보세요.</p>
         </div>
         <button
@@ -389,11 +389,11 @@ export function MeditationPage() {
         />
       )}
 
-      <section className="card panel" aria-label="묵상 나눔 글 목록">
+      <section className="card panel" aria-label="묵상나눔 글 목록">
         <div className="panel-head">
           <h2>나눔 목록</h2>
           <div className="panel-head-actions">
-            <div className="seg" role="tablist" aria-label="묵상 나눔 보기 범위">
+            <div className="seg" role="tablist" aria-label="묵상나눔 보기 범위">
               <button
                 type="button"
                 role="tab"
@@ -503,7 +503,7 @@ type ComposerProps = {
   onDone: (post: MeditationPost) => void;
   onCancel?: () => void;
   submitLabel?: string;
-  /** 관리자가 묵상 나눔의 익명 작성을 꺼 두었는지 — 끄면 익명 고르는 칸을 숨긴다. */
+  /** 관리자가 묵상나눔의 익명 작성을 꺼 두었는지 — 끄면 익명 고르는 칸을 숨긴다. */
   allowAnonymous: boolean;
 };
 
@@ -1006,7 +1006,7 @@ export function MeditationDetailPage() {
     <div className="page">
       <div className="page-head compact">
         <Link className="text-btn meditation-back" to={ROUTES.meditation}>
-          ← 묵상 나눔
+          ← 묵상나눔
         </Link>
       </div>
 

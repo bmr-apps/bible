@@ -1265,7 +1265,7 @@ export const api = {
     // 목표 표(goals)는 '내 목표 + 수락한 목표'만 읽히므로, 받은 제안은 DB 함수로 받는다.
     // 함수가 제안 + 목표 제목·범위·기간을 함께 내려 주어, 아직 수락 전이어도 카드가 채워진다.
     const { data, error } = await db.rpc('goal_invitations_for_me', status ? { p_status: status } : {});
-    if (error) fail(error, '함께 읽기 제안을 불러오지 못했습니다.');
+    if (error) fail(error, '목표읽기 제안을 불러오지 못했습니다.');
     const rows = (data ?? []) as InvitedGoalRow[];
     return { items: await invitationsOut(rows, invitationGoalSummaries(rows)) };
   },
@@ -1315,7 +1315,7 @@ export const api = {
     return api.getGoalInvitations();
   },
 
-  /** 내가 보낸(아직 응답 없는) 함께 읽기 제안을 거둔다 — 초대한 사람만 취소할 수 있다. */
+  /** 내가 보낸(아직 응답 없는) 목표읽기 제안을 거둔다 — 초대한 사람만 취소할 수 있다. */
   async cancelGoalInvitation(goalId: string, inviteeId: string): Promise<void> {
     const user = await authUser();
     const { error } = await db
@@ -1571,7 +1571,7 @@ export const api = {
     return gratitudeHistory();
   },
 
-  // ── 묵상 나눔 ────────────────────────────────────────────────
+  // ── 묵상나눔 ────────────────────────────────────────────────
 
   async listMeditations(): Promise<MeditationList> {
     // 작성자 정보를 가려 주는 DB 함수(bible.meditation_feed)로 읽는다 — 익명 글의 실제 작성자는 내려오지 않는다.
@@ -1579,7 +1579,7 @@ export const api = {
       .rpc('meditation_feed')
       .order('created_at', { ascending: false })
       .limit(200);
-    if (error) fail(error, '묵상 나눔을 불러오지 못했어요.');
+    if (error) fail(error, '묵상나눔을 불러오지 못했어요.');
     const items = await meditationOut((data ?? []) as MeditationRow[]);
     return { total: items.length, items };
   },
@@ -2061,7 +2061,7 @@ export const api = {
     return count ?? 0;
   },
 
-  /** 나에게 온, 아직 답하지 않은 함께 읽기 초대 수 */
+  /** 나에게 온, 아직 답하지 않은 목표읽기 초대 수 */
   async countPendingInvitations(): Promise<number> {
     const user = await authUser();
     const { count, error } = await db
@@ -2173,7 +2173,7 @@ function metricsFor(scope: ReturnType<typeof resolveScope>, rows: CompletionRow[
   return { completed_chapters: completed, chapters_total: total, percent: total ? Math.round((completed / total) * 1000) / 10 : 0 };
 }
 
-// ── 함께 읽기 제안 ────────────────────────────────────────────────────────
+// ── 목표읽기 제안 ────────────────────────────────────────────────────────
 
 type InvitationRow = {
   id: string;
@@ -2266,7 +2266,7 @@ async function invitationsOut(
       id: row.id,
       goal: goal ?? {
         id: row.goal_id,
-        title: '함께 읽기',
+        title: '목표읽기',
         start_date: '',
         end_date: '',
         status: 'active',
@@ -2427,7 +2427,7 @@ function kstDayOf(iso: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(date);
 }
 
-// ── 묵상 나눔 ──────────────────────────────────────────────────────────
+// ── 묵상나눔 ──────────────────────────────────────────────────────────
 
 /** 묵상 글 한 줄 — 서버의 보기(bible.meditation_feed)가 작성자 정보를 가려서 돌려준다. */
 type MeditationRow = {

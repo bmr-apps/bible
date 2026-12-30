@@ -897,7 +897,7 @@ html[data-theme="dark"] .brand-mark {
   font-size: 12px;
 }
 
-/* 홈 함께 읽기 — 참여 중인 목표를 모두 차례로 보여 준다. */
+/* 홈 목표읽기 — 참여 중인 목표를 모두 차례로 보여 준다. */
 .home-goal-list {
   display: flex;
   flex-direction: column;
@@ -1494,7 +1494,7 @@ html[data-theme="dark"] .brand-mark {
   opacity: 0.6;
 }
 
-/* ── 성경 읽기 ───────────────────────────────────────── */
+/* ── 성경읽기 ───────────────────────────────────────── */
 .picker {
   display: flex;
   align-items: flex-end;
@@ -2616,7 +2616,7 @@ html[data-theme="dark"] .brand-mark {
   }
 }
 
-/* ── 2단계: 공동체(친구·메시지·함께 읽기) ─────────────── */
+/* ── 2단계: 공동체(친구·메시지·목표읽기) ─────────────── */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -3155,7 +3155,7 @@ html[data-theme="dark"] .brand-mark {
   color: var(--ch-done-ink);
 }
 
-/* ── 목표 범위 · 함께 읽기 대화 ─────────────────────── */
+/* ── 목표 범위 · 목표읽기 대화 ─────────────────────── */
 
 .scope-editor {
   margin-top: 14px;
@@ -3846,7 +3846,7 @@ html[data-theme="dark"] .brand-mark {
   }
 }
 
-/* ── 묵상 나눔 ───────────────────────────────────────── */
+/* ── 묵상나눔 ───────────────────────────────────────── */
 .meditation-list {
   list-style: none;
   display: flex;
@@ -5619,7 +5619,7 @@ button.nav-btn {
   opacity: 0.5;
 }
 
-/* ── 묵상 나눔 — 고른 절 범위 본문(5절 이하면 자동 표시) ─────────────── */
+/* ── 묵상나눔 — 고른 절 범위 본문(5절 이하면 자동 표시) ─────────────── */
 .meditation-field.verse {
   flex: 0 0 104px;
 }
@@ -5710,7 +5710,7 @@ button.nav-btn {
   padding: 5px 11px;
 }
 
-/* ── 응원 — 홈은 함께 읽기 멤버에게만, 멤버·프로필 화면에서는 누구에게나 ── */
+/* ── 응원 — 홈은 목표읽기 멤버에게만, 멤버·프로필 화면에서는 누구에게나 ── */
 .cheer-summary {
   display: flex;
   align-items: center;
@@ -5725,7 +5725,7 @@ button.nav-btn {
   line-height: 1.5;
 }
 
-/* 함께 읽기 카드 맨 아래 — 오늘 나에게 온 응원을 한 줄로만 알린다. */
+/* 목표읽기 카드 맨 아래 — 오늘 나에게 온 응원을 한 줄로만 알린다. */
 .cheer-summary.home-cheer-line {
   margin: 14px 0 0;
 }

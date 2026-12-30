@@ -18,11 +18,11 @@ import { bi, tpl } from "../lib/i18n";
 
 const TITLES: Record<string, string> = {
   "/": "홈",
-  "/read": "성경 읽기",
+  "/read": "성경읽기",
   "/checklist": "읽기표",
-  "/goal": "함께 읽기",
+  "/goal": "목표읽기",
   "/gratitude": "오늘의 한줄감사",
-  "/meditation": "묵상 나눔",
+  "/meditation": "묵상나눔",
   "/prayers": "기도 나눔",
   "/qna": "성경 Q&A",
   "/people": "멤버",
@@ -31,9 +31,9 @@ const TITLES: Record<string, string> = {
 };
 
 function currentTitle(pathname: string): string {
-  if (pathname.startsWith("/read")) return "성경 읽기";
+  if (pathname.startsWith("/read")) return "성경읽기";
   if (pathname.startsWith("/gratitude")) return "오늘의 한줄감사";
-  if (pathname.startsWith("/meditation")) return "묵상 나눔";
+  if (pathname.startsWith("/meditation")) return "묵상나눔";
   if (pathname.startsWith("/prayers")) return "기도 나눔";
   if (pathname.startsWith("/qna")) return "성경 Q&A";
   if (pathname.startsWith("/people")) return "멤버";
@@ -270,11 +270,11 @@ export function Layout() {
     if (next.following > previous.following && notify.following) {
       fresh.push(tpl`팔로잉 새 묵상 ${next.following}건`);
     }
-    if (next.meditation > previous.meditation) fresh.push(tpl`묵상 나눔 새 소식 ${next.meditation}건`);
+    if (next.meditation > previous.meditation) fresh.push(tpl`묵상나눔 새 소식 ${next.meditation}건`);
     if (next.gratitude > previous.gratitude) fresh.push(tpl`오늘의 한줄감사 새 글 ${next.gratitude}건`);
     if (next.prayer > previous.prayer) fresh.push(tpl`기도 나눔 새 글 ${next.prayer}건`);
     if (next.qna > previous.qna) fresh.push(tpl`성경 Q&A 새 소식 ${next.qna}건`);
-    if (next.goal > previous.goal) fresh.push(tpl`함께 읽기 초대 ${next.goal}건`);
+    if (next.goal > previous.goal) fresh.push(tpl`목표읽기 초대 ${next.goal}건`);
     if (next.message > previous.message) fresh.push(tpl`읽지 않은 메시지 ${next.message}건`);
     if (next.cheer > previous.cheer) fresh.push(tpl`친구 응원 ${next.cheer}건`);
     if (fresh.length > 0) {
@@ -456,7 +456,7 @@ export function Layout() {
         </nav>
 
         <div className="sidebar-spacer" />
-        {/* 개인 설정에서 끄면 이 '진행 중인 함께 읽기' 목표 카드만 감춘다. */}
+        {/* 개인 설정에서 끄면 이 '진행 중인 목표읽기' 목표 카드만 감춘다. */}
         {settings.showSidebarGoal && (
           <div className="goal-mini">
             <div className="goal-mini-title" title={miniTitle}>🌱 {miniTitle}</div>

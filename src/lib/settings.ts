@@ -123,7 +123,7 @@ export const READER_SIZES = [
 
 export type ReaderSize = (typeof READER_SIZES)[number]["id"];
 
-/** 성경 본문 글씨체 — 읽기 화면 본문과 묵상 나눔의 자동 본문 박스에 함께 쓰인다. */
+/** 성경 본문 글씨체 — 읽기 화면 본문과 묵상나눔의 자동 본문 박스에 함께 쓰인다. */
 export const READER_FONTS = [
   { id: "myeongjo", name: "기본 명조", desc: "차분한 명조체 (나눔명조)", sample: "태초에 하나님이" },
   {
@@ -139,16 +139,16 @@ export const READER_FONTS = [
 export type ReaderFont = (typeof READER_FONTS)[number]["id"];
 
 /* 알림 설정 9가지 — 기도 나눔·성경 Q&A·친구 응원까지 새 화면을 모두 담는다.
-   순서는 '읽기 → 나눔 → 사람' 흐름: 매일 리마인더, 한줄감사, 묵상 나눔, 팔로잉 새 묵상,
-   기도 나눔, 성경 Q&A, 함께 읽기 초대, 1:1 메시지, 친구 응원. */
+   순서는 '읽기 → 나눔 → 사람' 흐름: 매일 리마인더, 한줄감사, 묵상나눔, 팔로잉 새 묵상,
+   기도 나눔, 성경 Q&A, 목표읽기 초대, 1:1 메시지, 친구 응원. */
 export const NOTIFY_ITEMS = [
   { id: "reminder", name: "오늘의 성경읽기 리마인더", desc: "지정한 시각에 하루 한 번" },
   { id: "gratitude", name: "한줄감사", desc: "오늘의 감사 TOP, 새 감사" },
-  { id: "meditation", name: "묵상 나눔", desc: "새 글·댓글·공감" },
+  { id: "meditation", name: "묵상나눔", desc: "새 글·댓글·공감" },
   { id: "following", name: "팔로잉 새 묵상", desc: "내가 팔로우한 사람의 새 묵상" },
   { id: "prayer", name: "기도 나눔", desc: "새 기도 제목" },
   { id: "qna", name: "성경 Q&A", desc: "새 질문과 내 질문에 달린 답변" },
-  { id: "goal", name: "함께 읽기 초대", desc: "목표 초대와 참여 소식" },
+  { id: "goal", name: "목표읽기 초대", desc: "목표 초대와 참여 소식" },
   { id: "message", name: "1:1 메시지", desc: "받은 메시지와 멤버 소식" },
   { id: "cheer", name: "친구 응원", desc: "오늘 친구가 나에게 보낸 응원" },
 ] as const;
@@ -190,7 +190,7 @@ export type AppSettings = {
   notify: Record<NotifyId, boolean>;
   /** 리마인더 시각(HH:MM) */
   reminderTime: string;
-  /** 왼쪽 사이드바 아래 '진행 중인 함께 읽기' 목표 카드를 보일지 — 이 브라우저에만 저장한다(기본 켜짐). */
+  /** 왼쪽 사이드바 아래 '진행 중인 목표읽기' 목표 카드를 보일지 — 이 브라우저에만 저장한다(기본 켜짐). */
   showSidebarGoal: boolean;
 };
 

@@ -42,7 +42,7 @@ export function HomeIcon(props: IconProps) {
   );
 }
 
-/** 성경 읽기 — 펼친 책 */
+/** 성경읽기 — 펼친 책 */
 export function BookIcon(props: IconProps) {
   return (
     <Svg {...props}>
@@ -64,7 +64,7 @@ export function GridCheckIcon(props: IconProps) {
   );
 }
 
-/** 함께 읽기 — 펼친 책 + 작은 하트 */
+/** 목표읽기 — 펼친 책 + 작은 하트 */
 export function TogetherIcon(props: IconProps) {
   return (
     <Svg {...props}>
@@ -96,7 +96,7 @@ export function PencilIcon(props: IconProps) {
   );
 }
 
-/** 묵상 나눔 — 말풍선 + 하트 */
+/** 묵상나눔 — 말풍선 + 하트 */
 export function MeditateIcon(props: IconProps) {
   return (
     <Svg {...props}>

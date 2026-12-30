@@ -665,7 +665,7 @@ export function AdminPage() {
             <ul className="admin-board-list">
               {(
                 [
-                  { key: "allow_anonymous_meditation", ko: "묵상 나눔", en: "Devotions" },
+                  { key: "allow_anonymous_meditation", ko: "묵상나눔", en: "Devotions" },
                   { key: "allow_anonymous_prayer", ko: "기도 나눔", en: "Prayer" },
                   { key: "allow_anonymous_qna", ko: "성경 Q&A", en: "Bible Q&A" },
                 ] as const

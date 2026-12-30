@@ -523,7 +523,7 @@ export interface GratitudeHistoryDay {
   total: number;
 }
 
-// ── 묵상 나눔 ────────────────────────────────────────────────────────────
+// ── 묵상나눔 ────────────────────────────────────────────────────────────
 
 export interface MeditationPost {
   id: string;

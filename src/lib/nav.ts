@@ -32,11 +32,11 @@ export type NavItem = {
 /** 기본 메뉴 10가지 — DB(bible.nav_keys())와 같은 순서로 적는다. */
 export const NAV_ITEMS: NavItem[] = [
   { key: "home", to: ROUTES.home, ko: "홈", en: "Home", koShort: "홈", enShort: "Home", end: true },
-  { key: "read", to: ROUTES.read, ko: "성경 읽기", en: "Read", koShort: "성경읽기", enShort: "Read" },
+  { key: "read", to: ROUTES.read, ko: "성경읽기", en: "Read", koShort: "성경읽기", enShort: "Read" },
   { key: "checklist", to: ROUTES.checklist, ko: "읽기표", en: "Reading log", koShort: "읽기표", enShort: "Log" },
-  { key: "goal", to: ROUTES.goal, ko: "함께 읽기", en: "Reading goals", koShort: "목표", enShort: "Goals" },
+  { key: "goal", to: ROUTES.goal, ko: "목표읽기", en: "Reading goals", koShort: "목표읽기", enShort: "Goals" },
   { key: "gratitude", to: ROUTES.gratitude, ko: "한줄감사", en: "Gratitude", koShort: "한줄감사", enShort: "Thanks" },
-  { key: "meditation", to: ROUTES.meditation, ko: "묵상 나눔", en: "Devotions", koShort: "묵상", enShort: "Notes" },
+  { key: "meditation", to: ROUTES.meditation, ko: "묵상나눔", en: "Devotions", koShort: "묵상", enShort: "Notes" },
   { key: "prayer", to: ROUTES.prayer, ko: "기도 나눔", en: "Prayer", koShort: "기도", enShort: "Prayer" },
   { key: "qna", to: ROUTES.qna, ko: "성경 Q&A", en: "Bible Q&A", koShort: "Q&A", enShort: "Q&A" },
   { key: "people", to: ROUTES.people, ko: "멤버", en: "Members", koShort: "멤버", enShort: "Members" },

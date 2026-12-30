@@ -233,7 +233,7 @@ export function GratitudePage() {
     try {
       setDay(await api.writeGratitude(body));
       setDraft("");
-      // 새 감사를 올린 직후 바로 다음 순번(‘별무리 N+1번째…’)이 보이도록 피드를 다시 읽는다.
+      // 새 감사를 올린 직후 바로 다음 순번(‘오늘의 별무리 N+1번째…’)이 보이도록 피드를 다시 읽는다.
       // 다시 읽기가 실패해도 감사는 이미 올라갔으니 알림은 그대로 띄운다.
       try {
         setFeed(await api.getGratitudeFeed());
@@ -576,8 +576,8 @@ export function GratitudePage() {
               <div className="gratitude-composer-title">
                 <strong className="gratitude-prompt" aria-live="polite">
                   {bi(
-                    `별무리 ${nextOrder}번째 감사글을 작성해 주세요.`,
-                    `Write gratitude #${nextOrder} for BMR today.`,
+                    `오늘의 별무리 ${nextOrder}번째 감사글을 작성해 주세요.`,
+                    `Write today's BMR gratitude #${nextOrder}.`,
                   )}
                 </strong>
                 <span className="gratitude-next">

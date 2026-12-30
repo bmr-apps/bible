@@ -3525,7 +3525,7 @@ html[data-theme="dark"] .brand-mark {
   font-weight: 700;
 }
 
-/* 작성 카드 머리 — '별무리 N번째 감사글을 작성해 주세요.' 안내와 '오늘 나의 N번째 감사' 칩. */
+/* 작성 카드 머리 — '오늘의 별무리 N번째 감사글을 작성해 주세요.' 안내와 '오늘 나의 N번째 감사' 칩. */
 .gratitude-composer-title {
   display: flex;
   flex-direction: column;

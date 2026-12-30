@@ -229,8 +229,8 @@ export function PrayerPage() {
     <div className="page">
       <div className="page-head compact">
         <div>
-          <p className="eyebrow">함께 기도</p>
-          <h1>기도 나눔</h1>
+          <p className="eyebrow">기도 나눔</p>
+          <h1>함께기도</h1>
           <p className="page-copy">함께 기도할 제목을 나누고 마음으로 동참해요.</p>
         </div>
         <button
